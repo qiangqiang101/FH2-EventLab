@@ -241,9 +241,9 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     info.size             = sizeof info;
     info.name             = "EventLab";
     info.version          = EVENTLAB_VERSION;
-    info.github_repo      = nullptr;
+    info.github_repo      = "qiangqiang101/FH2-EventLab";
     info.platform_version = FH2MOD_PLATFORM_VERSION;
-    info.check_updates    = 0;
+    info.check_updates    = 1;
     info.description      = "Build your own events: place props, design race routes and race them against Drivatars.";
     g_mod                 = api->register_mod(&info);
     if (!g_mod) return 1;
@@ -252,11 +252,10 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     g_trace = ini_int("EventLab", "Trace", 0) != 0;
     logf("EventLab " EVENTLAB_VERSION " loaded%s", g_trace ? " (Trace is on)" : "");
 
-    // Pause > COMMUNITY: the FORZA HUB tile becomes EVENTLAB (PauseMenu.str IDS_TileTitle_ForzaHub, and the
-    // PORSCHE tab's copy, Panama.str IDS_PauseMenu_TileTitle_PanamaForzaHub). Strings are read once at startup,
-    // so this has to be done here in fh2mod_init.
+    // Pause > COMMUNITY: the FORZA HUB tile becomes EVENTLAB (PauseMenu.str IDS_TileTitle_ForzaHub). The PORSCHE
+    // tab's copy (Panama.str IDS_PauseMenu_TileTitle_PanamaForzaHub) stays FORZA HUB: the platform leaves that tile
+    // alone. Strings are read once at startup, so this has to be done here in fh2mod_init.
     api->set_string(g_mod, "PauseMenu.str", 0x0B2D, L"EVENTLAB");
-    api->set_string(g_mod, "Panama.str", 0xF09A, L"EVENTLAB");
     // Its picture stays FORZA HUB's (Data_Bound/CU2/ForzaHub): the tile's title is dark, for that light picture, and
     // the game's square photo tiles (StartRaceEvent, tried) leave it unreadable.
 

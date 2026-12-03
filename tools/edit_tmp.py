@@ -1,127 +1,118 @@
-p = 'fh2-mod-platform/src/settings.cpp'
-s = open(p, encoding='utf-8').read()
+def edit(p, pairs):
+    s = open(p, encoding='utf-8').read()
+    for o, n in pairs:
+        assert o in s, (p, o[:80])
+        s = s.replace(o, n, 1)
+    open(p, 'w', encoding='utf-8').write(s)
 
 
-def rep(o, n):
-    global s
-    assert o in s, o[:80]
-    s = s.replace(o, n, 1)
-
-
-# the flow: back from a mod page goes through a sticky check
-rep('''    // the page's state: ui_screens' show_hud_options, or (write_screens_flow) a copy of it that can also leave the
-    // pause menu altogether (close_menus): its exit_to_hud goes where the pause menu's own B goes
-    flow.insert(n, g_flow_close ? "<node id=\\"_fh2mod_page\\" state=\\"ui_screens.show_fh2mod_page\\">\\r\\n"
-                                  "      <exit id=\\"back\\" target=\\"pause_menu.enterback\\" />\\r\\n"
-                                  "      <exit id=\\"exit_to_hud\\" target=\\"unpause_and_exit_to_hud\\" />\\r\\n"
-                                  "    </node>\\r\\n\\r\\n    "
-                                : "<node id=\\"_fh2mod_page\\" state=\\"ui_screens.show_hud_options\\">\\r\\n"
-                                  "      <exit id=\\"back\\" target=\\"pause_menu.enterback\\" />\\r\\n"
-                                  "    </node>\\r\\n\\r\\n    ");''', '''    // back from the page: to the pause menu, or (close_menus: a sticky set just before) out of it, where the pause
-    // menu's own B goes; the sticky is cleared on the way
-    const std::string sticky = kCloseSticky;
-    flow.insert(n, "<node id=\\"_fh2mod_page\\" state=\\"ui_screens.show_hud_options\\">\\r\\n"
-                   "      <exit id=\\"back\\" target=\\"_fh2mod_page_back\\" />\\r\\n"
-                   "    </node>\\r\\n\\r\\n    "
-                   "<node id=\\"_fh2mod_page_back\\" state=\\"global.check_bool_sticky\\" name=\\"" + sticky + "\\">\\r\\n"
-                   "      <exit id=\\"true\\" target=\\"_fh2mod_page_close\\" />\\r\\n"
-                   "      <exit id=\\"false\\" target=\\"pause_menu.enterback\\" />\\r\\n"
-                   "      <exit id=\\"unset\\" target=\\"pause_menu.enterback\\" />\\r\\n"
-                   "    </node>\\r\\n\\r\\n    "
-                   "<node id=\\"_fh2mod_page_close\\" state=\\"global.clear_sticky\\" name=\\"" + sticky + "\\">\\r\\n"
-                   "      <exit target=\\"unpause_and_exit_to_hud\\" />\\r\\n"
-                   "    </node>\\r\\n\\r\\n    ");''')
-rep('''    flow.replace(e, exit.size(), "<exit id=\\"car_packs\\" target=\\"_fh2mod_page\\" />");
-    return set_file(&g_owner_mod, "stateflow/pause.xml", flow.data(), flow.size()) != 0;''', '''    flow.replace(e, exit.size(), "<exit id=\\"car_packs\\" target=\\"_fh2mod_page\\" />");
-    g_flow_close = set_file(&g_owner_mod, "stateflow/pause.xml", flow.data(), flow.size()) != 0;
-    return g_flow_close;''')
-# the old event machinery goes
-a = s.index('''// ui_screens.xml with a state of ours for the mods' tile pages''')
-b = s.index('''// The Marketplace tiles' events go to a node of ours that shows the HUD page (as one of the''')
-s = s[:a] + '''// close_menus: a mod page leaves the pause menu for the road. A HUD page can only leave by "back", so back from a mod
-// page goes through a sticky check in the flow (write_pause_flow): set, it goes where the pause menu's own B goes
-// (unpause_and_exit_to_hud) and clears it; unset, to the pause menu as before. The sticky is one of the game's own
-// (stickies are an enum, UISticky): CarMeetEnteredViaQuitShowdownForSolo, a one-shot flag the flows set (pause.xml's
-// quit-showdown) and check and clear straight away (car_meet.xml); set here only for the moment it takes the page to
-// go back, and cleared on the way. It's set as the flow's add_sticky does (States::AddSticky, 0x140945830): the name to
-// its id (0x14087ECA0), the "bool" type (0x1418A1F60, 0x14189FF70), "true" parsed (0x1418A0170, checked 0x1418A20A0),
-// a copy (0x141898190) stored in the UI manager's stickies (0x140940720, manager *0x1434E43B8). Then the page goes
-// back as B makes it (its vtable +0x518).
-bool g_flow_close = false;   // pause.xml has the check
-constexpr const char* kCloseSticky = "CarMeetEnteredViaQuitShowdownForSolo";
-std::atomic<bool> g_close_wanted{false};
-struct MsvcStr {
-    union {
-        char buf[16];
-        const char* ptr;
-    };
-    std::size_t size, cap;
-};
-MsvcStr msvc_str(const char* t) {
-    MsvcStr m{};
-    m.size = std::strlen(t);
-    if (m.size < 16) std::memcpy(m.buf, t, m.size + 1), m.cap = 15;
-    else m.ptr = t, m.cap = m.size;
-    return m;
+edit('src/gamerace.cpp', [
+    ('''#include "layout.hpp"
+''', '''#include "layout.hpp"
+#include "route.hpp"
+#include "smoke.hpp"
+'''),
+    ('''void gamerace_start_when_driving() {''', '''// The event page's TEST DRIVE: this race with no Drivatars, and whether the player got round (the gates crossed in
+// order to the finish: a sprint's last gate, or a circuit's start line after every checkpoint). Extra Options writes
+// EVENT OPTIONS' Drivatar Count into the game options as the player presses Start (tested: +0x248's low byte the
+// Drivatars, +0x228 and +0x438's the cars, one more; packed 0x111111nn), and the race's grid is made from them after;
+// so they're set again as the race takes EventLab's route.
+std::atomic<bool> g_test{false};
+bool g_test_done     = false;   // the game's thread
+int g_test_next      = 1;       // the gate to cross next
+bool g_test_have     = false;
+float g_test_last[3] = {};
+void set_low_byte(uint8_t* o, std::ptrdiff_t off, uint8_t v) {
+    const uint32_t was = peek_or<uint32_t>(o, off, 0);
+    if ((was & 0xFFFFFF00u) == 0x11111100u) poke<uint32_t>(o, off, (was & 0xFFFFFF00u) | v);
 }
-bool set_close_sticky() {
-    MsvcStr name = msvc_str(kCloseSticky), data = msvc_str("true");
-    int id       = -1;
-    reinterpret_cast<void (*)(const MsvcStr*, int*)>(g_base + 0x087ECA0)(&name, &id);
-    if (id < 0) return false;
-    void* types = reinterpret_cast<void* (*)()>(g_base + 0x18A1F60)();
-    void* type  = types ? reinterpret_cast<void* (*)(void*, const char*)>(g_base + 0x189FF70)(types, "bool") : nullptr;
-    if (!type) return false;
-    alignas(16) uint8_t var[16] = {}, copy[16] = {};
-    reinterpret_cast<void (*)(void*, const MsvcStr*, void*)>(g_base + 0x18A0170)(var, &data, type);
-    const bool ok = reinterpret_cast<bool (*)(void*)>(g_base + 0x18A20A0)(var);
-    if (ok) {
-        void* v   = reinterpret_cast<void* (*)(void*, void*)>(g_base + 0x1898190)(copy, var);
-        void* mgr = *reinterpret_cast<void**>(g_base + 0x34E43B8);
-        if (mgr) reinterpret_cast<void (*)(void*, int, void*)>(g_base + 0x0940720)(mgr, id, v);
+void test_frame(const float player[3]) {
+    if (!g_test.load() || !g_swapped.load() || g_test_done) return;
+    Route r;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        r = g_route;
     }
-    if (void* o = *reinterpret_cast<void**>(var + 8)) (*reinterpret_cast<void (***)(void*)>(o))[3](o);
-    return ok;
-}
-void close_menus_now(void* page) {
-    if (!set_close_sticky()) throw 0;
-    void** vt = *reinterpret_cast<void***>(page);
-    reinterpret_cast<bool (*)(void*)>(vt[0x518 / 8])(page);   // back, as B
-}
-uintptr_t g_close_fault = 0, g_close_fault_code = 0, g_close_fault_at = 0;
-int close_filter(EXCEPTION_POINTERS* ep) {
-    g_close_fault      = reinterpret_cast<uintptr_t>(ep->ExceptionRecord->ExceptionAddress);
-    g_close_fault_code = ep->ExceptionRecord->ExceptionCode;
-    g_close_fault_at   = ep->ExceptionRecord->NumberParameters > 1 ? ep->ExceptionRecord->ExceptionInformation[1] : 0;
-    return EXCEPTION_EXECUTE_HANDLER;
-}
-bool fire_close_guarded(void* page) {
-    __try {
-        if (!set_close_sticky()) return false;
-        void** vt = *reinterpret_cast<void***>(page);
-        reinterpret_cast<bool (*)(void*)>(vt[0x518 / 8])(page);   // back, as B
-        return true;
-    } __except (close_filter(GetExceptionInformation())) {
-        char b[160];
-        std::snprintf(b, sizeof b, "close_menus: fault %08llX at game+0x%llX (address %llX)", static_cast<unsigned long long>(g_close_fault_code),
-                      static_cast<unsigned long long>(g_close_fault - g_base), static_cast<unsigned long long>(g_close_fault_at));
-        slog(b);
-        return false;
+    const int n = static_cast<int>(r.gates.size());
+    if (n < 2) return;
+    if (g_test_have) {
+        const float dx = player[0] - g_test_last[0], dz = player[2] - g_test_last[2];
+        const int gate = r.type == kRouteCircuit && g_test_next >= n ? 0 : g_test_next;
+        if (dx * dx + dz * dz < 50 * 50 && route_crossed(r.gates[gate], g_test_last, player)) {
+            if (r.type == kRouteCircuit ? g_test_next >= n : g_test_next >= n - 1) {
+                g_test_done = true;
+                logf("gamerace: test drive: the finish crossed");
+            } else {
+                ++g_test_next;
+            }
+        }
     }
+    std::memcpy(g_test_last, player, sizeof g_test_last);
+    g_test_have = true;
 }
-bool fire_close(void* page) { return fire_close_guarded(page); }
 
-''' + s[b:]
-# no close_menus_now with throw (unused)
-a = s.index('void close_menus_now(void* page) {\n    if (!set_close_sticky()) throw 0;')
-b = s.index('uintptr_t g_close_fault = 0', a)
-s = s[:a] + s[b:]
-rep('''    write_screens_flow();   // before pause.xml: its node uses the state if it's there
-''', '')
-rep('''    ensure_close_event();   // before a mod page can open (its behaviour binds it)
-''', '')
-# the old helpers left after the Marketplace comment?
-for name in ['uintptr_t g_close_fault = 0, g_close_fault_code = 0, g_close_fault_at = 0;']:
-    assert s.count(name) == 1, (name, s.count(name))
-open(p, 'w', encoding='utf-8').write(s)
+void gamerace_test_drive() {
+    g_test      = true;
+    g_test_done = false, g_test_next = 1, g_test_have = false;
+    gamerace_request(true);
+    gamerace_start_when_driving();
+}
+
+void gamerace_start_when_driving() {'''),
+    ('''        if (now != g_free_roam_track.load() && now != g_route_id.load() && now >= 0) {
+            g_swapped = true;''', '''        if (now != g_free_roam_track.load() && now != g_route_id.load() && now >= 0) {
+            if (g_test.load()) {
+                set_low_byte(o, 0x248, 0), set_low_byte(o, 0x228, 1), set_low_byte(o, 0x438, 1);
+                logf("gamerace: test drive: no Drivatars");
+            }
+            smoke_only(-1, -1);   // the game's race has its own checkpoint flares
+            g_swapped = true;'''),
+    ('''    if (want == 3) {   // the race is over
+        let_go_of_start_point();
+        g_host_track = -1;
+        world_race_over();   // a layout loaded for the race goes''', '''    test_frame(player);
+    if (want == 3) {   // the race is over
+        let_go_of_start_point();
+        g_host_track = -1;
+        smoke_only(-2, -2);
+        if (g_test.exchange(false)) {   // a test drive: passed if the finish was reached; the event page again
+            if (g_test_done) {
+                std::scoped_lock lk{g_layout_mu};
+                g_route.tested = true;
+                const std::string err = layout_save(g_layout_name);
+                logf("gamerace: test drive passed%s", err.empty() ? "" : (": couldn't save it, " + err).c_str());
+            } else {
+                logf("gamerace: test drive not finished");
+            }
+            route_race_over();
+        }
+        world_race_over();   // a layout loaded for the race goes'''),
+])
+edit('src/gamerace.hpp', [
+    ('''void gamerace_start_when_driving();''', '''void gamerace_start_when_driving();
+void gamerace_test_drive();                       // the event page's TEST DRIVE: the race alone (no Drivatars), then the page'''),
+])
+edit('src/route.cpp', [
+    ('''        case 5: {
+            const int laps = g_r.type == kRouteCircuit ? g_r.laps : 0;
+            save_now("test drive");
+            stop("test drive", true);
+            g_testing = true;   // the event page again once it's over (race.cpp)
+            world_unload_after_race(false);
+            race_start_when_driving(laps);
+            return;
+        }''', '''        case 5: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
+            if (!gamerace_available())
+                return ui::dialog_open("TEST DRIVE", "The test drive is the game's own race, which needs Extra Options with its Show All Events on.", {"OK"},
+                                       [](int) {}, false);
+            save_now("test drive");
+            stop("test drive", true);
+            g_testing = true;
+            world_unload_after_race(false);
+            gamerace_test_drive();
+            return;
+        }'''),
+    ('''#include "race.hpp"''', '''#include "gamerace.hpp"
+#include "race.hpp"'''),
+])
 print('ok')

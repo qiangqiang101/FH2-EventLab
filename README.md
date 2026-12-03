@@ -9,7 +9,7 @@ EventLab is a mod for the [FH2 Mod Platform](https://github.com/Trinculo54/fh2-m
 
 ## The EventLab hub
 
-**Pause > COMMUNITY**: the FORZA HUB tile is now **EVENTLAB** (on the PORSCHE tab too). It opens the hub:
+**Pause > COMMUNITY**: the FORZA HUB tile is now **EVENTLAB** (the PORSCHE tab's FORZA HUB tile is left as it is). It opens the hub:
 
 - **BLUEPRINTS**: start a new, empty FREE ROAM LAYOUT (the other kinds are coming later).
 - The hub: **MY EVENTS** (the big tile), **CREATE ROUTE** and **PREFABS**.
@@ -83,7 +83,7 @@ In **MY EVENTS**, choose an event, then **Enter Event**: the game's own solo rac
 
 It's a standalone race, not tied to any championship, so your career isn't touched. The race shows your event's name, and when it's over the event's props and route are taken away. Drive the route again in CREATE ROUTE if it was made before EventLab recorded the line you drive, so the Drivatars can follow it off the road too.
 
-The event page's **TEST DRIVE** is a quick drive of the route on your own (follow the flares to the start line; the clock starts as you cross it; **D-pad down** restarts, **D-pad left** quits); finishing it unlocks PUBLISH.
+The event page's **TEST DRIVE** is the same game race with no Drivatars, you alone on your route. Reach the finish and PUBLISH unlocks; after the results you're back on the event page. During the game's race only its own checkpoint flares show (EventLab's are off until it's over).
 
 ## World objects as props
 

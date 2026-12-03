@@ -18,6 +18,8 @@
 #include "game.hpp"
 #include "world.hpp"
 #include "layout.hpp"
+#include "route.hpp"
+#include "smoke.hpp"
 
 #include <windows.h>
 #include <tlhelp32.h>
@@ -54,6 +56,16 @@ std::atomic<int> g_want{0};   // 1: write the files from the loaded layout's rou
 // any other one (a race's) becomes track 1003, whose route files are EventLab's.
 std::atomic<bool> g_armed{false};
 std::atomic<bool> g_swapped{false};   // a race is running on EventLab's route
+// the event page's TEST DRIVE (see gamerace_test_drive)
+std::atomic<bool> g_test{false};
+bool g_test_done     = false;   // the game's thread
+int g_test_next      = 1;       // the gate to cross next
+bool g_test_have     = false;
+float g_test_last[3] = {};
+void set_low_byte(uint8_t* o, std::ptrdiff_t off, uint8_t v) {
+    const uint32_t was = peek_or<uint32_t>(o, off, 0);
+    if ((was & 0xFFFFFF00u) == 0x11111100u) poke<uint32_t>(o, off, (was & 0xFFFFFF00u) | v);
+}
 std::atomic<int> g_free_roam_track{-1};
 uint8_t* options() {
     uint8_t* holder = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x34D6348), 0, nullptr);
@@ -75,6 +87,14 @@ int d_get_route(void* options) {
     return g_route_id.load();
 }
 
+// A test drive's race has no Drivatars: the game options' getters of the Drivatar count (vfunc 0x17D8A50, +0x248) and
+// the car count (0x17D8A70, +0x228, one more) answer 0 and 1 while it's EventLab's (the fields alone weren't enough:
+// the grid still had 11).
+using CountFn = uint32_t (*)(void* options);
+CountFn o_ai_count = nullptr, o_car_count = nullptr;
+uint32_t d_ai_count(void* o) { return g_test.load() && g_swapped.load() ? 0 : o_ai_count(o); }
+uint32_t d_car_count(void* o) { return g_test.load() && g_swapped.load() ? 1 : o_car_count(o); }
+
 // Where the player's car is for 20 s after a race took EventLab's route (the log: where the grid put it).
 std::atomic<DWORD> g_trace_until{0};
 
@@ -85,6 +105,9 @@ DWORD WINAPI watch_thread(LPVOID) {
         uint8_t* o = options();
         if (!o) continue;
         const int now = peek_or<int>(o, 0x148, -1);
+        // a test drive: no Drivatars, whatever EVENT OPTIONS wrote as Start was pressed (it comes after the route's
+        // taken, so it's set again every time round while the race is EventLab's)
+        if (g_test.load() && g_swapped.load()) set_low_byte(o, 0x248, 0), set_low_byte(o, 0x228, 1), set_low_byte(o, 0x438, 1);
         if (g_free_roam_track.load() < 0) {
             g_free_roam_track = now;
             logf("gamerace: armed; free roam's route id is %d", now);
@@ -97,6 +120,8 @@ DWORD WINAPI watch_thread(LPVOID) {
             continue;
         }
         if (now != g_free_roam_track.load() && now != g_route_id.load() && now >= 0) {
+            if (g_test.load()) logf("gamerace: test drive: no Drivatars");
+            smoke_only(-1, -1);   // the game's race has its own checkpoint flares
             g_swapped = true;
             g_trace_until = GetTickCount() + 20000;
             poke<int>(o, 0x148, g_route_id.load());
@@ -305,6 +330,43 @@ uint8_t* free_roam_r2r() {
 
 std::atomic<int> g_go{0};      // 1: start the race once the game's driving
 DWORD g_go_since = 0;
+
+// The event page's TEST DRIVE: this race with no Drivatars, and whether the player got round (the gates crossed in
+// order to the finish: a sprint's last gate, or a circuit's start line after every checkpoint). Extra Options writes
+// EVENT OPTIONS' Drivatar Count into the game options as the player presses Start (tested: +0x248's low byte the
+// Drivatars, +0x228 and +0x438's the cars, one more; packed 0x111111nn), and the race's grid is made from them after;
+// so they're kept at none while the race is EventLab's (watch_thread).
+void test_frame(const float player[3]) {
+    if (!g_test.load() || !g_swapped.load() || g_test_done) return;
+    Route r;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        r = g_route;
+    }
+    const int n = static_cast<int>(r.gates.size());
+    if (n < 2) return;
+    if (g_test_have) {
+        const float dx = player[0] - g_test_last[0], dz = player[2] - g_test_last[2];
+        const int gate = r.type == kRouteCircuit && g_test_next >= n ? 0 : g_test_next;
+        if (dx * dx + dz * dz < 50 * 50 && route_crossed(r.gates[gate], g_test_last, player)) {
+            if (r.type == kRouteCircuit ? g_test_next >= n : g_test_next >= n - 1) {
+                g_test_done = true;
+                logf("gamerace: test drive: the finish crossed");
+            } else {
+                ++g_test_next;
+            }
+        }
+    }
+    std::memcpy(g_test_last, player, sizeof g_test_last);
+    g_test_have = true;
+}
+
+void gamerace_test_drive() {
+    g_test      = true;
+    g_test_done = false, g_test_next = 1, g_test_have = false;
+    gamerace_request(true);
+    gamerace_start_when_driving();
+}
 
 void gamerace_start_when_driving() {
     g_go       = 1;
@@ -768,9 +830,22 @@ void gamerace_world_frame(const float player[3]) {
         logf("gamerace: the player's car at (%.1f, %.1f, %.1f)", player[0], player[1], player[2]);
     }
     const int want = g_want.exchange(0);
+    test_frame(player);
     if (want == 3) {   // the race is over
         let_go_of_start_point();
         g_host_track = -1;
+        smoke_only(-2, -2);
+        if (g_test.exchange(false)) {   // a test drive: passed if the finish was reached; the event page again
+            if (g_test_done) {
+                std::scoped_lock lk{g_layout_mu};
+                g_route.tested = true;
+                const std::string err = layout_save(g_layout_name);
+                logf("gamerace: test drive passed%s", err.empty() ? "" : (": couldn't save it, " + err).c_str());
+            } else {
+                logf("gamerace: test drive not finished");
+            }
+            route_race_over();
+        }
         world_race_over();   // a layout loaded for the race goes
         g_armed = false;
         g_free_roam_track = -1;
@@ -861,6 +936,11 @@ void gamerace_install() {
     FH2Hook* h = g_api->hook_function(g_mod, "the game options' route id (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x17D8B70),
                                       reinterpret_cast<void*>(&d_get_route), reinterpret_cast<void**>(&o_get_route));
     if (!h || !g_api->enable_hooks(g_mod, h)) logf("gamerace: the route id's getter isn't as expected; a full race may start on the race's own route");
+    FH2Hook* ai = g_api->hook_function(g_mod, "the game options' Drivatar count (test drives)", reinterpret_cast<void*>(g_base + 0x17D8A50),
+                                       reinterpret_cast<void*>(&d_ai_count), reinterpret_cast<void**>(&o_ai_count));
+    FH2Hook* cc = g_api->hook_function(g_mod, "the game options' car count (test drives)", reinterpret_cast<void*>(g_base + 0x17D8A70),
+                                       reinterpret_cast<void*>(&d_car_count), reinterpret_cast<void**>(&o_car_count));
+    if (!ai || !cc || !g_api->enable_hooks(g_mod, ai) || !g_api->enable_hooks(g_mod, cc)) logf("gamerace: the Drivatar count's getters aren't as expected; test drives have Drivatars");
 }
 
 bool gamerace_available() { return g_extra_options; }

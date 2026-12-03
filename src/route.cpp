@@ -26,6 +26,7 @@
 #include "keyboard.hpp"
 #include "layout.hpp"
 #include "pictures.hpp"
+#include "gamerace.hpp"
 #include "race.hpp"
 #include "smoke.hpp"
 #include "world.hpp"
@@ -518,13 +519,15 @@ void event_action(int row) {
         case 4:
             save_now("flyer");
             return editor_take_photo(layout_file());   // PHOTO; the event page comes back after it
-        case 5: {
-            const int laps = g_r.type == kRouteCircuit ? g_r.laps : 0;
+        case 5: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
+            if (!gamerace_available())
+                return ui::dialog_open("TEST DRIVE", "The test drive is the game's own race, which needs Extra Options with its Show All Events on.", {"OK"},
+                                       [](int) {}, false);
             save_now("test drive");
             stop("test drive", true);
-            g_testing = true;   // the event page again once it's over (race.cpp)
+            g_testing = true;
             world_unload_after_race(false);
-            race_start_when_driving(laps);
+            gamerace_test_drive();
             return;
         }
         case 6:

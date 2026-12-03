@@ -23,7 +23,8 @@ still has to be found, and the order to build it in. RVAs are offsets from the g
 
 - The tile is `PART_Button_ForzaHub` in `A_PauseMenu.xaml` (COMMUNITY tab, grid 3,1), and the PORSCHE tab has
   `PART_Button_Panama_ForzaHub`. Its title is `PauseMenu.str` `0x0B2D` (`IDS_TileTitle_ForzaHub`) and
-  `Panama.str` `0xF09A`; **EventLab renames both already** (`set_string`, in `fh2mod_init`).
+  `Panama.str` `0xF09A`; EventLab renames only the COMMUNITY tab's (`set_string`, in `fh2mod_init`): the PORSCHE tab's
+  tile is left as the game has it.
 - Its handler is `0xDBE2D0(page)` (the name is read from the global at `0x2E10AA8`; the PORSCHE tab's at
   `0x2E10818`, handler next to it). It checks the tile has the focus (`0xDC17D0(page, name)`), then fires a
   state-machine event or calls `0x1422F10`. Not focused: `0xDDD560(page, name)`.
@@ -132,7 +133,7 @@ still has to be found, and the order to build it in. RVAs are offsets from the g
 Each stage ends with something to try in game. Done ones were tested in game with `tools/test/*.sh` (a virtual
 Xbox pad drives the game; screenshots in `C:/tmp/el`).
 
-1. **Menu — done.** The FORZA HUB tile is EVENTLAB (COMMUNITY and PORSCHE tabs) and opens the hub, in FH2's own
+1. **Menu — done.** The FORZA HUB tile on the COMMUNITY tab is EVENTLAB (the PORSCHE tab's is left alone) and opens the hub, in FH2's own
    style (the game's tile templates): EVENT BLUEPRINTS, MY EVENTS (lists the saved layouts and loads one), PREFABS,
    FIND PREFABS. Needs the platform's new "ForzaHub" tile kind (`fh2-mod-platform/src/settings.cpp`, `kTiles`:
    the handlers `0xDBE2D0`/`0xDBF360` hooked; `tools/deploy.sh --platform` installs it, keeping the old
@@ -461,6 +462,14 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
 - **Menus as FH2's:** each row is an FH2 menu tile (Shared_TextMenus.xaml): the focus colours change at once and the
   tile comes forward over 0.36 s (circle ease; ZOffset -50 there, a 3.5% scale here, eased per row in code); no
   separate highlight bar, no shadow.
+- **TEST DRIVE is the game's race, alone** (`gamerace_test_drive`): the solo race on the route with the game options'
+  Drivatar count getter (vfunc 0x17D8A50, +0x248) answering 0 and the car count (0x17D8A70, +0x228) 1 while it's
+  EventLab's (writing the fields wasn't enough: Extra Options writes them on Start and the grid still had 11). Passed
+  when the gates are crossed in order to the finish (tracked from the world update); then `tested` is saved and the
+  event page opens again. Rivals wasn't used: it belongs to a stock track, so it would download that track's ghost and
+  upload test times to its online leaderboard.
+- **One pair of flares in the game's race:** while a race runs on EventLab's route, EventLab's own checkpoint smoke is
+  off (`smoke_only(-1, -1)` as the route is taken); the game's race has its own.
 - **Leaving clears the world:** route mode's end (Quit, the event page closed, ROUTE CREATION COMPLETE's Quit) and the
   Blueprint Builder's EXIT WITHOUT SAVING call `world_unload_all` (props, gate flags, smoke). A test drive keeps it and
   opens the event page again after the race (`route_race_over`).

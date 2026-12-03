@@ -514,6 +514,11 @@ void write_page() {
 
 // ---- what the buttons do ------------------------------------------------------------------------------------
 
+// close_menus is API 12: an older platform's FH2ModApi ends before it.
+bool can_close_menus() {
+    return g_api->api_version >= 12 && g_api->size >= offsetof(FH2ModApi, close_menus) + sizeof g_api->close_menus && g_api->close_menus;
+}
+
 void message(const char* title_text, const std::string& text) {
     static const char* ok[] = {"OK"};
     FH2MessageBox box{};
@@ -803,7 +808,7 @@ int on_button(void*, const char* key, int button) {
         int i = g_api->get_page_slot(g_mod, key, kSlotHub);
         if (i == 1) {   // CREATE ROUTE: straight back to the road (the hub and the pause menu closed), and route mode starts
             route_start_when_driving();
-            if (!g_api->close_menus || !g_api->close_menus(g_mod))   // the platform leaves the pause menu for the road
+            if (!can_close_menus() || !g_api->close_menus(g_mod))   // the platform leaves the pause menu for the road
                 message("CREATE ROUTE", "Press B twice to go back to the road and drive your route.");
             return FH2_PAGE_HANDLED_SELECT;
         }
@@ -886,7 +891,7 @@ int on_button(void*, const char* key, int button) {
                 if (full) gamerace_request(false);
                 route_event_when_driving();
             }
-            if (g_api->close_menus) g_api->close_menus(g_mod);   // straight back to the road, where it starts
+            if (can_close_menus()) g_api->close_menus(g_mod);   // straight back to the road, where it starts
         };
         g_api->show_message_box(g_mod, &box);
         return FH2_PAGE_HANDLED_SELECT;

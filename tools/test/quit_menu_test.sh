@@ -24,7 +24,7 @@ look A:2500 qm_3
 look START:1200 qm_4
 pad press DOWN; sleep 0.1; look qm_5
 sleep 0.6; look qm_6
-look UP:600 DOWN:300 DOWN:300 DOWN:300 DOWN:300 DOWN:300 DOWN:300 DOWN:800 A:1500 qm_7
+look UP:600 DOWN:300 DOWN:300 DOWN:300 DOWN:300 DOWN:800 A:1500 qm_7   # to QUIT (six rows: no CHECKPOINT TYPE)
 look A:5000 qm_8
 sleep 5; look qm_9
 grep "\[EventLab\]" $LOG | grep -i "world:\|route: \(off\|started\)\|cleared\|are back" | tail -5 | cut -c1-150
