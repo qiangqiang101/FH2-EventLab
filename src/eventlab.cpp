@@ -1,0 +1,419 @@
+// EventLab: Forza Horizon 5/6-style EventLab for Forza Horizon 2 (PC, Azimuth), on the FH2 Mod Platform.
+// The plan, and what's known about the game, is in docs/design.md.
+#include "eventlab.hpp"
+#include "game.hpp"
+#include "drivatars.hpp"
+#include "editor.hpp"
+#include "env.hpp"
+#include "hub.hpp"
+#include "ai.hpp"
+#include "gamerace.hpp"
+#include "race.hpp"
+#include "route.hpp"
+#include "smoke.hpp"
+#include "layout.hpp"
+#include "world.hpp"
+#include "worldmodels.hpp"
+#include "pictures.hpp"
+#include "keyboard.hpp"
+
+#include <windows.h>
+#include <shlwapi.h>
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+namespace el {
+
+const FH2ModApi* g_api = nullptr;
+FH2Mod* g_mod          = nullptr;
+
+namespace {
+std::string g_ini; // fh2-mods\EventLab.ini
+bool g_trace = false;
+
+void vlog(const char* fmt, va_list ap) {
+    char line[1024];
+    std::vsnprintf(line, sizeof line, fmt, ap);
+    g_api->log(g_mod, line);
+}
+
+// fh2-mods\EventLab.ini, next to this DLL; written with the defaults when it's missing.
+void find_ini() {
+    HMODULE self = nullptr;
+    GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCSTR>(&find_ini), &self);
+    char path[MAX_PATH] = {};
+    GetModuleFileNameA(self, path, MAX_PATH);
+    std::string p = path;
+    p             = p.substr(0, p.find_last_of("\\/") + 1) + "EventLab.ini";
+    g_ini         = p;
+    if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+    if (FILE* f = std::fopen(p.c_str(), "wb")) {
+        std::fputs("; EventLab settings\r\n"
+                   "[EventLab]\r\n"
+                   "; 1 = write extra detail to fh2-mods\\platform.log, for reporting problems\r\n"
+                   "Trace=0\r\n"
+                   "\r\n"
+                   "\r\n"
+                   "; ---- placing props ahead of the car (F7; Shift+F7 takes the last one away) ----\r\n"
+                   "[Place]\r\n"
+                   "; the game's name for the prop F7 places (the list: fh2mod EventLab catalog)\r\n"
+                   "Prop=GEN_OBJ_TrafficCone_Medium\r\n"
+                   "; metres ahead of the car\r\n"
+                   "Ahead=8\r\n",
+                   f);
+        std::fclose(f);
+    }
+}
+
+void place_key(void*, const char*) { world_place(ini_string("Place", "Prop", "GEN_OBJ_TrafficCone_Medium")); }
+void undo_key(void*, const char*) {
+    std::vector<Prop> gone;
+    std::scoped_lock lk{g_layout_mu};
+    if (g_layout.empty()) return;
+    gone.push_back(g_layout.back());
+    g_layout.pop_back();
+    world_retire(std::move(gone));
+}
+
+DWORD WINAPI game_thread(LPVOID) {
+    void* base = g_api->wait_for_code(0xFFFFFFFFu);
+    if (!base) return 0;
+    g_base = reinterpret_cast<uintptr_t>(base);
+    logf("the game is at %p", base);
+    if (world_install()) editor_install();
+    drivatars_install();
+    ai_install();
+    gamerace_install();
+    worldmodels_install();
+    return 0;
+}
+
+// ---- commands (fh2mod EventLab <command> ...), for testing and for tools --------------------------------------
+std::string trim(const char* s) {
+    std::string t = s ? s : "";
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    while (!t.empty() && t.front() == ' ') t.erase(0, 1);
+    return t;
+}
+
+void reply_text(char* reply, size_t size, const std::string& s) { std::snprintf(reply, size, "%s", s.c_str()); }
+
+void cmd_place(void*, const char*, const char* args, char* reply, size_t size) {
+    std::string name = trim(args);
+    if (name.empty()) name = ini_string("Place", "Prop", "GEN_OBJ_TrafficCone_Medium");
+    world_place(name);
+    reply_text(reply, size, "placing " + name + " ahead of the car");
+}
+void cmd_undo(void*, const char*, const char*, char* reply, size_t size) {
+    size_t left;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        left = g_layout.size();
+    }
+    if (!left) return reply_text(reply, size, "error: the layout is empty");
+    undo_key(nullptr, nullptr);
+    reply_text(reply, size, "took the last prop away; " + std::to_string(left - 1) + " left");
+}
+void cmd_clear(void*, const char*, const char*, char* reply, size_t size) {
+    std::vector<Prop> gone;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        gone.swap(g_layout);
+        g_layout_name = "untitled";
+    }
+    const size_t n = gone.size();
+    world_retire(std::move(gone));
+    reply_text(reply, size, "cleared " + std::to_string(n) + " props");
+}
+void cmd_save(void*, const char*, const char* args, char* reply, size_t size) {
+    std::string name = trim(args);
+    std::scoped_lock lk{g_layout_mu};
+    if (name.empty()) name = g_layout_name;
+    const std::string err = layout_save(name);
+    if (!err.empty()) return reply_text(reply, size, "error: " + err);
+    g_layout_name = name;
+    reply_text(reply, size, "saved " + std::to_string(g_layout.size()) + " props to " + layouts_dir() + "\\" + name + ".json");
+}
+void cmd_load(void*, const char*, const char* args, char* reply, size_t size) {
+    const std::string name = trim(args);
+    const std::string err  = world_load_layout(name);
+    reply_text(reply, size, err.empty() ? "loaded " + name : "error: " + err);
+}
+void cmd_list(void*, const char*, const char*, char* reply, size_t size) {
+    std::string out;
+    std::scoped_lock lk{g_layout_mu};
+    out = "layout '" + g_layout_name + "': " + std::to_string(g_layout.size()) + " props\n";
+    char line[200];
+    for (size_t i = 0; i < g_layout.size() && out.size() < size - 200; ++i) {
+        const Prop& p = g_layout[i];
+        const float dx = p.now[0] - p.pos[0], dy = p.now[1] - p.pos[1], dz = p.now[2] - p.pos[2];
+        char state[64] = "  (not in the world)";
+        if (p.obj) std::snprintf(state, sizeof state, "  %.1f m from its spot, %d spawns", std::sqrt(dx * dx + dy * dy + dz * dz), p.spawns);
+        std::snprintf(line, sizeof line, "%3zu %-40s (%.1f, %.1f, %.1f) yaw %.0f%s\n", i, p.name.c_str(), p.pos[0], p.pos[1], p.pos[2], p.rot[0],
+                      state);
+        out += line;
+    }
+    reply_text(reply, size, out);
+}
+void cmd_layouts(void*, const char*, const char*, char* reply, size_t size) {
+    std::string out = "in " + layouts_dir() + ":\n";
+    for (const std::string& n : layout_files()) out += "  " + n + "\n";
+    reply_text(reply, size, out);
+}
+void cmd_catalog(void*, const char*, const char* args, char* reply, size_t size) {
+    const std::string filter = trim(args);
+    const auto cat = world_catalog();
+    if (cat.empty()) return reply_text(reply, size, "error: the catalog is made once the world is running");
+    std::string out;
+    int shown = 0;
+    char line[160];
+    for (const CatalogItem& c : cat) {
+        if (!filter.empty() && StrStrIA(c.name.c_str(), filter.c_str()) == nullptr) continue;
+        if (out.size() > size - 200) {
+            out += "...\n";
+            break;
+        }
+        std::snprintf(line, sizeof line, "%-48s radius %.2f m, mass %g\n", c.name.c_str(), c.radius, c.mass);
+        out += line;
+        ++shown;
+    }
+    reply_text(reply, size, std::to_string(shown) + " of " + std::to_string(cat.size()) + " props\n" + out);
+}
+} // namespace
+
+void logf(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
+}
+
+void tracef(const char* fmt, ...) {
+    if (!g_trace) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vlog(fmt, ap);
+    va_end(ap);
+}
+
+// Who makes what EventLab saves ("creator" in its files, which PREFABS' search finds): [EventLab] Creator, else the
+// player's name as Azimuth signs them in (datazimuth.ini, UTF-16, [launcher] player_name: what the game shows).
+std::string creator_name() {
+    std::string c = ini_string("EventLab", "Creator", "");
+    if (!c.empty()) return c;
+    wchar_t w[128] = {};
+    GetPrivateProfileStringW(L"launcher", L"player_name", L"", w, 128, (std::wstring(g_api->azimuth_dir) + L"\\data\\azimuth.ini").c_str());
+    char u[384] = {};
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u, nullptr, nullptr);
+    return u;
+}
+
+std::string ini_string(const char* section, const char* key, const char* fallback) {
+    char buf[512] = {};
+    GetPrivateProfileStringA(section, key, fallback, buf, sizeof buf, g_ini.c_str());
+    return buf;
+}
+int ini_int(const char* section, const char* key, int fallback) {
+    return static_cast<int>(GetPrivateProfileIntA(section, key, fallback, g_ini.c_str()));
+}
+float ini_float(const char* section, const char* key, float fallback) {
+    const std::string s = ini_string(section, key, "");
+    if (s.empty()) return fallback;
+    char* end   = nullptr;
+    const float v = std::strtof(s.c_str(), &end);
+    return end != s.c_str() ? v : fallback;
+}
+
+} // namespace el
+
+using namespace el;
+
+FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
+    if (api->api_version < 11) return 1;
+    g_api = api;
+
+    FH2ModInfo info{};
+    info.size             = sizeof info;
+    info.name             = "EventLab";
+    info.version          = EVENTLAB_VERSION;
+    info.github_repo      = nullptr;
+    info.platform_version = FH2MOD_PLATFORM_VERSION;
+    info.check_updates    = 0;
+    info.description      = "Build your own events: place props, design race routes and race them against Drivatars.";
+    g_mod                 = api->register_mod(&info);
+    if (!g_mod) return 1;
+
+    find_ini();
+    g_trace = ini_int("EventLab", "Trace", 0) != 0;
+    logf("EventLab " EVENTLAB_VERSION " loaded%s", g_trace ? " (Trace is on)" : "");
+
+    // Pause > COMMUNITY: the FORZA HUB tile becomes EVENTLAB (PauseMenu.str IDS_TileTitle_ForzaHub, and the
+    // PORSCHE tab's copy, Panama.str IDS_PauseMenu_TileTitle_PanamaForzaHub). Strings are read once at startup,
+    // so this has to be done here in fh2mod_init.
+    api->set_string(g_mod, "PauseMenu.str", 0x0B2D, L"EVENTLAB");
+    api->set_string(g_mod, "Panama.str", 0xF09A, L"EVENTLAB");
+    // Its picture stays FORZA HUB's (Data_Bound/CU2/ForzaHub): the tile's title is dark, for that light picture, and
+    // the game's square photo tiles (StartRaceEvent, tried) leave it unreadable.
+
+    gamerace_init();   // the full race's route files, there when the game starts
+    pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
+    hub_register();
+    editor_init_hud();
+    route_init();
+
+    // Placing from the car, until the editor (stage 3) has its own controls. Keyboard only.
+    FH2Hotkey place{};
+    place.size     = sizeof place;
+    place.key      = "Place";
+    place.label    = "Place a prop ahead of the car";
+    place.vk       = VK_F7;
+    place.on_press = place_key;
+    api->add_hotkey(g_mod, &place);
+    FH2Hotkey undo{};
+    undo.size      = sizeof undo;
+    undo.key       = "Undo";
+    undo.label     = "Take the last prop away";
+    undo.vk        = VK_F7;
+    undo.modifiers = FH2_KEY_SHIFT;
+    undo.on_press  = undo_key;
+    api->add_hotkey(g_mod, &undo);
+
+    // Commands (fh2mod EventLab <command>): for testing, and for tools.
+    api->add_command(g_mod, "place", "place [name]: a prop ahead of the car (default: [Place] Prop in EventLab.ini)", cmd_place, nullptr);
+    api->add_command(g_mod, "undo", "undo: takes the last placed prop away", cmd_undo, nullptr);
+    api->add_command(g_mod, "clear", "clear: takes every prop away", cmd_clear, nullptr);
+    api->add_command(g_mod, "save", "save [name]: saves the layout to fh2-mods\\EventLab\\layouts\\<name>.json", cmd_save, nullptr);
+    api->add_command(g_mod, "load", "load <name>: replaces the layout with a saved one", cmd_load, nullptr);
+    api->add_command(g_mod, "list", "list: the layout's props", cmd_list, nullptr);
+    api->add_command(g_mod, "layouts", "layouts: the saved layouts", cmd_layouts, nullptr);
+    api->add_command(g_mod, "catalog", "catalog [filter]: the props this map has", cmd_catalog, nullptr);
+    api->add_command(g_mod, "status", "status: whether the world is running, where the player is, the layout",
+                     [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_status()); }, nullptr);
+    api->add_command(g_mod, "editor", "editor: the editor on or off (as F9)",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         editor_toggle();
+                         reply_text(reply, size, "editor toggled");
+                     }, nullptr);
+    api->add_command(g_mod, "select", "select <prop or prefab:name>: what the editor puts down next time it's opened",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         editor_select_item(trim(args));
+                         reply_text(reply, size, "the editor starts on " + trim(args));
+                     }, nullptr);
+    api->add_command(g_mod, "prefabs", "prefabs: the saved prefabs",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         std::string out;
+                         for (const std::string& n : prefab_files()) out += n + "\n";
+                         reply_text(reply, size, out.empty() ? "none" : out);
+                     }, nullptr);
+    api->add_command(g_mod, "route", "route: CREATE ROUTE (route mode starts while driving)",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         route_start_when_driving();
+                         reply_text(reply, size, "route mode starts while driving");
+                     }, nullptr);
+    api->add_command(g_mod, "rename", "rename: name the loaded layout's race (the keyboard; starts while driving)",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         route_rename_when_driving();
+                         reply_text(reply, size, "naming starts while driving");
+                     }, nullptr);
+    api->add_command(g_mod, "event", "event: the loaded layout's event page (as MY EVENTS' Edit event; opens while driving)",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         route_event_when_driving();
+                         reply_text(reply, size, "the event page opens while driving");
+                     }, nullptr);
+    api->add_command(g_mod, "race", "race [layout]: race the layout's route (loads it first if named, and takes it away after)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string name = trim(args);
+                         if (!name.empty()) {
+                             const std::string err = world_load_layout(name);
+                             if (!err.empty()) return reply_text(reply, size, "couldn't load: " + err);
+                         }
+                         world_unload_after_race(!name.empty());   // loaded for the race: it goes after (as MY EVENTS)
+                         race_start_when_driving();
+                         reply_text(reply, size, "the race starts while driving");
+                     }, nullptr);
+    api->add_command(g_mod, "surfaces", "surfaces: testing: the ground's surfaces across the road at the car, to the log",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         route_probe_surfaces();
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "weather", "weather [0-4]: testing: the weather manager to the log; with a number, that weather (0: its own)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string a = trim(args);
+                         if (!a.empty()) env_preview(0, std::atoi(a.c_str()));
+                         env_dump();
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "ai", "ai [count] [profile] | ai status: testing: Drivatars near you drive the loaded route",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string a = trim(args);
+                         if (a == "status") {
+                             ai_request_status();
+                         } else if (a == "gather") {
+                             ai_request_gather();
+                         } else {
+                             int n = 3, profile = -1;
+                             std::sscanf(a.c_str(), "%d %d", &n, &profile);
+                             ai_request(n > 0 ? n : 3, profile);
+                         }
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "gamerace", "gamerace [off]: experiment: the loaded layout's route written as stock race 201's (its start at 5920 -5942)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         if (trim(args) == "status") return reply_text(reply, size, gamerace_status());
+                         if (int id = 0; std::sscanf(args, "id %d", &id) == 1) {
+                             gamerace_use_route(id);
+                             return reply_text(reply, size, "the next full race is served as route " + std::to_string(id));
+                         }
+                         if (trim(args) == "go") {   // testing: start it, as MY EVENTS does after arming
+                             gamerace_start_when_driving();
+                             return reply_text(reply, size, "the race starts once driving");
+                         }
+                         const bool off = trim(args) == "off";
+                         gamerace_request(!off);
+                         reply_text(reply, size, off ? "race 201's own route back" : "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "pic", "pic <layouts|prefabs> <name>: a picture of the view for that layout or prefab (as saving takes one)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         char kind[16] = {}, name[128] = {};
+                         if (std::sscanf(args, "%15s %127s", kind, name) < 2 || (std::strcmp(kind, "layouts") && std::strcmp(kind, "prefabs")))
+                             return reply_text(reply, size, "pic <layouts|prefabs> <name>");
+                         pictures_take(kind, name);
+                         reply_text(reply, size, "taking it (see platform.log)");
+                     }, nullptr);
+    api->add_command(g_mod, "kb", "kb: research: the Xbox keyboard (Azimuth's box); what's typed goes to platform.log",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         const bool ok = keyboard_open("PREFAB NAME", "Enter text to search for in prefab names.", "", nullptr);
+                         reply_text(reply, size, ok ? "the keyboard's open" : "the keyboard's open already");
+                     }, nullptr);
+    api->add_command(g_mod, "wm", "wm scan | near [metres]: research: the world's placed models",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string out = worldmodels_command(trim(args));
+                         logf("wm: %s", out.c_str());
+                         reply_text(reply, size, out);
+                     }, nullptr);
+    api->add_command(g_mod, "goto", "goto <x> <z> [y]: the car to the road nearest there (the game's fast travel)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         float at[3] = {0, 0, 0};
+                         if (std::sscanf(args, "%f %f %f", &at[0], &at[2], &at[1]) < 2) return reply_text(reply, size, "goto <x> <z>");
+                         world_teleport(at);
+                         reply_text(reply, size, "on the way");
+                     }, nullptr);
+    api->add_command(g_mod, "padprobe", "padprobe: logs the controller's buttons as the platform reads them, for 3 s",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         route_pad_probe();
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "survey", "survey: logs how the world's object slots are used",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         world_survey();
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+
+    if (HANDLE t = CreateThread(nullptr, 0, game_thread, nullptr, 0, nullptr)) CloseHandle(t);
+    return 0;
+}

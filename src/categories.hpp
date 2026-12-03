@@ -1,0 +1,23 @@
+// The Blueprint Builder library's categories (FH5's tabs) for this map's props, world objects and prefabs.
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace el {
+
+struct Category {
+    std::string name;                 // the tab: "RAMPS & PLATFORMS"
+    std::vector<std::string> items;   // the editor's item names: props, "model:...", "prefab:<file>"
+};
+
+// The categories with something in them, in FH5's order (then WORLD OBJECTS: the game's objects copied with Y).
+std::vector<Category> library_categories(const std::vector<std::string>& props, const std::vector<std::string>& models,
+                                         const std::vector<std::string>& prefabs);
+// Whether a prop placed from the library is knockable (Gameplay, Roads & Racing and Natural, as in FH5 where those
+// smash), or solid (the rest).
+bool library_knockable(const std::string& prop);
+// A prop's name for people: "Traffic Cone Medium".
+std::string library_name(const std::string& item);
+
+} // namespace el

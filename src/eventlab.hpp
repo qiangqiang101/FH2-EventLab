@@ -1,0 +1,22 @@
+// Shared bits of EventLab: logging and settings.
+#pragma once
+
+#include "fh2mod.h"
+
+#include <string>
+
+namespace el {
+
+extern const FH2ModApi* g_api;
+extern FH2Mod* g_mod;
+
+void logf(const char* fmt, ...);   // always, to platform.log
+void tracef(const char* fmt, ...); // only with Trace=1
+
+// fh2-mods\EventLab.ini
+int ini_int(const char* section, const char* key, int fallback);
+float ini_float(const char* section, const char* key, float fallback);
+std::string ini_string(const char* section, const char* key, const char* fallback);
+std::string creator_name();   // who makes what EventLab saves: [EventLab] Creator, else Azimuth's player name
+
+} // namespace el

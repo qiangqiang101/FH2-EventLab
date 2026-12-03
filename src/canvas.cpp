@@ -1,0 +1,650 @@
+// EventLab's in-world screens on the HUD layer's canvas (the platform's canvas preview, fh2mod_hud.h: XAML of our own
+// over the free-roam HUD page, with numbers, texts and switches we set). FH5's layout (docs/fh5-creator.md), FH2's
+// look: its help bar (ContentControl A_Style_ButtonBar with the game's own ControllerButtonControls, as the rewind's),
+// its message box (A_MessageBox.xaml: a big heading, the message on A_Style_FZMaterial_Panel_Background, rows of
+// white tiles with the focused one in A_Color_TileSelected_Background), its HUD text styles and colours.
+//
+// What shows is set by numbers (a group's Opacity) and switches (a help item's Visibility, which collapses it in the
+// bar). Every screen starts from clear(), so one screen's leftovers never show on another's.
+#include "canvas.hpp"
+
+#include "editor.hpp"
+#include "eventlab.hpp"
+#include "fh2mod_hud.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+
+namespace el::ui {
+namespace {
+
+// ---- the values, and what changed ----------------------------------------------------------------------------
+std::mutex g_mu;
+float g_n[kNumbers]           = {};
+bool g_n_dirty                = true;
+std::string g_t[kTexts];
+bool g_t_dirty[kTexts]        = {};
+uint32_t g_b = 0, g_b_sent = 0xFFFFFFFFu;
+
+// ---- XAML helpers ---------------------------------------------------------------------------------------------
+std::string N(int i) { return "{Binding N" + std::to_string(i) + "}"; }
+std::string T(int i) { return "{Binding T" + std::to_string(i) + "}"; }
+std::string V(int i) { return "{Binding B" + std::to_string(i) + ", Converter={StaticResource A_FZBooleanToVisibilityConverter}}"; }
+std::string num(double v) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%g", v);
+    return b;
+}
+
+// A text: style, colour, its text (a binding or a fixed string) and anything else.
+std::string text(const char* style, const char* color, const std::string& txt, const std::string& extra = "") {
+    return std::string("<local:FZTextBlock Style=\"{StaticResource ") + style + "}\" Color=\"" + color + "\" Text=\"" + txt + "\" " + extra + " />";
+}
+// A plain filled box.
+std::string box(const char* color, const std::string& extra = "") {
+    return std::string("<local:FZMaterial Color=\"") + color + "\" " + extra + " />";
+}
+// One of the game's controller pictures, alone (as in its help bars).
+std::string glyph(const char* button) {
+    return std::string("<local:ControllerButtonControl Button=\"") + button + "\" VerticalAlignment=\"Center\" />";
+}
+
+// FH2's page transition (Global_Transitions.xaml's A_Style_FrameworkElement_DefaultTransition), played by a switch
+// instead of the page's transition manager: in, from 300 back to 0 in Z and from clear, 0.3 s, quartic ease out; out,
+// to -300 and clear, 0.2 s. `zoom` false: the fade only (a screen's dimming).
+std::string transition(const char* type, int b, bool zoom) {
+    const std::string t = type;
+    std::string x = "<" + t + ".Style><Style TargetType=\"" + t + "\"><Setter Property=\"Opacity\" Value=\"0\" />";
+    if (zoom) x += "<Setter Property=\"local:ZPanel.ZOffset\" Value=\"300\" />";
+    x += "<Style.Triggers><DataTrigger Binding=\"{Binding B" + std::to_string(b) + "}\" Value=\"True\">";
+    x += "<DataTrigger.EnterActions><BeginStoryboard><Storyboard>"
+         "<DoubleAnimation Storyboard.TargetProperty=\"(UIElement.Opacity)\" To=\"1\" Duration=\"0:0:0.3\" />";
+    if (zoom)
+        x += "<DoubleAnimationUsingKeyFrames Storyboard.TargetProperty=\"(local:ZPanel.ZOffset)\">"
+             "<DiscreteDoubleKeyFrame KeyTime=\"0:0:0\" Value=\"300\" />"
+             "<EasingDoubleKeyFrame KeyTime=\"0:0:0.3\" Value=\"0\"><EasingDoubleKeyFrame.EasingFunction><QuarticEase EasingMode=\"EaseOut\" />"
+             "</EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame></DoubleAnimationUsingKeyFrames>";
+    x += "</Storyboard></BeginStoryboard></DataTrigger.EnterActions>";
+    x += "<DataTrigger.ExitActions><BeginStoryboard><Storyboard>"
+         "<DoubleAnimation Storyboard.TargetProperty=\"(UIElement.Opacity)\" To=\"0\" Duration=\"0:0:0.2\" />";
+    if (zoom)
+        x += "<DoubleAnimationUsingKeyFrames Storyboard.TargetProperty=\"(local:ZPanel.ZOffset)\">"
+             "<EasingDoubleKeyFrame KeyTime=\"0:0:0.2\" Value=\"-300\"><EasingDoubleKeyFrame.EasingFunction><QuarticEase EasingMode=\"EaseIn\" />"
+             "</EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame></DoubleAnimationUsingKeyFrames>";
+    x += "</Storyboard></BeginStoryboard></DataTrigger.ExitActions></DataTrigger></Style.Triggers></Style></" + t + ".Style>";
+    return x;
+}
+// A screen: its dimming fades, and its content comes in with the transition, tilted as FH2's menus are
+// (A_Style_ContentControl_ScreenTilt: turned 9 degrees back about its bottom edge, so it's drawn as a trapezoid).
+std::string screen(int b, const char* dim, const std::string& content) {
+    return "<Grid Width=\"1920\" Height=\"1080\">" + transition("Grid", b, false) + "<local:FZMaterial Color=\"" + dim + "\" /></Grid>" +
+           "<Grid Width=\"1920\" Height=\"1080\">" + transition("Grid", b, true) +
+           "<ContentControl Style=\"{StaticResource A_Style_ContentControl_ScreenTilt}\"><Canvas Width=\"1920\" Height=\"1080\">" + content +
+           "</Canvas></ContentControl></Grid>";
+}
+
+constexpr const char* kWhite  = "#FFF5F5F5";
+constexpr const char* kDark   = "#FF061B29";   // A_Color_Tile_Text
+constexpr const char* kOrange = "#FFFE5723";   // A_Color_TileSelected_Background
+constexpr const char* kTile   = "#FFF5F5F5";   // A_Color_Tile_Background
+constexpr const char* kPanel  = "#99323A41";   // A_Color_Description_Background
+constexpr const char* kStrip  = "#B2101418";   // the HUD's dark glass
+
+// ---- the help bar -----------------------------------------------------------------------------------------------
+struct Item {
+    int id;
+    const char* buttons[2];
+    const char* words;
+};
+const Item kItems[kHelpItems] = {
+    {hPlace, {"A", nullptr}, "Place Object"},
+    {hSelectObject, {"A", nullptr}, "Select Object"},
+    {hBack, {"B", nullptr}, "Back"},
+    {hLibrary, {"Start", nullptr}, "Blueprint Builder Library"},
+    {hMoreOptions, {"Back", nullptr}, "More Options"},
+    {hSelectionMode, {"R3", nullptr}, "Selection Mode"},
+    {hCreationMode, {"R3", nullptr}, "Creation Mode"},
+    {hExit, {"B", nullptr}, "Exit Blueprint Builder"},
+    {hEdit, {"A", nullptr}, "Edit Object"},
+    {hDelete, {"X", nullptr}, "Delete Object"},
+    {hClone, {"Y", nullptr}, "Clone Object"},
+    {hAdd, {"A", nullptr}, "Add to Selection"},
+    {hSphere, {"A", nullptr}, "Hold for Sphere Selection"},
+    {hRemove, {"X", nullptr}, "Remove from Selection"},
+    {hSavePrefab, {"Y", nullptr}, "Save as Prefab"},
+    {hHeight, {"LTrigger", "RTrigger"}, "Height"},
+    {hRotate, {"DPadHorizontal", nullptr}, "Rotate"},
+    {hPitch, {"DPadVertical", nullptr}, "Pitch"},
+    {hRoll, {"LBumper", "RBumper"}, "Roll"},
+    {hReset, {"R3", nullptr}, "Reset Object"},
+    {hSelect, {"A", nullptr}, "Select"},
+    {hConfirm, {"A", nullptr}, "Confirm"},
+    {hCancel, {"B", nullptr}, "Cancel"},
+    {hCheckpoint, {"X", nullptr}, "Place Checkpoint"},
+    {hRewind, {"Y", nullptr}, "Rewind"},
+    {hBuilder, {"Back", nullptr}, "Blueprint Builder"},
+    {hRouteOptions, {"Start", nullptr}, "Route Options"},
+    {hMoveGate, {"LThumbLeftRight", nullptr}, "Move Checkpoint"},
+    {hGateWidth, {"LTrigger", "RTrigger"}, "Narrow / Widen"},
+};
+
+std::string help_bar() {
+    std::string x = "<ContentControl Style=\"{StaticResource A_Style_ButtonBar}\" Opacity=\"" + N(nHelp) +
+                    "\" RenderTransformOrigin=\"0,1\"><ContentControl.RenderTransform><TransformGroup><ScaleTransform ScaleX=\"" + N(nHelpScale) +
+                    "\" ScaleY=\"" + N(nHelpScale) + "\" /><TranslateTransform X=\"" + N(nHelpX) +
+                    "\" /></TransformGroup></ContentControl.RenderTransform><local:ControllerButtonPanel HorizontalAlignment=\"Left\" VerticalAlignment=\"Bottom\" "
+                    "Background=\"{x:Null}\">";
+    for (const Item& it : kItems) {
+        if (it.buttons[1])   // two pictures, one description: the first alone, the second with the words
+            x += std::string("<local:ControllerButtonControl Button=\"") + it.buttons[0] + "\" Visibility=\"" + V(it.id) + "\" />";
+        x += std::string("<local:ControllerButtonControl Button=\"") + (it.buttons[1] ? it.buttons[1] : it.buttons[0]) + "\" Description=\"" +
+             it.words + "\" Visibility=\"" + V(it.id) + "\" />";
+    }
+    return x + "</local:ControllerButtonPanel></ContentControl>";
+}
+
+// ---- the Blueprint Builder's HUD ----------------------------------------------------------------------------
+std::string builder_top() {
+    std::string x = "<Canvas Opacity=\"" + N(nTop) + "\">";
+    // top left: the mode, and the camera in a tag (grey; orange for the orbit camera)
+    x += "<StackPanel Canvas.Left=\"74\" Canvas.Top=\"36\">";
+    x += text("A_Style_FZTextBlock_HudLarge", kWhite, T(tMode));
+    x += "<Grid HorizontalAlignment=\"Left\" Margin=\"0,6,0,0\" MinWidth=\"190\" Height=\"32\">" + box(kPanel) +
+         box(kOrange, "Opacity=\"" + N(nOrbit) + "\"") + text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCam), "Margin=\"10,0,10,0\" VerticalAlignment=\"Center\"") +
+         "</Grid></StackPanel>";
+    // top right: OBJECTS, its budget, and the props selected
+    x += "<StackPanel Canvas.Left=\"1500\" Canvas.Top=\"36\" Width=\"346\">";
+    x += text("A_Style_FZTextBlock_HudLarge", kWhite, "OBJECTS", "HorizontalAlignment=\"Right\"");
+    x += "<Grid Height=\"32\" Margin=\"0,6,0,0\">" + box(kStrip) + "<local:FZMaterial Color=\"" + kOrange +
+         "\" HorizontalAlignment=\"Left\" Width=\"346\" RenderTransformOrigin=\"0,0.5\"><local:FZMaterial.RenderTransform><ScaleTransform ScaleX=\"" +
+         N(nObjBar) + "\" ScaleY=\"1\" /></local:FZMaterial.RenderTransform></local:FZMaterial>" +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tObjPct), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
+         "</Grid>";
+    x += "<Grid Height=\"32\" Margin=\"0,4,0,0\">" + box(kStrip) +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, "Props Selected:", "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
+         text("A_Style_FZTextBlock_HudSmall", "#FFFFC21A", T(tSel), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
+         "</Grid>";
+    // the held object's card
+    x += "<Grid Height=\"150\" Width=\"190\" HorizontalAlignment=\"Right\" Margin=\"0,10,0,0\" Opacity=\"" + N(nCard) + "\">" + box(kStrip) +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCard), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"12\"") +
+         "</Grid></StackPanel>";
+    // bottom left, over the help bar: (L3) CAMERA MODE, a toggle
+    x += "<Grid Canvas.Left=\"74\" Canvas.Top=\"930\" Width=\"330\" Height=\"52\" Opacity=\"" + N(nCamMode) + "\">" + box(kStrip) +
+         "<StackPanel Orientation=\"Horizontal\" Margin=\"10,0,0,0\" VerticalAlignment=\"Center\">" + glyph("L3") +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, "CAMERA MODE", "Margin=\"10,0,0,0\" VerticalAlignment=\"Center\"") + "</StackPanel>" +
+         "<Grid Width=\"60\" Height=\"28\" HorizontalAlignment=\"Right\" Margin=\"0,0,14,0\">" + box(kWhite, "Opacity=\"" + N(nNoOrbit) + "\"") +
+         box(kOrange, "Opacity=\"" + N(nOrbit) + "\"") +
+         "<Ellipse Width=\"20\" Height=\"20\" Fill=\"#FF8A8F94\" HorizontalAlignment=\"Left\" Margin=\"5,0,0,0\" Opacity=\"" + N(nNoOrbit) + "\" />" +
+         "<Ellipse Width=\"20\" Height=\"20\" Fill=\"" + kWhite + "\" HorizontalAlignment=\"Right\" Margin=\"0,0,5,0\" Opacity=\"" + N(nOrbit) + "\" />" +
+         "</Grid></Grid>";
+    return x + "</Canvas>";
+}
+
+// The crosshair: a translucent ball with a dashed ring and a dot (a hand when an object's under it), the sphere
+// selection's ring, and the selection's markers.
+std::string crosshair() {
+    std::string x = "<Canvas Opacity=\"" + N(nCross) + "\">";
+    x += "<Ellipse Canvas.Left=\"885\" Canvas.Top=\"465\" Width=\"150\" Height=\"150\" Fill=\"#3A9EC9FF\" Opacity=\"" + N(nNoSelect) + "\" />";
+    x += "<Ellipse Canvas.Left=\"885\" Canvas.Top=\"465\" Width=\"150\" Height=\"150\" Fill=\"#3A7CFF8E\" Opacity=\"" + N(nSelect) + "\" />";
+    x += "<Ellipse Canvas.Left=\"918\" Canvas.Top=\"498\" Width=\"84\" Height=\"84\" Stroke=\"#E6FFFFFF\" StrokeThickness=\"3\" StrokeDashArray=\"2 1.5\" />";
+    x += "<Ellipse Canvas.Left=\"989\" Canvas.Top=\"490\" Width=\"16\" Height=\"16\" Stroke=\"" + std::string(kOrange) + "\" StrokeThickness=\"3\" />";
+    x += "<Ellipse Canvas.Left=\"953\" Canvas.Top=\"533\" Width=\"14\" Height=\"14\" Fill=\"#F2FFFFFF\" Opacity=\"" + N(nNoHand) + "\" />";
+    // a hand: palm and four fingers, and the thumb
+    x += "<Path Canvas.Left=\"945\" Canvas.Top=\"522\" Fill=\"#F2FFFFFF\" Opacity=\"" + N(nHand) +
+         "\" Data=\"M 4 14 L 4 4 L 6 2 L 8 4 L 8 12 L 9 12 L 9 2 L 11 0 L 13 2 L 13 12 L 14 12 L 14 3 L 16 1 L 18 3 L 18 13 L 19 13 L 19 6 "
+         "L 21 4 L 23 6 L 23 22 L 20 29 L 14 32 L 8 31 L 5 27 L 0 19 L 1 16 L 4 17 Z\" />";
+    // the sphere selection
+    x += "<Ellipse Canvas.Left=\"860\" Canvas.Top=\"440\" Width=\"200\" Height=\"200\" Stroke=\"" + std::string(kOrange) +
+         "\" StrokeThickness=\"4\" Fill=\"#22FE5723\" RenderTransformOrigin=\"0.5,0.5\"><Ellipse.RenderTransform><ScaleTransform ScaleX=\"" + N(nSphere) +
+         "\" ScaleY=\"" + N(nSphere) + "\" /></Ellipse.RenderTransform></Ellipse>";
+    x += "</Canvas>";
+    // the selection's markers (off screen when unused), in a canvas of their own: placed from its top left
+    x += "<Canvas>";
+    for (int i = 0; i < kMarks; ++i)
+        x += "<Ellipse Width=\"30\" Height=\"30\" Stroke=\"#FF3CE03C\" StrokeThickness=\"4\" Fill=\"#403CE03C\"><Ellipse.RenderTransform><TranslateTransform X=\"" +
+             N(2 * i) + "\" Y=\"" + N(2 * i + 1) + "\" /></Ellipse.RenderTransform></Ellipse>";
+    return x + "</Canvas>";
+}
+
+// The tips in the middle, as FH5's: big words with the button's picture.
+std::string tips() {
+    auto tip = [](int n, const char* before, const char* button, const char* after) {
+        return "<StackPanel Orientation=\"Horizontal\" HorizontalAlignment=\"Center\" Opacity=\"" + N(n) + "\">" +
+               text("A_Style_FZTextBlock_HudLarge", kWhite, before, "VerticalAlignment=\"Center\"") +
+               std::string("<Grid Margin=\"10,0,10,0\" VerticalAlignment=\"Center\">") + glyph(button) + "</Grid>" +
+               text("A_Style_FZTextBlock_HudLarge", kWhite, after, "VerticalAlignment=\"Center\"") + "</StackPanel>";
+    };
+    std::string x = "<Grid Width=\"1920\" Height=\"60\" VerticalAlignment=\"Top\" HorizontalAlignment=\"Left\" Margin=\"0,700,0,0\">";
+    x += tip(nTipLib, "PRESS", "Start", "TO OPEN BLUEPRINT BUILDER LIBRARY");
+    x += tip(nTipClone, "PRESS", "Y", "TO CLONE HIGHLIGHTED OBJECT");
+    x += "<Grid HorizontalAlignment=\"Center\" Opacity=\"" + N(nTipGate) + "\">" +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tTipGate), "HorizontalAlignment=\"Center\"") + "</Grid>";
+    x += "</Grid>";
+    // a note, higher up
+    x += "<Grid Width=\"1920\" VerticalAlignment=\"Top\" HorizontalAlignment=\"Left\" Margin=\"0,180,0,0\" Opacity=\"" + N(nToast) +
+         "\"><Grid HorizontalAlignment=\"Center\">" + box(kStrip) +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tToast), "Margin=\"24,10,24,10\"") + "</Grid></Grid>";
+    return x;
+}
+
+// The library: tabs between LB and RB, a strip of tiles (the third is the chosen one, framed), the chosen object's
+// name in a tag over the strip's right end.
+std::string library() {
+    std::string x = "<Canvas Opacity=\"" + N(nLib) + "\">";
+    x += "<StackPanel Orientation=\"Horizontal\" Canvas.Left=\"60\" Canvas.Top=\"700\">";
+    x += "<Grid Width=\"56\" Height=\"40\">" + box(kTile) + glyph("LBumper") + "</Grid>";
+    for (int i = 0; i < 4; ++i) {
+        const bool cur = i == 1;
+        x += "<Grid Width=\"236\" Height=\"40\" Margin=\"4,0,0,0\">" + box(cur ? kOrange : kTile) +
+             text("A_Style_FZTextBlock_HudSmall", cur ? kWhite : kDark, T(tTab0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") + "</Grid>";
+    }
+    x += "<Grid Width=\"56\" Height=\"40\" Margin=\"4,0,0,0\">" + box(kTile) + glyph("RBumper") + "</Grid>";
+    x += "</StackPanel>";
+    x += "<Grid Canvas.Left=\"1440\" Canvas.Top=\"700\" Width=\"420\" Height=\"40\">" + box(kOrange) +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tTag), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"14,0,14,0\"") + "</Grid>";
+    // the strip's backing, the chosen tile's frame, the tiles
+    x += "<Grid Canvas.Left=\"40\" Canvas.Top=\"750\" Width=\"1840\" Height=\"190\">" + box(kStrip) + "</Grid>";
+    x += "<Grid Canvas.Left=\"" + num(60 + 2 * 226 - 6) + "\" Canvas.Top=\"754\" Width=\"222\" Height=\"182\">" + box(kOrange) + "</Grid>";
+    for (int i = 0; i < kTiles; ++i)
+        x += "<Grid Canvas.Left=\"" + num(60 + i * 226) + "\" Canvas.Top=\"760\" Width=\"210\" Height=\"170\">" + box(kTile) +
+             text("A_Style_FZTextBlock_HudSmall", kDark, T(tTile0 + i),
+                  "TextWrapping=\"Wrap\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"10\"") +
+             "</Grid>";
+    x += text("A_Style_FZTextBlock_HudSmall", kWhite, T(tLibCount), "Canvas.Left=\"60\" Canvas.Top=\"948\"");
+    return x + "</Canvas>";
+}
+
+// A focusable row: the orange tile shown when focused (k 0), the white tile's words when not (k 1), all
+// scaled about its middle (k 2). `dark` and `light` are its contents in the two looks.
+std::string row(RowGroup g, int i, const std::string& attrs, const std::string& dark, const std::string& light) {
+    return "<Grid " + attrs + "><Grid RenderTransformOrigin=\"0.5,0.5\"><Grid.RenderTransform><ScaleTransform ScaleX=\"" + N(row_n(g, i, 2)) +
+           "\" ScaleY=\"" + N(row_n(g, i, 2)) + "\" /></Grid.RenderTransform>" + box(kTile) + box(kOrange, "Opacity=\"" + N(row_n(g, i, 0)) + "\"") + "<Grid Opacity=\"" + N(row_n(g, i, 1)) +
+           "\">" + dark + "</Grid><Grid Opacity=\"" + N(row_n(g, i, 0)) + "\">" + light + "</Grid></Grid></Grid>";
+}
+
+// A dialog: the screen dimmed, a heading, the message, rows; the highlight (orange, white words) over the chosen row,
+// brought 50 forward as FH2's focused menu rows are (A_StoryBoard_TextMenu_Focus_ZOffset).
+std::string dialog() {
+    std::string x;
+    x += "<StackPanel Canvas.Left=\"685\" Canvas.Top=\"300\" Width=\"550\"><StackPanel.RenderTransform><TranslateTransform Y=\"" + N(nDlgY) +
+         "\" /></StackPanel.RenderTransform>";
+    x += "<Border Margin=\"0,0,0,30\">" + text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, T(tDlgTitle)) + "</Border>";
+    x += "<Grid Margin=\"0,0,0,6\" Opacity=\"" + N(nDlgMsg) + "\">" + box(kPanel) + "<Border Margin=\"20\">" +
+         text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tDlgMsg), "TextWrapping=\"Wrap\"") + "</Border></Grid>";
+    x += "<StackPanel>";
+    for (int i = 0; i < kDlgRows; ++i) {
+        auto words = [&](const char* c) {
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tDlgRow0 + i), "Margin=\"20,0,20,0\" VerticalAlignment=\"Center\"");
+        };
+        x += row(kGroupDlg, i, "Height=\"50\" Margin=\"0,0,0,3\" Opacity=\"" + N(nDlgRow0 + i) + "\"", words(kDark), words(kWhite));
+    }
+    x += "</StackPanel>";
+    x += "</StackPanel>";
+    return "<Canvas>" + screen(bDlg, "#B8000000", x) + "</Canvas>";
+}
+
+// MORE OPTIONS: as a dialog, with a description over rows of a label and a value between arrows.
+std::string list() {
+    std::string x;
+    x += "<StackPanel Canvas.Left=\"640\" Canvas.Top=\"200\" Width=\"640\">";
+    x += "<Border Margin=\"0,0,0,20\">" + text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, T(tListTitle), "HorizontalAlignment=\"Center\"") + "</Border>";
+    x += "<Grid Height=\"130\" Margin=\"0,0,0,6\">" + box(kPanel) + "<Border Margin=\"20,14,20,14\">" +
+         text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tListDesc), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\"") +
+         "</Border></Grid>";
+    auto arrows = [](const char* c) {
+        return std::string("<Path Data=\"M 0 7 L 10 0 L 10 14 Z\" Fill=\"") + c + "\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,250,0\" />" +
+               "<Path Data=\"M 10 7 L 0 0 L 0 14 Z\" Fill=\"" + c + "\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,16,0\" />";
+    };
+    x += "<StackPanel>";
+    for (int i = 0; i < kListRows; ++i) {
+        auto look = [&](const char* c) {
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListLab0 + i), "Margin=\"20,0,0,0\" VerticalAlignment=\"Center\"") + arrows(c) +
+                   "<Grid Width=\"220\" HorizontalAlignment=\"Right\" Margin=\"0,0,32,0\">" +
+                   text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListVal0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") +
+                   "</Grid>";
+        };
+        x += row(kGroupList, i, "Height=\"44\" Margin=\"0,0,0,3\" Opacity=\"" + N(nListRow0 + i) + "\"", look(kDark), look(kWhite));
+    }
+    x += "</StackPanel></StackPanel>";
+    return x;
+}
+
+// The route creator: ROUTE LENGTH (a bar: driven of the most a route may be) and the checkpoints, top right.
+std::string route_top() {
+    std::string x = "<StackPanel Canvas.Left=\"1500\" Canvas.Top=\"36\" Width=\"346\" Opacity=\"" + N(nRoute) + "\">";
+    x += text("A_Style_FZTextBlock_HudLarge", kWhite, "ROUTE LENGTH", "HorizontalAlignment=\"Right\"");
+    x += "<Grid Height=\"32\" Margin=\"0,6,0,0\">" + box(kStrip) + "<local:FZMaterial Color=\"" + kOrange +
+         "\" HorizontalAlignment=\"Left\" Width=\"346\" RenderTransformOrigin=\"0,0.5\"><local:FZMaterial.RenderTransform><ScaleTransform ScaleX=\"" +
+         N(nRouteBar) + "\" ScaleY=\"1\" /></local:FZMaterial.RenderTransform></local:FZMaterial>" +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tRouteLen), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
+         "</Grid>";
+    x += "<Grid Height=\"32\" Margin=\"0,4,0,0\">" + box(kStrip) +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, "Checkpoints:", "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
+         text("A_Style_FZTextBlock_HudSmall", "#FFFFC21A", T(tRouteCps), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
+         "</Grid>";
+    return x + "</StackPanel>";
+}
+
+// The route's outline: a blueprint (a blue box with a grid) and the route's segments, drawn in a 1680 x 660 box that
+// SAVE ROUTE shows big and the event page small (outline_at).
+std::string outline_xaml() {
+    std::string x = "<Canvas Opacity=\"" + N(nOutline) + "\"><Canvas.RenderTransform><TransformGroup><ScaleTransform ScaleX=\"" + N(nOutS) +
+                    "\" ScaleY=\"" + N(nOutS) + "\" /><TranslateTransform X=\"" + N(nOutX) + "\" Y=\"" + N(nOutY) +
+                    "\" /></TransformGroup></Canvas.RenderTransform>";
+    x += "<Grid Width=\"1680\" Height=\"660\">" + box("#FF1478C8") + "</Grid>";
+    std::string grid = "M 0 0";
+    for (int gx = 0; gx <= 1680; gx += 60) grid += " M " + num(gx) + " 0 L " + num(gx) + " 660";
+    for (int gy = 0; gy <= 660; gy += 60) grid += " M 0 " + num(gy) + " L 1680 " + num(gy);
+    x += "<Path Stroke=\"#40FFFFFF\" StrokeThickness=\"1\" Data=\"" + grid + "\" />";
+    for (int i = 0; i < kSegs; ++i) {
+        const int sg = nSeg0 + 4 * i;
+        x += "<Grid Width=\"1\" Height=\"10\">" + box(kWhite) +
+             "<Grid.RenderTransform><TransformGroup><TranslateTransform Y=\"-5\" X=\"0\" /><ScaleTransform ScaleX=\"" + N(sg + 2) +
+             "\" ScaleY=\"1\" /><RotateTransform Angle=\"" + N(sg + 3) + "\" /><TranslateTransform X=\"" + N(sg) + "\" Y=\"" + N(sg + 1) +
+             "\" /></TransformGroup></Grid.RenderTransform></Grid>";
+    }
+    x += "<Ellipse Width=\"30\" Height=\"30\" Fill=\"" + std::string(kOrange) + "\" Stroke=\"" + kWhite +
+         "\" StrokeThickness=\"4\"><Ellipse.RenderTransform><TranslateTransform X=\"" + N(nOutStart) + "\" Y=\"" + N(nOutStartY) +
+         "\" /></Ellipse.RenderTransform></Ellipse>";
+    return x + "</Canvas>";
+}
+
+// SAVE ROUTE: the outline big, its name and length under it.
+std::string save_route() {
+    std::string x = "<Canvas Opacity=\"" + N(nSave) + "\">";
+    x += text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, "SAVE ROUTE", "Canvas.Left=\"120\" Canvas.Top=\"100\"");
+    x += "<Grid Canvas.Left=\"120\" Canvas.Top=\"850\" Width=\"1680\" Height=\"60\">" + box(kPanel) +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tSaveName), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"20,0,0,0\"") +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tSaveLen), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,20,0\"") +
+         "</Grid>";
+    return x + "</Canvas>";
+}
+
+// The event page (FH5's EVENTLAB): its rows on the left, the route's preview and the row's description in the middle,
+// the flyer on the right.
+std::string event_page() {
+    std::string x = "<Canvas Opacity=\"" + N(nEvent) + "\">";
+    x += text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, "EVENTLAB", "Canvas.Left=\"100\" Canvas.Top=\"70\"");
+    // the rows
+    x += "<StackPanel Canvas.Left=\"100\" Canvas.Top=\"170\" Width=\"520\">";
+    const float h = kEvStep - 6;
+    for (int i = 0; i < kEvRows; ++i) {
+        auto look = [&](const char* c, const char* c2) {
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tEvLab0 + i), "Margin=\"20,12,0,0\" VerticalAlignment=\"Top\"") +
+                   text("A_Style_FZTextBlock_Body_Tight", c2, T(tEvVal0 + i), "Margin=\"20,0,60,10\" VerticalAlignment=\"Bottom\"");
+        };
+        x += row(kGroupEv, i, "Height=\"" + num(h) + "\" Margin=\"0,0,0," + num(i == 4 ? 6 + kEvGap : 6) + "\"", look(kDark, "#FF5A6470"),
+                 look(kWhite, kWhite));
+    }
+    x += "</StackPanel>";
+    // TEST DRIVE's tick, PUBLISH's padlock and tick
+    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(5) + 30) +
+         "\" Data=\"M 0 12 L 10 22 L 30 0\" Stroke=\"#FF3CB43C\" StrokeThickness=\"6\" Opacity=\"" + N(nEvTick) + "\" />";
+    x += "<Canvas Canvas.Left=\"562\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 22) + "\" Opacity=\"" + N(nEvLock) + "\">" +
+         "<Path Data=\"M 4 14 L 4 8 A 10 10 0 0 1 24 8 L 24 14\" Stroke=\"#FF5A6470\" StrokeThickness=\"4\" />" +
+         "<Grid Width=\"28\" Height=\"22\" Canvas.Top=\"14\">" + box("#FF5A6470") + "</Grid></Canvas>";
+    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 30) +
+         "\" Data=\"M 0 12 L 10 22 L 30 0\" Stroke=\"#FF3CB43C\" StrokeThickness=\"6\" Opacity=\"" + N(nEvPub) + "\" />";
+    // the middle: ROUTE PREVIEW, the outline goes in its box (outline_at 680, 220, 1/3), the description under it
+    x += text("A_Style_FZTextBlock_HudMedium", kWhite, "ROUTE PREVIEW", "Canvas.Left=\"680\" Canvas.Top=\"176\"");
+    x += "<Grid Canvas.Left=\"680\" Canvas.Top=\"460\" Width=\"560\" Height=\"200\">" + box(kPanel) +
+         text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tEvDesc), "TextWrapping=\"Wrap\" Margin=\"20\"") + "</Grid>";
+    // the flyer
+    x += "<Grid Canvas.Left=\"1300\" Canvas.Top=\"170\" Width=\"520\" Height=\"720\">" + box("#FF21293A") +
+         "<Grid Height=\"200\" VerticalAlignment=\"Top\">" + box(kOrange) + "</Grid>" +
+         "<StackPanel Margin=\"30,40,30,30\">" + text("A_Style_FZTextBlock_HudSmall", kWhite, T(tFlyBy)) +
+         text("A_Style_FZTextBlock_HudVeryLarge", kWhite, T(tFlyName), "TextWrapping=\"Wrap\" Margin=\"0,10,0,0\"") +
+         "<Grid Height=\"110\" />" + text("A_Style_FZTextBlock_HudMedium", kWhite, T(tFlyInfo)) +
+         text("A_Style_FZTextBlock_Body_Tight", "#FFC8CDD2", T(tFlyDesc), "TextWrapping=\"Wrap\" Margin=\"0,20,0,0\"") + "</StackPanel></Grid>";
+    return x + "</Canvas>";
+}
+
+// ---- the dialog's state -------------------------------------------------------------------------------------
+std::mutex g_dlg_mu;
+Dialog g_dlg;
+DWORD g_dlg_closed_at = 0;   // the last one went then
+DWORD g_dlg_in_at     = 0;   // a new one comes in then (after the last one's gone out)
+
+std::string g_toast;
+DWORD g_toast_until = 0;
+
+} // namespace
+
+std::string xaml() {
+    std::string x;
+    x += crosshair();
+    x += "<Canvas>" + builder_top() + route_top() + "</Canvas>";
+    x += tips();
+    x += "<Canvas>" + library() + "</Canvas>";
+    x += "<Canvas>" + screen(bPage, "#E8101418", save_route() + event_page() + outline_xaml()) + "</Canvas>";
+    x += dialog();
+    x += "<Canvas>" + screen(bList, "#B8000000", list()) + "</Canvas>";
+    x += help_bar();   // over the dialogs' dimming, as the game's own help bars are
+    return x;
+}
+
+void set_n(int i, float v) {
+    if (i < 0 || i >= kNumbers) return;
+    v = std::round(v * 10) / 10;   // a tenth of a pixel or degree is all that shows
+    std::scoped_lock lk{g_mu};
+    if (g_n[i] != v) g_n[i] = v, g_n_dirty = true;
+}
+void set_t(int i, const std::string& s) {
+    if (i < 0 || i >= kTexts) return;
+    std::scoped_lock lk{g_mu};
+    if (g_t[i] != s) g_t[i] = s, g_t_dirty[i] = true;
+}
+void set_shown(int on_n, int off_n, bool on) {
+    set_n(on_n, on ? 1.f : 0.f);
+    set_n(off_n, on ? 0.f : 1.f);
+}
+void set_b(int i, bool on) {
+    if (i < 0 || i >= kSwitches) return;
+    std::scoped_lock lk{g_mu};
+    g_b = on ? (g_b | (1u << i)) : (g_b & ~(1u << i));
+}
+void set_help(std::initializer_list<int> items) {
+    uint32_t bits = 0;
+    for (int i : items) bits |= 1u << i;
+    // its width as FH2's help bar draws it (measured: about 9.8 px a letter, 67 px an item, 45 more for a second
+    // picture), against the 1772 px between its margins
+    float width = 0;
+    for (const Item& it : kItems)
+        if (bits & (1u << it.id)) width += 9.8f * static_cast<float>(std::strlen(it.words)) + 67.f + (it.buttons[1] ? 45.f : 0.f);
+    const float scale = std::round(std::min(1.f, 1772.f / std::max(1.f, width)) * 100) / 100;
+    std::scoped_lock lk{g_mu};
+    g_b = (g_b & ~((1u << kHelpItems) - 1)) | bits;
+    const float shown = bits ? 1.f : 0.f;
+    if (g_n[nHelp] != shown) g_n[nHelp] = shown, g_n_dirty = true;
+    if (g_n[nHelpScale] != scale) g_n[nHelpScale] = scale, g_n_dirty = true;
+}
+void clear() {
+    std::scoped_lock lk{g_mu};
+    for (int i : {nTop, nLib, nDlg, nList, nRoute, nTipLib, nTipClone, nHelp, nCross, nSphere, nHelpX, nSave, nTipGate, nToast, nCamMode, nOutline, nEvent})
+        g_n[i] = 0;
+    for (int i = 0; i < kMarks; ++i) g_n[2 * i] = -200, g_n[2 * i + 1] = -200;
+    g_n_dirty = true;
+    g_b       = 0;
+}
+void flush() {
+    const FH2HudInterface* hud = editor_hud();
+    if (!hud) return;
+    float n[kNumbers];
+    bool send_n = false;
+    std::vector<std::pair<int, std::string>> texts;
+    uint32_t b    = 0;
+    bool send_b   = false;
+    {
+        std::scoped_lock lk{g_mu};
+        if (g_n_dirty) std::copy(g_n, g_n + kNumbers, n), send_n = true, g_n_dirty = false;
+        for (int i = 0; i < kTexts; ++i)
+            if (g_t_dirty[i]) texts.emplace_back(i, g_t[i]), g_t_dirty[i] = false;
+        if (g_b != g_b_sent) b = g_b, send_b = true, g_b_sent = g_b;
+    }
+    if (send_n) hud->set_hud_canvas_numbers(g_mod, n, kNumbers);
+    for (auto& [i, s] : texts) hud->set_hud_canvas_text(g_mod, static_cast<uint32_t>(i), s.c_str());
+    if (send_b) hud->set_hud_canvas_switches(g_mod, b);
+}
+
+// ---- dialogs ----------------------------------------------------------------------------------------------------
+void dialog_open(const std::string& title, const std::string& message, std::vector<std::string> choices, std::function<void(int)> done,
+                 bool back) {
+    std::scoped_lock lk{g_dlg_mu};
+    g_dlg.title   = title;
+    g_dlg.message = message;
+    g_dlg.choices = std::move(choices);
+    if (g_dlg.choices.size() > kDlgRows) g_dlg.choices.resize(kDlgRows);
+    g_dlg.sel  = 0;
+    g_dlg.back = back;
+    g_dlg.done = std::move(done);
+    // replacing one (open, or just closed by its choice): the old goes out first, as FH2's menus do
+    const DWORD now = GetTickCount();
+    g_dlg_in_at     = (g_dlg.open || now - g_dlg_closed_at < 250) ? now + 220 : now;
+    g_dlg.open      = true;
+    logf("dialog: %s", title.c_str());
+}
+bool dialog_is_open() {
+    std::scoped_lock lk{g_dlg_mu};
+    return g_dlg.open;
+}
+void dialog_close() {
+    std::scoped_lock lk{g_dlg_mu};
+    if (g_dlg.open) g_dlg_closed_at = GetTickCount();
+    g_dlg.open = false;
+    set_b(bDlg, false);
+}
+
+bool dialog_frame(uint16_t press) {
+    std::function<void(int)> done;
+    int chosen = -2;
+    {
+        std::scoped_lock lk{g_dlg_mu};
+        if (!g_dlg.open) {
+            set_b(bDlg, false);
+            return false;
+        }
+        if (static_cast<int32_t>(GetTickCount() - g_dlg_in_at) < 0) {   // the last one going out
+            set_b(bDlg, false);
+            return true;
+        }
+        const int n = static_cast<int>(g_dlg.choices.size());
+        if (n && (press & 0x1)) g_dlg.sel = (g_dlg.sel + n - 1) % n;   // d-pad up
+        if (n && (press & 0x2)) g_dlg.sel = (g_dlg.sel + 1) % n;       // d-pad down
+        if (n && (press & 0x1000)) chosen = g_dlg.sel;                  // A
+        else if (g_dlg.back && (press & 0x2000)) chosen = -1;           // B
+        // drawing
+        set_b(bDlg, true);
+        set_t(tDlgTitle, g_dlg.title);
+        set_t(tDlgMsg, g_dlg.message);
+        set_n(nDlgMsg, g_dlg.message.empty() ? 0.f : 1.f);
+        for (int i = 0; i < kDlgRows; ++i) {
+            set_t(tDlgRow0 + i, i < n ? g_dlg.choices[static_cast<size_t>(i)] : "");
+            set_n(nDlgRow0 + i, i < n ? 1.f : 0.f);
+        }
+        rows_focus(kGroupDlg, n ? g_dlg.sel : -1);
+        // centred: the rows and message's height, roughly
+        const float h = 80 + (g_dlg.message.empty() ? 0.f : 36.f + 30.f * static_cast<float>((g_dlg.message.size() + 44) / 45)) + 53.f * n;
+        set_n(nDlgY, 240 - h / 2);
+        if (g_dlg.back) set_help({hSelect, hCancel});
+        else set_help({hSelect});
+        if (chosen != -2) {
+            g_dlg.open      = false;
+            g_dlg_closed_at = GetTickCount();
+            done            = std::move(g_dlg.done);
+            set_b(bDlg, false);
+        }
+    }
+    if (done) done(chosen);
+    return true;
+}
+
+void toast(const std::string& s, unsigned ms) {
+    g_toast       = s;
+    g_toast_until = GetTickCount() + ms;
+    set_t(tToast, s);
+    set_n(nToast, 1);
+}
+void toast_frame() {
+    if (g_toast_until && static_cast<int32_t>(GetTickCount() - g_toast_until) >= 0) g_toast_until = 0, set_n(nToast, 0);
+}
+
+const char* const kEvLabels[kEvRows] = {"EDIT NAME", "DESCRIPTION", "CREATE/CHOOSE ROUTE", "EVENT SETTINGS", "CUSTOM FLYER", "TEST DRIVE", "PUBLISH"};
+
+// The line fitted into the 1680 x 660 box (60 px of margin), north up: x east to the right, z north up. Its points are
+// thinned to kSegs segments, each a bar from one point to the next.
+void outline(const std::vector<float>& line, const std::vector<float>& gates_xz) {
+    std::vector<float> xz;   // x, z pairs
+    for (size_t i = 0; i + 2 < line.size(); i += 3) xz.push_back(line[i]), xz.push_back(line[i + 2]);
+    if (xz.size() < 4) xz = gates_xz;
+    const size_t n = xz.size() / 2;
+    if (n < 2) {
+        for (int i = 0; i < kSegs; ++i) set_n(nSeg0 + 4 * i + 2, 0);
+        set_n(nOutStart, -100), set_n(nOutStartY, -100);
+        return;
+    }
+    float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
+    for (size_t i = 0; i < n; ++i)
+        for (int k = 0; k < 2; ++k) lo[k] = std::min(lo[k], xz[2 * i + k]), hi[k] = std::max(hi[k], xz[2 * i + k]);
+    const float w = std::max(1.f, hi[0] - lo[0]), h = std::max(1.f, hi[1] - lo[1]);
+    const float sc = std::min(1560.f / w, 540.f / h);
+    const float ox = 840 - (lo[0] + w / 2) * sc, oz = 330 + (lo[1] + h / 2) * sc;
+    auto at = [&](size_t i, float* px, float* py) { *px = ox + xz[2 * i] * sc, *py = oz - xz[2 * i + 1] * sc; };
+    for (int k = 0; k < kSegs; ++k) {
+        const size_t a = k * (n - 1) / kSegs, b = (k + 1) * (n - 1) / kSegs;
+        const int sg = nSeg0 + 4 * k;
+        if (b <= a) {
+            set_n(sg + 2, 0);
+            continue;
+        }
+        float ax, ay, bx, by;
+        at(a, &ax, &ay), at(b, &bx, &by);
+        const float len = std::sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+        set_n(sg, ax), set_n(sg + 1, ay), set_n(sg + 2, len + 4), set_n(sg + 3, std::atan2(by - ay, bx - ax) * 57.2958f);
+    }
+    float sx, sy;
+    at(0, &sx, &sy);
+    set_n(nOutStart, sx - 15), set_n(nOutStartY, sy - 15);
+}
+void outline_at(float x, float y, float scale) {
+    set_n(nOutX, x), set_n(nOutY, y);
+    std::scoped_lock lk{g_mu};
+    const float v = std::round(scale * 1000) / 1000;   // finer than set_n's tenths
+    if (g_n[nOutS] != v) g_n[nOutS] = v, g_n_dirty = true;
+    if (g_n[nOutline] != 1) g_n[nOutline] = 1, g_n_dirty = true;
+}
+
+// FH2's focus: colour at once; Z (here scale) over 0.36 s, CircleEase (EaseOut, its default), both ways.
+void rows_focus(RowGroup g, int sel) {
+    struct Row {
+        float from = 0, to = 0;
+        DWORD at   = 0;
+    };
+    static Row rows[kGroups][8];
+    const DWORD now = GetTickCount();
+    for (int i = 0; i < kGroupRows[g]; ++i) {
+        Row& r         = rows[g][i];
+        const float to = i == sel ? 1.f : 0.f;
+        float t        = std::min(1.f, static_cast<float>(now - r.at) / 360.f);
+        float p        = r.from + (r.to - r.from) * std::sqrt(1 - (t - 1) * (t - 1));
+        if (to != r.to) r.from = p, r.to = to, r.at = now, t = 0, p = r.from;
+        set_n(row_n(g, i, 0), to);
+        set_n(row_n(g, i, 1), 1 - to);
+        // the scale finer than set_n's tenths
+        const float s = std::round((1.f + 0.035f * p) * 1000) / 1000;
+        std::scoped_lock lk{g_mu};
+        if (g_n[row_n(g, i, 2)] != s) g_n[row_n(g, i, 2)] = s, g_n_dirty = true;
+    }
+}
+
+std::string km(float m) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.1f", m / 1000.f);
+    return b;
+}
+
+} // namespace el::ui

@@ -1,0 +1,868 @@
+// The game's own race on an EventLab route (experiment): the route written as the game's race files, under the name
+// of a stock race's route, so starting that race runs the game's race flow (grid, countdown, Drivatars, checkpoints,
+// results) on EventLab's route. Formats from docs/fh2-ai-race-navigation.md (Trinculo54):
+//   Route<id>.nt   XML <TrackLocators>: start_location_NNN (the grid), route_waypoint_NNN, route_checkpoint_NNN
+//                  (+_left/_right), finish_line, end_position_NNN; a SceneTransform's rows are right, up, forward,
+//                  position
+//   Route<id>.owt  'FTWO' v3: 16-byte header (magic, version, hash (not checked), payload size), the payload (a
+//                  32-byte root, 48-byte segments, 48-byte points), the header again. A point: pos xyz 0, side xyz 0
+//                  (left, its length the road's half-width), i16 chi[8] (/32767: 0 and 1 lanes -0.5/+0.5, 2 the
+//                  racing line, then 0, 0, 0, +1, -1); 2 m apart.
+// The files go into the platform's override layer (set_file), not the game's own folders; the database isn't
+// touched. Stock race 201 (track 1003, route 4999: 11 Drivatars, its start at (5920, -5942)) is the one taken over.
+#include "gamerace.hpp"
+
+#include "ai.hpp"
+#include "eventlab.hpp"
+#include "editor.hpp"
+#include "game.hpp"
+#include "world.hpp"
+#include "layout.hpp"
+
+#include <windows.h>
+#include <tlhelp32.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace el {
+namespace {
+
+// The route id EventLab's files are served as: a new one each time (9900, 9901, ...), never a stock race's. The
+// game keeps a route file it has read: with stock race 201's id (4999) a race read the stock file it had loaded
+// before (the grid on race 201's start line, its checkpoints: "return to race route" on EventLab's).
+std::atomic<int> g_route_id{9900};
+int g_route_next = 9900;   // the pool's next (kPoolFirst .. kPoolFirst + kPoolSize - 1)
+constexpr float kHalfWidth   = 5.5f;    // the road's half-width the AI keeps within (stock 2-7 m)
+constexpr float kSpacing     = 2.0f;
+constexpr int kGridSlots     = 16;   // as stock routes have
+
+std::atomic<int> g_want{0};   // 1: write the files from the loaded layout's route; 2: take them away
+
+// Any race started while armed runs on the route: a race's preparation (CareerRaceOptionsComponent::PrepareRaceOptions
+// 0x47E570) writes the race's ROUTE id (the Tracks row's Route, as the agent's "track id" turned out to be: 1381 is
+// track 934's route; writing a track id, 1003, made the game look for Route1003 and put every car in one place out of
+// the world) into CGameOptions (*(*(0x34D6348)+0xB0), vtable 0x2D36810; the id at +0x148,
+// read by vfunc 0x1E 0x17D8B70, set by vfunc 0x1F 0x17D9E60 > 0x181DF60), which the race's route entity reads
+// (0x61DF90) to name its route files. A thread looks at it every 20 ms: the free-roam value is noted when armed, and
+// any other one (a race's) becomes track 1003, whose route files are EventLab's.
+std::atomic<bool> g_armed{false};
+std::atomic<bool> g_swapped{false};   // a race is running on EventLab's route
+std::atomic<int> g_free_roam_track{-1};
+uint8_t* options() {
+    uint8_t* holder = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x34D6348), 0, nullptr);
+    uint8_t* o      = peek_or<uint8_t*>(holder, 0xB0, nullptr);
+    // CGameOptions or a class of it (free roam's is vtable 0x2D3D318): its vfunc 0x1E is the route id's getter
+    const uintptr_t vt = peek_or<uintptr_t>(o, 0, 0);
+    return vt && peek_or<uintptr_t>(reinterpret_cast<void*>(vt), 0x1E * 8, 0) == g_base + 0x17D8B70 ? o : nullptr;
+}
+// The getter itself (vfunc 0x1E, 0x17D8B70: mov eax, [rcx+0x148]; ret) is hooked too, so every read while armed
+// gets EventLab's route at once: the thread below alone was 20 ms late at best, and a race set up in that time read
+// its own route for some parts (the grid: the player started at the race's own start line) and EventLab's for others.
+using GetRouteFn = int (*)(void* options);
+GetRouteFn o_get_route = nullptr;
+int d_get_route(void* options) {
+    const int v = o_get_route(options);
+    if (!g_armed.load()) return v;
+    const int free_roam = g_free_roam_track.load();
+    if (free_roam < 0 || v == free_roam || v == g_route_id.load() || v < 0) return v;
+    return g_route_id.load();
+}
+
+// Where the player's car is for 20 s after a race took EventLab's route (the log: where the grid put it).
+std::atomic<DWORD> g_trace_until{0};
+
+DWORD WINAPI watch_thread(LPVOID) {
+    for (;;) {
+        Sleep(20);
+        if (!g_armed.load()) continue;
+        uint8_t* o = options();
+        if (!o) continue;
+        const int now = peek_or<int>(o, 0x148, -1);
+        if (g_free_roam_track.load() < 0) {
+            g_free_roam_track = now;
+            logf("gamerace: armed; free roam's route id is %d", now);
+            continue;
+        }
+        if (g_swapped.load() && now == g_free_roam_track.load()) {   // the race is over: back to free roam
+            g_swapped = false;
+            g_want    = 3;   // the start point let go of, on the game's thread (the next world update)
+            logf("gamerace: the race is over; races are the game's own again");
+            continue;
+        }
+        if (now != g_free_roam_track.load() && now != g_route_id.load() && now >= 0) {
+            g_swapped = true;
+            g_trace_until = GetTickCount() + 20000;
+            poke<int>(o, 0x148, g_route_id.load());
+            logf("gamerace: a race's route %d made EventLab's (route %d)", now, g_route_id.load());
+        }
+    }
+}
+
+void put_u32(std::vector<uint8_t>& b, uint32_t v) { b.insert(b.end(), reinterpret_cast<uint8_t*>(&v), reinterpret_cast<uint8_t*>(&v) + 4); }
+void put_u64(std::vector<uint8_t>& b, uint64_t v) { b.insert(b.end(), reinterpret_cast<uint8_t*>(&v), reinterpret_cast<uint8_t*>(&v) + 8); }
+void put_f32(std::vector<uint8_t>& b, float v) { b.insert(b.end(), reinterpret_cast<uint8_t*>(&v), reinterpret_cast<uint8_t*>(&v) + 4); }
+void put_i16(std::vector<uint8_t>& b, int16_t v) { b.insert(b.end(), reinterpret_cast<uint8_t*>(&v), reinterpret_cast<uint8_t*>(&v) + 2); }
+
+// The road line, every 2 m along it.
+std::vector<float> resample(const std::vector<float>& xyz) {
+    std::vector<float> out;
+    const size_t n = xyz.size() / 3;
+    if (n < 2) return out;
+    out.insert(out.end(), xyz.begin(), xyz.begin() + 3);
+    float carry = 0;   // metres along the current piece to the next point
+    for (size_t i = 0; i + 1 < n; ++i) {
+        const float* a = &xyz[i * 3];
+        const float* b = &xyz[(i + 1) * 3];
+        const float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 1e-3f) continue;
+        float t = kSpacing - carry;
+        while (t <= len) {
+            const float f = t / len;
+            out.push_back(a[0] + dx * f), out.push_back(a[1] + dy * f), out.push_back(a[2] + dz * f);
+            t += kSpacing;
+        }
+        carry = len - (t - kSpacing);
+    }
+    return out;
+}
+
+std::vector<uint8_t> make_owt(const std::vector<float>& pts, bool circuit) {
+    const uint32_t n = static_cast<uint32_t>(pts.size() / 3);
+    std::vector<uint8_t> payload;
+    // root
+    put_u64(payload, 0), put_u64(payload, 0), put_u32(payload, 1), put_u32(payload, n), put_u32(payload, 0xFFFFFFFFu), put_u32(payload, 0);
+    // one segment: all the points; a circuit goes on into itself
+    put_u64(payload, 0);
+    put_u64(payload, circuit ? 0 : ~0ull), put_u64(payload, ~0ull), put_u64(payload, ~0ull);
+    put_u32(payload, n), put_u32(payload, circuit ? 1 : 0), put_u32(payload, 1), put_u32(payload, 0);
+    // the points
+    for (uint32_t i = 0; i < n; ++i) {
+        const float* p = &pts[i * 3];
+        const float* a = &pts[(i ? i - 1 : 0) * 3];
+        const float* b = &pts[(i + 1 < n ? i + 1 : i) * 3];
+        float tx = b[0] - a[0], tz = b[2] - a[2];
+        const float tl = std::sqrt(tx * tx + tz * tz);
+        if (tl > 1e-4f) tx /= tl, tz /= tl;
+        else tx = 0, tz = 1;
+        // side = travel x up, pointing left, as long as the half-width
+        const float sx = -tz * kHalfWidth, sz = tx * kHalfWidth;
+        put_f32(payload, p[0]), put_f32(payload, p[1]), put_f32(payload, p[2]), put_f32(payload, 0);
+        put_f32(payload, sx), put_f32(payload, 0), put_f32(payload, sz), put_f32(payload, 0);
+        const int16_t chi[8] = {-16384, 16384, 0, 0, 0, 0, 32767, -32767};
+        for (int16_t c : chi) put_i16(payload, c);
+    }
+    while (payload.size() % 16) payload.push_back(0);
+    std::vector<uint8_t> header;
+    header.insert(header.end(), {'F', 'T', 'W', 'O'});
+    put_u32(header, 3), put_u32(header, 0x45564C42u /* any: not checked for .owt */), put_u32(header, static_cast<uint32_t>(payload.size()));
+    std::vector<uint8_t> out = header;
+    out.insert(out.end(), payload.begin(), payload.end());
+    out.insert(out.end(), header.begin(), header.end());
+    return out;
+}
+
+void locator(std::string& x, const std::string& name, const float pos[3], float yaw_deg) {
+    const float y = yaw_deg * 3.14159265f / 180.f;
+    const float fx = std::sin(y), fz = std::cos(y), rx = std::cos(y), rz = -std::sin(y);
+    const float m[16] = {rx, 0, rz, 0, 0, 1, 0, 0, fx, 0, fz, 0, pos[0], pos[1], pos[2], 1};
+    char b[1024];
+    // as the stock route files are written (Version '2', GUID '0', no byte-order mark: a file written as TopGear's
+    // tool writes it, Version "3" with a byte-order mark, put every car in one place out of the world)
+    int n = std::snprintf(b, sizeof b, "\t\t<Locator Version='2'>\r\n\t\t\t<Name value='%s'/>\r\n\t\t\t<GUID value='0'/>\r\n\t\t\t<SceneTransform",
+                          name.c_str());
+    for (int i = 0; i < 16; ++i) n += std::snprintf(b + n, sizeof b - n, " value._%d%d=\"%g\"", i / 4 + 1, i % 4 + 1, m[i]);
+    std::snprintf(b + n, sizeof b - n, " />\r\n\t\t\t<AttachTo/>\r\n\t\t</Locator>\r\n");
+    x += b;
+}
+
+std::string make_nt(const Route& r) {
+    std::string x = "\t<TrackLocators>\r\n";
+    char name[64];
+    const Gate& start = r.gates[0];
+    const float y = start.yaw * 3.14159265f / 180.f, fx = std::sin(y), fz = std::cos(y), rx = std::cos(y), rz = -std::sin(y);
+    // the grid: two by two behind the start line, 8 m between rows
+    for (int i = 0; i < kGridSlots; ++i) {
+        const float back = 6.f + 8.f * static_cast<float>(i / 2), across = (i % 2 ? -1.f : 1.f) * 2.5f;
+        const float p[3] = {start.pos[0] - fx * back + rx * across, start.pos[1] + 0.5f, start.pos[2] - fz * back + rz * across};
+        std::snprintf(name, sizeof name, "start_location_%03d", i);
+        locator(x, name, p, start.yaw);
+    }
+    // the gates: waypoints and checkpoints (the start line too, as stock circuits have it)
+    const size_t n = r.gates.size();
+    for (size_t i = 0; i < n; ++i) {
+        const Gate& g = r.gates[i];
+        const float gy = g.yaw * 3.14159265f / 180.f, grx = std::cos(gy), grz = -std::sin(gy);
+        std::snprintf(name, sizeof name, "route_waypoint_%03zu", i);
+        locator(x, name, g.pos, g.yaw);
+        std::snprintf(name, sizeof name, "route_checkpoint_%03zu", i);
+        locator(x, name, g.pos, g.yaw);
+        const float l[3] = {g.pos[0] - grx * g.half, g.pos[1], g.pos[2] - grz * g.half}, rr[3] = {g.pos[0] + grx * g.half, g.pos[1], g.pos[2] + grz * g.half};
+        std::snprintf(name, sizeof name, "route_checkpoint_%03zu_left", i);
+        locator(x, name, l, g.yaw);
+        std::snprintf(name, sizeof name, "route_checkpoint_%03zu_right", i);
+        locator(x, name, rr, g.yaw);
+    }
+    const Gate& fin = r.type == kRouteCircuit ? r.gates[0] : r.gates[n - 1];
+    locator(x, "finish_line", fin.pos, fin.yaw);
+    // where cars park after the finish: 25 m on, facing back
+    const float fy = fin.yaw * 3.14159265f / 180.f, ffx = std::sin(fy), ffz = std::cos(fy), frx = std::cos(fy), frz = -std::sin(fy);
+    for (int i = 0; i < kGridSlots; ++i) {
+        const float on = 25.f + 6.f * static_cast<float>(i / 3), across = (static_cast<float>(i % 3) - 1.f) * 4.f;
+        const float p[3] = {fin.pos[0] + ffx * on + frx * across, fin.pos[1] + 0.5f, fin.pos[2] + ffz * on + frz * across};
+        std::snprintf(name, sizeof name, "end_position_%03d", i);
+        locator(x, name, p, fin.yaw + 180.f);
+    }
+    return x + "\t</TrackLocators>\r\n";
+}
+
+std::string path(const char* kind) {
+    char b[96];
+    if (!std::strcmp(kind, "nt")) std::snprintf(b, sizeof b, "tracks/anthem/trackroutes/Route%d.nt", g_route_id.load());
+    else std::snprintf(b, sizeof b, "OpenWorld/anthem/AITracks/Route%d.owt", g_route_id.load());
+    return b;
+}
+
+} // namespace
+
+// The override folder is only seen for files there when the game starts (tested: a route file written during play
+// was never read: served as a stock route's, the race used the stock file; as a new one, no file at all, every car at
+// the world's origin). So EventLab keeps a pool of route ids (9900-9903, no stock race's) whose files are always in
+// the override folder: claimed at every start (gamerace_init, from fh2mod_init), so they're there when the game
+// starts, and rewritten with the route chosen. They're never taken away (clear_file would make them unseen again).
+constexpr int kPoolFirst = 9900, kPoolSize = 4;
+
+
+void gamerace_use_route(int id) { g_route_next = id; }
+
+// The pool's files, claimed so they're in the override folder at every start (the platform takes away a file no mod
+// claims at start).
+void gamerace_init() {
+    for (int id = kPoolFirst; id < kPoolFirst + kPoolSize; ++id) {
+        char nt[96], owt[96];
+        std::snprintf(nt, sizeof nt, "tracks/anthem/trackroutes/Route%d.nt", id);
+        std::snprintf(owt, sizeof owt, "OpenWorld/anthem/AITracks/Route%d.owt", id);
+        // a placeholder: it's rewritten before each race; what matters is that the file is there when the game starts
+        auto keep = [](const char* media, const std::string& data) { g_api->set_file(g_mod, media, data.data(), data.size()); };
+        keep(nt, "\t<TrackLocators>\r\n\t</TrackLocators>\r\n");
+        const float line[6] = {0, 0, 0, 0, 0, 2};
+        const std::vector<uint8_t> o = make_owt(std::vector<float>(line, line + 6), false);
+        keep(owt, std::string(o.begin(), o.end()));
+    }
+}   // testing: the id the next full race's files are served as
+
+// Starting the race from EventLab, with no race of the game's needed: as Storm Island's heats start from free roam
+// (island_ie.xml: ComponentMethodCall freeroam_to_race_switch TransitionDirectToRace 912). The free-roam entity's
+// RaceToRaceComponent (vtable 0x2CBAFE0, ctor 0x64EF30, dtor 0x657AD0) has TransitionDirectToRace 0x671320(self, int
+// eventRaceId): it makes a race start point on the spot ("race_to_race_activation", from its EntityTemplate, with
+// career_race_options.EventRaceId = the id and its TargetFlow) and starts its flow (race_trigger_activation.
+// activation_flow_race_to_race: prepare, load the cars, the race; no prompt, no race menu). The free-roam one is the
+// instance whose TargetFlow (std::string at +0xE8) is "...activation_flow_race_to_race" (others: "...race_to_road_trip").
+// The race under EventLab's route, its route id swapped as above: an ordinary mainland race with 11 Drivatars, a P2P
+// one (AnthemEventRaces 1) for a sprint, a LapsRace of 3 laps (210) for a circuit. (201 was the Horizon Finale.)
+// (The first try, driving the car into a stock race's start point and pressing X for the player, was dropped: the
+// game's races come and go.)
+constexpr int kSprintEvent = 1, kCircuitEvent = 210;
+std::atomic<int> g_event_race{kSprintEvent};   // the one for the route armed
+std::mutex g_r2r_mu;
+std::vector<uint8_t*> g_r2r;   // the RaceToRaceComponents there are
+using CtorFn = uint8_t* (*)(uint8_t*, void*, void*, void*);
+using DtorFn = uint8_t* (*)(uint8_t*, int);
+CtorFn o_r2r_ctor = nullptr;
+DtorFn o_r2r_dtor = nullptr;
+uint8_t* d_r2r_ctor(uint8_t* self, void* a, void* b, void* c) {
+    uint8_t* r = o_r2r_ctor(self, a, b, c);
+    std::scoped_lock lk{g_r2r_mu};
+    g_r2r.push_back(self);
+    return r;
+}
+uint8_t* d_r2r_dtor(uint8_t* self, int flags) {
+    {
+        std::scoped_lock lk{g_r2r_mu};
+        g_r2r.erase(std::remove(g_r2r.begin(), g_r2r.end(), self), g_r2r.end());
+    }
+    return o_r2r_dtor(self, flags);
+}
+// the free-roam one, by its TargetFlow
+uint8_t* free_roam_r2r() {
+    std::scoped_lock lk{g_r2r_mu};
+    for (uint8_t* c : g_r2r) {
+        const size_t size = peek_or<size_t>(c, 0xF8, 0), cap = peek_or<size_t>(c, 0x100, 0);
+        if (size == 0 || size > 120) continue;
+        char flow[128] = {};
+        const void* text = cap >= 16 ? peek_or<void*>(c, 0xE8, nullptr) : static_cast<const void*>(c + 0xE8);
+        if (!text || !copy_safe(flow, text, size)) continue;
+        if (std::strstr(flow, "activation_flow_race_to_race")) return c;
+    }
+    return nullptr;
+}
+
+std::atomic<int> g_go{0};      // 1: start the race once the game's driving
+DWORD g_go_since = 0;
+
+void gamerace_start_when_driving() {
+    g_go       = 1;
+    g_go_since = GetTickCount();
+}
+
+// ---- the solo race (HORIZON SOLO): Extra Options' standalone race, as its Show All Events makes them ------------
+// The game's online route start point (template online_freeroam_route_activation: NetworkRouteActivationComponent
+// "route_activation", vtable 0x2CECAF0; flow race_trigger_activation.online_freeroam_activation_flow), which Extra
+// Options sends down its offline branch: EVENT OPTIONS (class, division, Drivatars, grid, weather, time), the car
+// screen, the race with AI; the career race cleared, so no championship. The race-to-race switch makes one when its
+// template (std::string at +0xB0) and flow (+0xE8) say so: they're swapped for the call and put back. The start point
+// is filled in when it sets the options page's route (SetOnlineEventOptionsRouteIdSticky 0x817010, rcx the
+// component): RouteId +0x618, LocationId +0x638, RouteLength +0x678, FreeForAll/Team/King/Infected event ids +0x698/
+// +0x6B8/+0x6D8/+0x6F8, IsOnIsland +0x718 (byte), RaceMode +0x738, RibbonConfig +0x758, copied from one of the game's
+// own mainland route start points (recorded as their RouteId is set, 0x7FFF10(?, component, id)); the race's route is
+// then EventLab's, as above.
+bool g_extra_options = false;   // Extra Options there (its ini beside azimuth.exe): the full race is the solo one
+std::mutex g_donor_mu;
+std::vector<uint8_t*> g_donors;   // the game's online route start points
+std::atomic<bool> g_solo_pending{false};
+
+using SetIntFn = void (*)(void*, uint8_t*, int);
+SetIntFn o_set_route_id = nullptr;
+void d_set_route_id(void* a, uint8_t* comp, int id) {
+    o_set_route_id(a, comp, id);
+    std::scoped_lock lk{g_donor_mu};
+    if (std::find(g_donors.begin(), g_donors.end(), comp) == g_donors.end()) {
+        if (g_donors.size() > 400) g_donors.erase(g_donors.begin());
+        g_donors.push_back(comp);
+    }
+}
+
+// When the start point is made (the game's entity creation 0x1904610(world, shared_ptr<Entity>* out, const std::string*
+// template, nameId*, overrides*), our template only while EventLab's start is pending), right after it's made and
+// before it's added and started: TransitionDirectToRace starts the first state machine of its type it finds
+// (0x3D03F0(entity, shared_ptr* out)), which on this template is is_activation_available_flow (offline it just
+// says "unavailable" and stops): that one is given the activation flow (std::string at +0xB0, set with the game's
+// assign 0x22C300(str, text, length)). Its route_activation (found by id: 0x19048A0(&id, "route_activation"), then
+// 0x3A7CD0(entity + 0x68, shared_ptr* out, &id, type 0x34C4F70)) is filled from a mainland one (fill_from_donor).
+void fill_from_donor(uint8_t* comp);
+const char kSoloFlow[]     = "race_trigger_activation.online_freeroam_activation_flow";
+struct Shared {
+    uint8_t* p;
+    uint8_t* ctrl;
+};
+void release_shared(uint8_t* ctrl) {
+    if (!ctrl) return;
+    using Fn = void (*)(void*);
+    if (_InterlockedDecrement(reinterpret_cast<volatile long*>(ctrl + 8)) == 0) {
+        (*reinterpret_cast<Fn**>(ctrl))[0](ctrl);
+        if (_InterlockedDecrement(reinterpret_cast<volatile long*>(ctrl + 0xC)) == 0) (*reinterpret_cast<Fn**>(ctrl))[1](ctrl);
+    }
+}
+std::atomic<bool> g_solo_making{false};   // the start point being made is ours
+using MakeEntityFn = uintptr_t (*)(void*, Shared*, const void*, void*, void*);
+MakeEntityFn o_make_entity = nullptr;
+void ready_start_point(uint8_t* e) {
+    // the state machine that'll be started: the activation flow
+    Shared gsm{};
+    reinterpret_cast<void* (*)(uint8_t*, Shared*)>(g_base + 0x3D03F0)(e, &gsm);
+    if (gsm.p) {
+        reinterpret_cast<void* (*)(void*, const char*, size_t)>(g_base + 0x22C300)(gsm.p + 0xB0, kSoloFlow, sizeof kSoloFlow - 1);
+        release_shared(gsm.ctrl);
+    }
+    // its route_activation, filled in
+    Shared id{}, ra{};
+    reinterpret_cast<void* (*)(Shared*, const char*)>(g_base + 0x19048A0)(&id, "route_activation");
+    reinterpret_cast<void* (*)(uint8_t*, Shared*, Shared*, void*)>(g_base + 0x3A7CD0)(e + 0x68, &ra, &id, reinterpret_cast<void*>(g_base + 0x34C4F70));
+    if (ra.p) fill_from_donor(ra.p);
+    release_shared(ra.ctrl);
+    release_shared(id.ctrl);
+    logf("gamerace: the solo race's start point made: state machine %s, route start point %s", gsm.p ? "set" : "NOT found",
+         ra.p ? "filled" : "NOT found");
+}
+// The start point is kept (a reference of EventLab's) until the race is over: TransitionDirectToRace holds it only
+// for the call, and Extra Options goes on only while the start point that took the options is still there ("race
+// preparation rejected; no matching offline setup" when it was gone: the race never loaded).
+Shared g_kept{};   // the game thread's
+void let_go_of_start_point() {
+    Shared k = g_kept;
+    g_kept   = {};
+    if (k.ctrl) call_guarded([](void* c) { release_shared(static_cast<uint8_t*>(c)); }, k.ctrl);
+}
+uintptr_t d_make_entity(void* world, Shared* out, const void* templ, void* name_id, void* overrides) {
+    const uintptr_t r = o_make_entity(world, out, templ, name_id, overrides);
+    if (g_solo_making.load() && out && out->p) {
+        g_solo_making = false;
+        let_go_of_start_point();
+        if (out->ctrl) {
+            _InterlockedIncrement(reinterpret_cast<volatile long*>(out->ctrl + 8));
+            g_kept = *out;
+        }
+        if (!call_guarded([](void* e) { ready_start_point(static_cast<uint8_t*>(e)); }, out->p)) logf("gamerace: readying the start point crashed");
+    }
+    return r;
+}
+
+using StickyFn = void (*)(uint8_t*);
+StickyFn o_sticky = nullptr;
+void fill_from_donor(uint8_t* comp) {
+    uint8_t* donor = nullptr;
+    {
+        std::scoped_lock lk{g_donor_mu};
+        for (auto it = g_donors.rbegin(); it != g_donors.rend(); ++it) {
+            uint8_t* d = *it;
+            if (d == comp || peek_or<uintptr_t>(d, 0, 0) != g_base + 0x2CECAF0) continue;
+            if (peek_or<int>(d, 0x618, 0) <= 0 || peek_or<uint8_t>(d, 0x718, 1) != 0 || peek_or<int>(d, 0x698, 0) <= 0) continue;
+            donor = d;
+            break;
+        }
+    }
+    if (!donor) {
+        // none of the game's to copy: a real mainland route's, from the database (Tracks 560: Route 251, AnthemOnlineEvents
+        // 98: a 3-lap LapsRace at RoadTripLocation 6, race mode 0, ribbon 0); an empty one crashed the options page
+        // (game+0x2D8EA4 reading 0x68). The race's route is then EventLab's, as above.
+        // its route id EventLab's own (the pool's): the options page finds its start point by it (with 251, the
+        // game's own route 251 start point took the options, and Extra Options refused the race: "no matching
+        // offline setup"); the rest a real route's
+        poke<int>(comp, 0x618, g_route_id.load());
+        poke<int>(comp, 0x638, 6);
+        poke<int>(comp, 0x678, 5954);
+        for (std::ptrdiff_t off : {0x698, 0x6B8}) poke<int>(comp, off, 98);
+        poke<uint8_t>(comp, 0x718, 0);
+        poke<int>(comp, 0x738, 0);
+        poke<int>(comp, 0x758, 0);
+        logf("gamerace: the solo race's start point filled in as route 251's (no start point of the game's to copy)");
+        return;
+    }
+    for (std::ptrdiff_t off : {0x638, 0x678, 0x698, 0x6B8, 0x6D8, 0x6F8, 0x738, 0x758}) poke<int>(comp, off, peek_or<int>(donor, off, 0));
+    poke<int>(comp, 0x618, g_route_id.load());   // its own route id (see below)
+    poke<uint8_t>(comp, 0x718, 0);
+    logf("gamerace: the solo race's start point filled in from route %d's", peek_or<int>(donor, 0x618, 0));
+}
+void d_sticky(uint8_t* comp) {
+    if (g_solo_pending.exchange(false)) call_guarded([](void* c) { fill_from_donor(static_cast<uint8_t*>(c)); }, comp);
+    o_sticky(comp);
+}
+
+struct MsvcStr {
+    const char* ptr;
+    size_t pad;
+    size_t size, cap;
+};
+static_assert(sizeof(MsvcStr) == 0x20);
+const char kSoloTemplate[] = "online_freeroam_route_activation";
+
+// The game's own online route start points (NetworkRouteActivationComponent, ctor 0x7FDEE0, dtor 0x7FF550), recorded as
+// they're made. The solo race starts one of them (a real mainland route's: the options page and Extra Options both go
+// by its route, and a start point made by EventLab, with a route id of its own or a borrowed one, either crashed the
+// page or had Extra Options refuse the race), as pressing X at it would: its entity (0x1908000(component, &entity)),
+// its activation_state_machine (0x19048A0(&id, name), 0x3CFE20(entity, &out, &id)) started (0x564320(state machine)).
+// The race is then EventLab's route, by the route id swap above.
+std::mutex g_routes_mu;
+std::vector<uint8_t*> g_route_points;
+using CompCtorFn = uint8_t* (*)(uint8_t*, void*, void*, void*);
+using CompDtorFn = uint8_t* (*)(uint8_t*, int);
+CompCtorFn o_rp_ctor = nullptr;
+CompDtorFn o_rp_dtor = nullptr;
+uint8_t* d_rp_ctor(uint8_t* self, void* a, void* b, void* c) {
+    uint8_t* r = o_rp_ctor(self, a, b, c);
+    std::scoped_lock lk{g_routes_mu};
+    g_route_points.push_back(self);
+    return r;
+}
+// Its update (vtable slot 4, 0x80F390: puts the marker's position at +0x780). Most start points are made at boot,
+// before EventLab's hooks are in, so they're recorded here too, when they're first updated.
+using CompUpdFn = void (*)(uint8_t*, void*, void*, void*);
+CompUpdFn o_rp_update = nullptr;
+void d_rp_update(uint8_t* self, void* a, void* b, void* c) {
+    {
+        std::scoped_lock lk{g_routes_mu};
+        if (std::find(g_route_points.begin(), g_route_points.end(), self) == g_route_points.end()) g_route_points.push_back(self);
+    }
+    o_rp_update(self, a, b, c);
+}
+uint8_t* d_rp_dtor(uint8_t* self, int flags) {
+    {
+        std::scoped_lock lk{g_routes_mu};
+        g_route_points.erase(std::remove(g_route_points.begin(), g_route_points.end(), self), g_route_points.end());
+    }
+    return o_rp_dtor(self, flags);
+}
+// a mainland route's (a race's: a free-for-all event, not on the island), route 251's if it's there
+// The host: a mainland route's (a free-for-all race, not on the island) whose race is the route's kind: a lap race
+// (RaceMode +0x738 0, LapsRace) for a circuit, a point to point one (31, P2P) for a sprint (a lap race's finish is
+// its start line, so a sprint on one never finishes). Route 251 (D'Orcia Circuit) and 2261 if they're there.
+uint8_t* host_route_point(bool sprint) {
+    std::scoped_lock lk{g_routes_mu};
+    const int mode = sprint ? 31 : 0, prefer = sprint ? 2261 : 251;
+    uint8_t* any   = nullptr;
+    for (uint8_t* c : g_route_points) {
+        if (peek_or<uintptr_t>(c, 0, 0) != g_base + 0x2CECAF0) continue;
+        const int route = peek_or<int>(c, 0x618, 0);
+        if (route <= 0 || peek_or<uint8_t>(c, 0x718, 1) != 0 || peek_or<int>(c, 0x698, 0) <= 0) continue;
+        if (peek_or<int>(c, 0x738, -1) != mode) continue;
+        if (route == prefer) return c;
+        if (!any) any = c;
+    }
+    return any;
+}
+void start_route_point(void* a) {
+    uint8_t* comp = static_cast<uint8_t*>(a);
+    Shared ent{}, id{}, gsm{};
+    reinterpret_cast<void* (*)(uint8_t*, Shared*)>(g_base + 0x1908000)(comp, &ent);
+    if (!ent.p) return;
+    reinterpret_cast<void* (*)(Shared*, const char*)>(g_base + 0x19048A0)(&id, "activation_state_machine");
+    reinterpret_cast<void* (*)(uint8_t*, Shared*, Shared*)>(g_base + 0x3CFE20)(ent.p, &gsm, &id);
+    if (gsm.p) reinterpret_cast<void (*)(uint8_t*)>(g_base + 0x564320)(gsm.p);
+    logf("gamerace: route %d's start point (race mode %d, event %d) %s", peek_or<int>(comp, 0x618, 0), peek_or<int>(comp, 0x738, -1),
+         peek_or<int>(comp, 0x698, 0), gsm.p ? "started" : "has no activation state machine");
+    release_shared(gsm.ctrl);
+    release_shared(id.ctrl);
+    release_shared(ent.ctrl);
+}
+
+// The race's name: the game's races show their track's (Tracks.ShortDisplayNameAllCaps, 0xB4E040(&out, track): the
+// race's menu, the results...). While EventLab's race is armed, the host race's track's name is the route's title,
+// made with MakeDisplayString 0x323310(&out, utf8, -1) (the PDB's name). The host's track: its free-for-all event's
+// (AnthemOnlineEvents.TrackId), from the game's database ([[0x34ABA60] +0x40] vtable +0x48, as Extra Options asks it).
+std::atomic<int> g_host_track{-1};
+std::mutex g_title_mu;
+std::string g_race_title;
+using TrackNameFn = void** (*)(void**, int);
+TrackNameFn o_track_name = nullptr;
+void** d_track_name(void** out, int track) {
+    if (track > 0 && g_armed.load() && track == g_host_track.load()) {
+        std::string t;
+        {
+            std::scoped_lock lk{g_title_mu};
+            t = g_race_title;
+        }
+        if (!t.empty()) {
+            reinterpret_cast<void* (*)(void**, const char*, int)>(g_base + 0x323310)(out, t.c_str(), -1);
+            return out;
+        }
+    }
+    return o_track_name(out, track);
+}
+
+int db_int(const std::string& sql, const char* column) {
+    uint8_t* manager = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x34ABA60), 0, nullptr);
+    uint8_t* db      = peek_or<uint8_t*>(manager, 0x40, nullptr);
+    if (!db) return -1;
+    MsvcStr q{sql.c_str(), 0, sql.size(), sql.size() < 16 ? 16 : sql.size()};
+    void* rows = nullptr;
+    reinterpret_cast<void* (*)(void*, void**, MsvcStr*)>((*reinterpret_cast<void***>(db))[9])(db, &rows, &q);
+    if (!rows) return -1;
+    void** vt = *reinterpret_cast<void***>(rows);
+    int v     = -1;
+    if (reinterpret_cast<int (*)(void*)>(vt[0x148 / 8])(rows) > 0) {
+        const std::string col = column;
+        MsvcStr c{col.c_str(), 0, col.size(), 16};
+        v = reinterpret_cast<int (*)(void*, MsvcStr*)>(vt[0x110 / 8])(rows, &c);
+    }
+    reinterpret_cast<void (*)(void*)>(vt[3])(rows);
+    return v;
+}
+
+// Extra Options' Show All Events, borrowed while EventLab's race is set up. Extra Options only sets up an offline
+// race (its event options, grid, preparation: apply_setup / prepare_race) with it on; off, the game goes its online
+// way and waits on the loading screen for good (tested). On, it also shows its races' blips on the map, which the
+// player may not want: so EventLab switches it on in memory (never in FH2_ExtraOptions.dat) as its race starts, and
+// back off as soon as the player is driving again (the race running, or backed out to free roam), before Extra
+// Options' map update (free roam only) shows anything. Its settings: the writable copy in its DLL (winmm.dll in the
+// Azimuth folder) of {magic 'FHD2' 0x32444846, version, int values[]}, Show All Events values[24] (+104); Extra
+// Options reads it each time (video_setting_get).
+constexpr uint32_t kEoMagic = 0x32444846;
+constexpr size_t kEoShowAll = 8 + 24 * 4;
+int* g_eo_show_all = nullptr;
+bool g_eo_looked   = false;
+bool g_eo_borrowed = false;   // EventLab switched it on; it goes back off
+
+int* find_eo_show_all() {
+    if (g_eo_looked) return g_eo_show_all;
+    g_eo_looked = true;
+    const std::wstring want = std::wstring(g_api->azimuth_dir) + L"\\winmm.dll";
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE) return nullptr;
+    uint8_t* base = nullptr;
+    MODULEENTRY32W me{};
+    me.dwSize = sizeof me;
+    for (BOOL ok = Module32FirstW(snap, &me); ok; ok = Module32NextW(snap, &me))
+        if (_wcsicmp(me.szExePath, want.c_str()) == 0) base = me.modBaseAddr;
+    CloseHandle(snap);
+    if (!base) {
+        logf("gamerace: Extra Options' DLL (winmm.dll) isn't loaded");
+        return nullptr;
+    }
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt  = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections && !g_eo_show_all; ++i, ++sec) {
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_WRITE)) continue;
+        uint8_t* at = base + sec->VirtualAddress;
+        for (size_t o = 0; o + kEoShowAll + 4 <= sec->Misc.VirtualSize; o += 4) {
+            if (peek_or<uint32_t>(at, o, 0) != kEoMagic) continue;
+            const uint32_t version = peek_or<uint32_t>(at, o + 4, 0);
+            const int v            = peek_or<int>(at, o + kEoShowAll, -1);
+            if (version >= 8 && version < 256 && (v == 0 || v == 1)) {
+                g_eo_show_all = reinterpret_cast<int*>(at + o + kEoShowAll);
+                break;
+            }
+        }
+    }
+    logf("gamerace: Extra Options' Show All Events %s", g_eo_show_all ? (*g_eo_show_all ? "found (on)" : "found (off)") : "not found");
+    return g_eo_show_all;
+}
+// On for EventLab's race; false if it can't be (the race would never load)
+bool eo_events_on() {
+    int* p = find_eo_show_all();
+    if (!p) return false;
+    if (peek_or<int>(p, 0, 1) == 0) {
+        poke<int>(p, 0, 1);
+        g_eo_borrowed = true;
+        logf("gamerace: Extra Options' Show All Events on while the race is set up");
+    }
+    return true;
+}
+void eo_events_restore() {
+    if (!g_eo_borrowed) return;
+    g_eo_borrowed = false;
+    if (g_eo_show_all) poke<int>(g_eo_show_all, 0, 0);
+    logf("gamerace: Extra Options' Show All Events off again");
+}
+
+// The solo race, from its start to the player driving again: 1 started (still driving), 2 in its menus and loading.
+int g_solo_phase = 0;
+DWORD g_solo_at  = 0;
+void let_go_of_start_point();
+void solo_watch() {
+    if (!g_solo_phase) return;
+    const bool driving = editor_driving();
+    if (g_solo_phase == 1) {
+        if (!driving) g_solo_phase = 2;
+        else if (GetTickCount() - g_solo_at > 15000) {   // its menus never came
+            g_solo_phase = 0;
+            eo_events_restore();
+            logf("gamerace: the race's menus didn't come up");
+        }
+        return;
+    }
+    if (!driving) return;
+    g_solo_phase = 0;
+    eo_events_restore();
+    if (!g_swapped.load()) {   // backed out (its options or car screen): no race
+        g_armed      = false;
+        g_host_track = -1;
+        let_go_of_start_point();
+        world_race_over();
+        logf("gamerace: the race was backed out of; races are the game's own again");
+    }
+}
+
+struct StartCall {
+    uint8_t* r2r;
+    bool solo;
+};
+void start_call(void* a) {
+    auto* c = static_cast<StartCall*>(a);
+    if (c->solo) {
+        uint8_t* host = host_route_point(g_event_race.load() == kSprintEvent);
+        if (!host) {
+            std::string seen;
+            {
+                std::scoped_lock lk{g_routes_mu};
+                char b[128];
+                for (size_t i = 0; i < g_route_points.size() && i < 40; ++i) {
+                    uint8_t* q = g_route_points[i];
+                    std::snprintf(b, sizeof b, " [vt %llX route %d ffa %d island %d mode %d]", static_cast<unsigned long long>(peek_or<uintptr_t>(q, 0, 0) - g_base),
+                                  peek_or<int>(q, 0x618, 0), peek_or<int>(q, 0x698, 0), peek_or<uint8_t>(q, 0x718, 9), peek_or<int>(q, 0x738, -1));
+                    seen += b;
+                }
+                seen = std::to_string(g_route_points.size()) + " recorded:" + seen;
+            }
+            logf("gamerace: no route start point of the game's to start (%s); nothing started", seen.c_str());
+        }
+        else {
+            const int ffa   = peek_or<int>(host, 0x698, 0);
+            const int track = db_int("SELECT TrackId FROM AnthemOnlineEvents WHERE AnthemOnlineEventId=" + std::to_string(ffa), "TrackId");
+            if (!eo_events_on()) {
+                logf("gamerace: Extra Options' Show All Events can't be switched on for the race; nothing started");
+                return;
+            }
+            g_host_track    = track;
+            logf("gamerace: the race's name is its track's (%d) while it's EventLab's", track);
+            start_route_point(host);
+            g_solo_phase = 1;
+            g_solo_at    = GetTickCount();
+        }
+        return;
+    }
+    // Never a championship's race under EventLab's (the user, 2026-12-03: it'd count for that championship, and
+    // ruin a career): only the solo race, which clears the career race.
+    if (!c->solo) return;
+    // the template and the flow, swapped for the call (long strings: a pointer, its size, a capacity of 16 or more)
+    uint8_t saved_t[0x20], saved_f[0x20];
+    std::memcpy(saved_t, c->r2r + 0xB0, 0x20);
+    std::memcpy(saved_f, c->r2r + 0xE8, 0x20);
+    const MsvcStr t{kSoloTemplate, 0, sizeof kSoloTemplate - 1, sizeof kSoloTemplate - 1};
+    const MsvcStr f{kSoloFlow, 0, sizeof kSoloFlow - 1, sizeof kSoloFlow - 1};
+    std::memcpy(c->r2r + 0xB0, &t, 0x20);
+    std::memcpy(c->r2r + 0xE8, &f, 0x20);
+    g_solo_pending = false;   // filled at its making now (the sticky route hook stays as a fallback)
+    g_solo_making  = true;
+    reinterpret_cast<void (*)(uint8_t*, int)>(g_base + 0x671320)(c->r2r, g_event_race.load());
+    g_solo_making = false;
+    std::memcpy(c->r2r + 0xB0, saved_t, 0x20);
+    std::memcpy(c->r2r + 0xE8, saved_f, 0x20);
+}
+
+void go_frame() {
+    solo_watch();
+    if (g_go.load() != 1) return;
+    if (GetTickCount() - g_go_since > 5 * 60 * 1000) {   // never got back on the road
+        g_go = 0;
+        return;
+    }
+    if (!editor_driving() || !g_armed.load()) return;
+    g_go = 0;
+    if (!g_extra_options) {
+        logf("gamerace: no solo race here (it needs Extra Options); nothing started");
+        return;
+    }
+    StartCall c{free_roam_r2r(), g_extra_options};
+    if (!c.r2r) {
+        logf("gamerace: free roam's race-to-race switch isn't there (not in offline free roam?); start a race from a championship");
+        return;
+    }
+    if (!call_guarded(start_call, &c)) logf("gamerace: starting the race crashed");
+    else if (c.solo) logf("gamerace: the solo race started (Extra Options' event options), on EventLab's route %d", g_route_id.load());
+
+}
+
+void gamerace_request(bool on) {
+    static bool started = false;
+    if (!started) started = true, CreateThread(nullptr, 0, watch_thread, nullptr, 0, nullptr);
+    g_want = on ? 1 : 2;
+}
+
+std::string gamerace_status() {
+    uint8_t* o = options();
+    char b[320];
+    {
+        uint8_t* holder = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x34D6348), 0, nullptr);
+        uint8_t* raw    = peek_or<uint8_t*>(holder, 0xB0, nullptr);
+        std::snprintf(b, sizeof b, "holder %p, +0xB0 %p, its vtable game+0x%llX; ", static_cast<void*>(holder), static_cast<void*>(raw),
+                      static_cast<unsigned long long>(peek_or<uintptr_t>(raw, 0, 0) - g_base));
+    }
+    std::string pre = b;
+    std::snprintf(b, sizeof b, "options %p, route id %d, %s (free roam's %d)", static_cast<void*>(o), o ? peek_or<int>(o, 0x148, -1) : -1,
+                  g_armed.load() ? "armed" : "not armed", g_free_roam_track.load());
+    return pre + b;
+}
+
+void gamerace_world_frame(const float player[3]) {
+    go_frame();
+    static DWORD traced = 0;
+    if (const DWORD until = g_trace_until.load(); until && static_cast<int32_t>(until - GetTickCount()) > 0 && GetTickCount() - traced > 2000) {
+        traced = GetTickCount();
+        logf("gamerace: the player's car at (%.1f, %.1f, %.1f)", player[0], player[1], player[2]);
+    }
+    const int want = g_want.exchange(0);
+    if (want == 3) {   // the race is over
+        let_go_of_start_point();
+        g_host_track = -1;
+        world_race_over();   // a layout loaded for the race goes
+        g_armed = false;
+        g_free_roam_track = -1;
+        return;
+    }
+    if (want == 2) {
+        g_armed = false;
+        g_swapped = false;
+        g_free_roam_track = -1;
+        logf("gamerace: race 201's own route is back");
+        return;
+    }
+    if (want != 1) return;
+    g_route_id = g_route_next;
+    g_route_next = g_route_next + 1 >= kPoolFirst + kPoolSize ? kPoolFirst : g_route_next + 1;
+    Route r;
+    std::string name;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        r    = g_route;
+        name = g_layout_name;
+    }
+    if (r.type == kRouteNone || r.gates.size() < 2) {
+        logf("gamerace: the loaded layout has no finished route");
+        return;
+    }
+    {
+        std::scoped_lock lk{g_title_mu};
+        g_race_title = !r.title.empty() ? r.title : r.type == kRouteCircuit ? "EVENTLAB CIRCUIT" : "EVENTLAB SPRINT";
+    }
+    std::string log;
+    std::vector<float> road;
+    if (r.line.size() >= 30) {   // driven in route mode: exactly where it goes
+        road = r.line;
+        if (r.type == kRouteCircuit) road.insert(road.end(), {r.gates[0].pos[0], r.gates[0].pos[1], r.gates[0].pos[2]});
+        log += "the line driven in route mode; ";
+    } else if (!ai_plan_line(r, player, &road, &log)) {
+        logf("gamerace: no road line:\n%s", log.c_str());
+        return;
+    }
+    const std::vector<float> pts = resample(road);
+    const std::vector<uint8_t> owt = make_owt(pts, r.type == kRouteCircuit);
+    const std::string nt           = make_nt(r);
+    const bool a = g_api->set_file(g_mod, path("nt").c_str(), nt.data(), nt.size()) != 0;
+    const bool b = g_api->set_file(g_mod, path("owt").c_str(), owt.data(), owt.size()) != 0;
+    logf("gamerace: %s as route %d: %s%zu AI points (%.1f km), %zu gates; route file %s, AI track %s", name.c_str(), g_route_id.load(), log.c_str(),
+         pts.size() / 3, static_cast<double>(pts.size() / 3) * kSpacing / 1000.0, r.gates.size(), a ? "written" : "NOT written",
+         b ? "written" : "NOT written");
+    g_event_race = r.type == kRouteCircuit ? kCircuitEvent : kSprintEvent;
+    if (a && b) g_armed = true;
+}
+
+void gamerace_install() {
+    {
+        const std::wstring ini = std::wstring(g_api->azimuth_dir) + L"\\FH2_ExtraOptions.ini";
+        // the solo race is Extra Options' (its event options page, car screen and offline race setup); [Race] Solo=0 hides it
+        g_extra_options = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES && ini_int("Race", "Solo", 1) != 0;
+    }
+    FH2Hook* rid = g_api->hook_function(g_mod, "online route start point's RouteId (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x7FFF10),
+                                        reinterpret_cast<void*>(&d_set_route_id), reinterpret_cast<void**>(&o_set_route_id));
+    FH2Hook* st = g_api->hook_function(g_mod, "online event options' route (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x817010),
+                                       reinterpret_cast<void*>(&d_sticky), reinterpret_cast<void**>(&o_sticky));
+    FH2Hook* rc = g_api->hook_function(g_mod, "online route start point made (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x7FDEE0),
+                                       reinterpret_cast<void*>(&d_rp_ctor), reinterpret_cast<void**>(&o_rp_ctor));
+    FH2Hook* rd = g_api->hook_function(g_mod, "online route start point gone (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x7FF550),
+                                       reinterpret_cast<void*>(&d_rp_dtor), reinterpret_cast<void**>(&o_rp_dtor));
+    FH2Hook* ru = g_api->hook_function(g_mod, "online route start point's update (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x80F390),
+                                       reinterpret_cast<void*>(&d_rp_update), reinterpret_cast<void**>(&o_rp_update));
+    if (!rc || !rd || !ru || !g_api->enable_hooks(g_mod, rc) || !g_api->enable_hooks(g_mod, rd) || !g_api->enable_hooks(g_mod, ru))
+        g_extra_options = false;
+    FH2Hook* mk = g_api->hook_function(g_mod, "an entity made (EventLab's solo race start point)", reinterpret_cast<void*>(g_base + 0x1904610),
+                                       reinterpret_cast<void*>(&d_make_entity), reinterpret_cast<void**>(&o_make_entity));
+    if (!mk || !g_api->enable_hooks(g_mod, mk)) logf("gamerace: entity making can't be hooked; the solo race's start point won't start");
+    if (!rid || !st || !g_api->enable_hooks(g_mod, rid) || !g_api->enable_hooks(g_mod, st)) {
+        g_extra_options = false;
+        logf("gamerace: the online route start points can't be used; full races are championship-style");
+    }
+    logf("gamerace: full races %s", g_extra_options ? "on (solo, Extra Options' event options)" : "off (the solo race isn't ready, or no Extra Options)");
+    FH2Hook* c = g_api->hook_function(g_mod, "RaceToRaceComponent made (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x64EF30),
+                                      reinterpret_cast<void*>(&d_r2r_ctor), reinterpret_cast<void**>(&o_r2r_ctor));
+    FH2Hook* d = g_api->hook_function(g_mod, "RaceToRaceComponent gone (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x657AD0),
+                                      reinterpret_cast<void*>(&d_r2r_dtor), reinterpret_cast<void**>(&o_r2r_dtor));
+    if (!c || !d || !g_api->enable_hooks(g_mod, c) || !g_api->enable_hooks(g_mod, d))
+        logf("gamerace: the race-to-race switch can't be found; full races need a race from a championship");
+    FH2Hook* tn = g_api->hook_function(g_mod, "a track's name in capitals (EventLab's race's name)", reinterpret_cast<void*>(g_base + 0xB4E040),
+                                       reinterpret_cast<void*>(&d_track_name), reinterpret_cast<void**>(&o_track_name));
+    if (!tn || !g_api->enable_hooks(g_mod, tn)) logf("gamerace: the track name lookup isn't as expected; the race keeps its own name");
+    FH2Hook* h = g_api->hook_function(g_mod, "the game options' route id (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x17D8B70),
+                                      reinterpret_cast<void*>(&d_get_route), reinterpret_cast<void**>(&o_get_route));
+    if (!h || !g_api->enable_hooks(g_mod, h)) logf("gamerace: the route id's getter isn't as expected; a full race may start on the race's own route");
+}
+
+bool gamerace_available() { return g_extra_options; }
+
+} // namespace el

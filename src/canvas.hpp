@@ -1,0 +1,202 @@
+// EventLab's in-world screens, drawn on the HUD layer's canvas (one canvas for the mod; see canvas.cpp): the
+// Blueprint Builder's HUD and library, the route creator's HUD, dialogs, the MORE OPTIONS list and the help bar, laid
+// out as FH5's (docs/fh5-creator.md) in FH2's own look.
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace el::ui {
+
+// ---- the canvas's values ------------------------------------------------------------------------------------
+// Numbers (N)
+constexpr int kMarks       = 6;    // selection markers: N0..N11 (x, y); off screen when unused
+constexpr int nObjBar      = 12;   // OBJECTS budget bar, 0..1
+constexpr int nTop         = 13;   // the Blueprint Builder's HUD (mode, objects, camera toggle): opacity
+constexpr int nLib         = 14;   // the library
+constexpr int nDlg         = 15;   // a dialog
+constexpr int nDlgSel      = 16;   // its highlight's y
+constexpr int nDlgY        = 17;   // its offset (centred)
+constexpr int nList        = 18;   // MORE OPTIONS
+constexpr int nListSel     = 19;   // its highlight's y
+constexpr int nRoute       = 20;   // the route creator's HUD
+constexpr int nRouteBar    = 21;   // ROUTE LENGTH bar, 0..1
+constexpr int nTipLib      = 22;   // "PRESS (Menu) TO OPEN BLUEPRINT BUILDER LIBRARY"
+constexpr int nTipClone    = 23;   // "PRESS (Y) TO CLONE HIGHLIGHTED OBJECT"
+constexpr int nHelp        = 24;   // the help bar
+constexpr int nCross       = 25;   // the crosshair
+constexpr int nSphere      = 26;   // the sphere selection's ring, scale (0: none)
+constexpr int nHelpX       = 27;   // the help bar moved right (route mode: the game's minimap is there)
+constexpr int nDlgMsg      = 28;   // the dialog's message panel
+constexpr int nHelpScale   = 29;   // the help bar made smaller when its items wouldn't fit
+constexpr int nDlgRow0     = 30;   // its rows' opacity: N30..N37
+constexpr int kDlgRows     = 8;
+constexpr int nSave        = 40;   // SAVE ROUTE (the route's outline on a blueprint)
+constexpr int nTipGate     = 41;   // "Move it across with the left stick..." while placing a checkpoint
+constexpr int nToast       = 42;   // a short note in the middle (saved, can't...)
+constexpr int nCamMode     = 43;   // the Blueprint Builder's (L3) CAMERA MODE box
+constexpr int nOutline     = 44;   // the route's outline (SAVE ROUTE, the event page's preview): opacity
+constexpr int nOutX        = 45;   //   where its 1680 x 660 box goes, and its scale
+constexpr int nOutY        = 46;
+constexpr int nOutS        = 47;
+constexpr int nEvent       = 48;   // the event page (EVENTLAB)
+constexpr int nEvSel       = 49;   //   its highlight's y
+constexpr int nEvTick      = 50;   //   TEST DRIVE passed
+constexpr int nEvLock      = 51;   //   PUBLISH locked
+constexpr int nEvPub       = 52;   //   published
+constexpr int nOutStart    = 53;   // the outline's start (x, y): a dot
+constexpr int nOutStartY   = 54;
+constexpr int nListRow0    = 55;   // the list's rows' opacity (N55..N61): a list with fewer rows hides the rest
+// shown (1) or not (0), and their opposites: what a switch would be, but the help bar has the switches
+constexpr int nHand        = 62, nNoHand = 63;      // the crosshair's hand (an object under it), or its dot
+constexpr int nCard        = 64;                    // the held object's card
+constexpr int nOrbit       = 65, nNoOrbit = 66;     // ORBIT CAM: the camera tag orange, the toggle on
+constexpr int nSelect      = 67, nNoSelect = 68;    // selection mode: the crosshair's ball green
+constexpr int nSeg0        = 72;   // the outline: segments of 4 numbers (x, y, length, angle) in its box
+constexpr int kSegs        = 64;
+// focusable rows, as FH2's menu tiles: each has 3 numbers (its focus colour shown, the unfocused look shown, its scale)
+constexpr int nRows0       = nSeg0 + 4 * kSegs;   // 328
+enum RowGroup { kGroupDlg, kGroupList, kGroupEv, kGroups };
+constexpr int kGroupRows[kGroups] = {8, 7, 7};
+constexpr int row_n(int group, int row, int k) {
+    int base = nRows0;
+    for (int g = 0; g < group; ++g) base += 3 * kGroupRows[g];
+    return base + 3 * row + k;
+}
+constexpr int kNumbers     = row_n(kGroups, 0, 0);   // 394
+
+// Texts (T)
+constexpr int tMode        = 0;    // CREATION MODE / SELECTION MODE
+constexpr int tCam         = 1;    // FREE CAM / ORBIT CAM
+constexpr int tObjPct      = 2;    // "2%"
+constexpr int tSel         = 3;    // "0/100"
+constexpr int tCard        = 4;    // the held object's name
+constexpr int tTab0        = 5;    // library tabs: previous, CURRENT, next, the one after (T5..T8)
+constexpr int tTile0       = 9;    // library tiles (T9..T16); the third is the chosen one
+constexpr int kTiles       = 8;
+constexpr int tTag         = 17;   // the chosen object's name
+constexpr int tDlgTitle    = 18;
+constexpr int tDlgMsg      = 19;
+constexpr int tDlgRow0     = 20;   // T20..T27
+constexpr int tDlgSel      = 28;   // the highlighted row's text (white, on the highlight)
+constexpr int tListDesc    = 29;   // MORE OPTIONS: the row's description
+constexpr int tListVal0    = 30;   // its values (T30..T36)
+constexpr int kListRows    = 7;
+constexpr int tListSelLab  = 37;   // the highlighted row's label and value
+constexpr int tListSelVal  = 38;
+constexpr int tRouteLen    = 39;   // "0.3/64.4 km"
+constexpr int tRouteCps    = 40;   // "1/250"
+constexpr int tSaveName    = 41;   // SAVE ROUTE: the route's name
+constexpr int tSaveLen     = 42;   //   its length
+constexpr int tToast       = 43;
+constexpr int tTipGate     = 44;
+constexpr int tLibCount    = 45;   // the library's "3 / 41"
+constexpr int tListLab0    = 46;   // the list's labels (T46..T52)
+constexpr int tListTitle   = 53;   // MORE OPTIONS, EVENT SETTINGS
+constexpr int tEvVal0      = 54;   // the event page's values (T54..T60)
+constexpr int kEvRows      = 7;
+constexpr int tEvSelLab    = 61;   // the highlighted row's label and value
+constexpr int tEvSelVal    = 62;
+constexpr int tEvDesc      = 63;   // the highlighted row's description, under the route preview
+constexpr int tFlyBy       = 64;   // the flyer: "<CREATOR> PRESENTS"
+constexpr int tFlyName     = 65;   //   the event's name
+constexpr int tFlyInfo     = 66;   //   "SPRINT  3.2 KM"
+constexpr int tFlyDesc     = 67;   //   its description
+constexpr int tEvLab0      = 68;   // the event page's row labels (T68..T74)
+constexpr int kTexts       = 75;
+
+// Switches (B): the help bar's items (their glyph and words are fixed; each shows when its switch is on), in the
+// bar's order, then the rest.
+enum Help : int {
+    hPlace,          // A  Place Object
+    hSelectObject,   // A  Select Object        (the library)
+    hBack,           // B  Back
+    hLibrary,        // Menu  Blueprint Builder Library
+    hMoreOptions,    // View  More Options
+    hSelectionMode,  // R3  Selection Mode
+    hCreationMode,   // R3  Creation Mode
+    hExit,           // B  Exit Blueprint Builder
+    hEdit,           // A  Edit Object
+    hDelete,         // X  Delete Object
+    hClone,          // Y  Clone Object
+    hAdd,            // A  Add to Selection
+    hSphere,         // A  Hold for Sphere Selection
+    hRemove,         // X  Remove from Selection
+    hSavePrefab,     // Y  Save as Prefab
+    hHeight,         // LT RT  Height
+    hRotate,         // D-pad left/right  Rotate
+    hPitch,          // D-pad up/down  Pitch
+    hRoll,           // LB RB  Roll
+    hReset,          // R3  Reset Object
+    hSelect,         // A  Select
+    hConfirm,        // A  Confirm
+    hCancel,         // B  Cancel
+    hCheckpoint,     // X  Place Checkpoint
+    hRewind,         // Y  Rewind
+    hBuilder,        // View  Blueprint Builder
+    hRouteOptions,   // Menu  Route Options
+    hMoveGate,       // left stick left/right  Move Checkpoint
+    hGateWidth,      // LT RT  Narrow / Widen
+    kHelpItems
+};
+// the screens shown, with FH2's page transition (switches: a DataTrigger plays it)
+constexpr int bDlg  = kHelpItems;       // a dialog
+constexpr int bList = kHelpItems + 1;   // MORE OPTIONS / EVENT SETTINGS
+constexpr int bPage = kHelpItems + 2;   // SAVE ROUTE / the event page
+constexpr int kSwitches = kHelpItems + 3;
+static_assert(kSwitches <= 32, "a canvas's switches are one 32-bit mask");
+// a pair of numbers for something shown or not (nHand and nNoHand...)
+void set_shown(int on_n, int off_n, bool on);
+
+std::string xaml();   // the canvas's XAML (editor_init_hud gives it to the layer)
+
+// Setting values (any thread; only changes reach the game). flush() sends what changed; the screens call it once a
+// frame.
+void set_n(int i, float v);
+void set_t(int i, const std::string& s);
+void set_b(int i, bool on);
+void set_help(std::initializer_list<int> items);   // exactly these help items, the rest off
+void clear();                                      // every screen off (whoever takes the canvas starts from here)
+void flush();
+
+// ---- a dialog, in FH2's message box's look: a title, a message, choices -------------------------------------
+struct Dialog {
+    std::string title, message;
+    std::vector<std::string> choices;
+    int sel = 0;
+    bool open = false;
+    bool back = true;   // B closes it (a choice of -1)
+    std::function<void(int)> done;
+};
+// Opens one (it replaces any); `done` gets the choice, or -1 for B.
+void dialog_open(const std::string& title, const std::string& message, std::vector<std::string> choices, std::function<void(int)> done,
+                 bool back = true);
+bool dialog_is_open();
+// Each frame while one's open: its buttons (XInput bits newly pressed) and drawing. True while it's open.
+bool dialog_frame(uint16_t press);
+void dialog_close();
+
+// A note in the middle of the screen for a while.
+void toast(const std::string& s, unsigned ms = 2500);
+void toast_frame();
+
+std::string km(float metres);   // "0.3" (kilometres, one decimal)
+
+// A group's rows focused as FH2's menus focus a tile (Shared_TextMenus.xaml's TextMenu storyboards): the colour (white
+// to orange, the words dark to white) at once, and the tile coming forward (ZOffset -50 there; here a
+// scale of 1.035) over 0.36 s with a circle ease, and back the same way when it loses focus. Each frame a group shows.
+void rows_focus(RowGroup group, int sel);
+
+// The route's outline drawn in its box (x, z points every few metres), and where the box goes on screen.
+void outline(const std::vector<float>& line, const std::vector<float>& gates_xz);
+void outline_at(float x, float y, float scale);
+
+constexpr float kEvStep = 90, kEvGap = 18;   // the event page's rows: a row's height and its gap, and the gap before TEST DRIVE
+inline float ev_row_y(int row) { return row * kEvStep + (row >= 5 ? kEvGap : 0); }
+
+// The event page's row labels.
+extern const char* const kEvLabels[kEvRows];
+
+} // namespace el::ui

@@ -1,0 +1,1843 @@
+// The Blueprint Builder (EventLab's editor), as FH5's (docs/fh5-creator.md): the camera leaves the car and flies; a
+// crosshair in the middle of the screen finds the ground and the objects; objects come from the library, are held,
+// turned and placed, edited, cloned, deleted and selected.
+//
+//   CREATION MODE   Menu  library      View  MORE OPTIONS      R3  selection mode      B  exit (a dialog)
+//                   with an object under the crosshair: A  edit it (pick it up)   X  delete it   Y  clone it
+//                   (Y with none of ours under it copies the game's own object there: worldmodels.cpp)
+//   HOLDING         A  place   B  back (an edited one goes back)   View  MORE OPTIONS   LT / RT  height
+//                   D-pad left/right  rotate   D-pad up/down  pitch   LB / RB  roll   R3  reset
+//   SELECTION MODE  A  add the object under the crosshair (hold: a sphere that grows; let go to add all in it)
+//                   X  remove it   Y  save the selection as a prefab   R3  creation mode
+//   Cameras (L3, or MORE OPTIONS): FREE CAM (left stick flies level, right stick looks, RT / LT up and down) or
+//   ORBIT CAM (left stick moves the point it turns round, right stick turns round it, RT / LT nearer and further).
+// The HUD (canvas.cpp): the mode and camera top left, OBJECTS (the layout's share of its budget) and the props selected
+// top right, the held object's card, CAMERA MODE, the crosshair (a hand on an object), and the game's own help bar.
+//
+// The camera (the game's facts as ANNA Drone Mode documents them, 24 Nov 2015 build):
+//  - The cockpit cameras (driver, hood, bumper) share an update, 0x103C590(camera, dt, reset), which puts the camera
+//    at the car each frame: its position at +0x1A0 (doubles x, y, z, w) and the way it looks at +0x1C0 (floats).
+//    The editor's are written after it. Their view, 0x1034360(camera, out), is made again from those with the game's
+//    LookTo (0x9A8280, vectorcall: out, eye, direction, up) and the world's up. 0x103EF50 (vtable +0x230) moves a
+//    camera out of the ground and buildings: skipped while editing, so the camera flies through them.
+//  - Their vtables' slots +0x238, +0x1B8, +0x1D0, +0x1C8 and +0x200 say how the car's drawn; while editing they say
+//    what the chase cameras' do (1, 1, 0, 0, 3), so the car's drawn whole from outside.
+//  - The camera director ([0x34ABA60] +0x48 +0x98 +0x2D0, the first view's vtable +0x38; vtable 0x2C6C840) shows
+//    its camera at +0x208, its groups (64 bytes each) at +0x188..+0x190 with their camera at +0x30; 0x399FF0
+//    (director+0x1B0) is the current group and 0xFE5780(director, group) changes it. From a chase camera the editor
+//    changes to a group with a cockpit camera, and back when it's over.
+//  - The input update, 0x1075490(inputs, dt): the current player's input at [0x365D7C8] +0xAB28 has a std::deque of
+//    contexts at +0x38 ({proxy, blocks, capacity, start, count}, two 8-byte entries a block), its permissions at
+//    entry +4; bit 1 at the front lets the car take driving input. The editor clears it while it's on, so the car
+//    takes none (menus and the pause still work), and the controller is read with XInput.
+//  - The car is braked to a stop through its body: (car target +0x4BE8) vtable +0x288 / +0x290 get and set the
+//    velocity at body -0x350.
+// The ground: CollisionWorld::GetPolys, 0x12CC730(world, box[8], max, tris, verts, flags), gives the triangles in a
+// box (WreckingBall): 32 bytes each, vertex indexes at +4/+8/+0xC into a vec4 array. The editor hooks it only to
+// learn `world`, and casts its ray through the triangles along the view, ten metres at a time, on the world's thread.
+#include "editor.hpp"
+
+#include "canvas.hpp"
+#include "categories.hpp"
+#include "diag.hpp"
+#include "env.hpp"
+#include "eventlab.hpp"
+#include "fh2mod_hud.h"
+#include "game.hpp"
+#include "keyboard.hpp"
+#include "layout.hpp"
+#include "pictures.hpp"
+#include "route.hpp"
+#include "world.hpp"
+#include "worldmodels.hpp"
+
+#include <windows.h>
+
+#include <immintrin.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace el {
+namespace {
+
+constexpr uintptr_t kVtables[3]     = {0x2E78120, 0x2E77EA8, 0x2E703B0};   // driver, hood, bumper
+constexpr uintptr_t kCamUpdate      = 0x103C590;
+constexpr uintptr_t kCamView        = 0x1034360;
+constexpr uintptr_t kCamFov         = 0x10340F0;
+constexpr uintptr_t kCamCollide     = 0x103EF50;
+constexpr uintptr_t kLookTo         = 0x09A8280;
+constexpr uintptr_t kDirectorVt     = 0x2C6C840;
+constexpr uintptr_t kCurrentGroup   = 0x0399FF0;
+constexpr uintptr_t kSetGroup       = 0x0FE5780;
+constexpr uintptr_t kInputUpdate    = 0x1075490;
+constexpr uintptr_t kInputs         = 0x365D7C8;
+constexpr uintptr_t kGetPolys       = 0x12CC730;
+constexpr uintptr_t kBodyGetVel     = 0x12CDCF0;
+constexpr uintptr_t kBodySetVel     = 0x12E3CF0;
+constexpr uintptr_t kTargetPredicted = 0x2E79540, kTargetCar = 0x2C5CE28, kTargetPlayerCar = 0x2E6B348, kGetVelocity = 0xF646B0;
+constexpr std::ptrdiff_t CAM_POS = 0x1A0, CAM_DIR = 0x1C0;
+constexpr int kSlotCount = 5;
+constexpr uintptr_t kSlots[kSlotCount]     = {0x238, 0x1B8, 0x1D0, 0x1C8, 0x200};
+constexpr uint32_t kSlotEditing[kSlotCount] = {1, 1, 0, 0, 3};
+
+constexpr double kRange   = 350;   // metres from the car (the game takes the camera back at about 400)
+constexpr float kSpeed    = 12;
+constexpr float kYawRate  = 1.8f, kPitchRate = 1.3f, kMaxPitch = 1.5f;
+constexpr float kBrake    = 25, kStopped = 0.3f;
+constexpr float kRayRange = 150;   // metres the cursor reaches
+constexpr float kMinHeight = 1.5f; // metres the camera keeps above the ground
+constexpr DWORD kWantMs   = 3000;
+constexpr size_t kBudget  = 400;   // props a layout may have: OBJECTS' 100%
+constexpr size_t kMaxSelected = 100;
+constexpr float kSpeeds[3] = {0.4f, 1.0f, 2.5f};   // MORE OPTIONS' Camera Speed: Slow, Medium, Fast
+
+using UpdateFn   = void (*)(void* camera, float dt, uint8_t reset);
+using ViewFn     = void* (*)(void* camera, void* out);
+using FovFn      = float (*)(void* camera);
+using CollideFn  = uint64_t (*)(void* camera, void* a, uint8_t b, float fov, void* view, void* position);
+using SlotFn     = uint32_t (*)(void* camera);
+using LookToFn   = void*(__vectorcall*)(void* out, __m128 eye, __m128 direction, __m128 up);
+using GetFn      = void* (*)(void* self);
+using GroupFn    = int* (*)(void* list);
+using SetGroupFn = void (*)(void* director, int group);
+using InputFn    = uintptr_t (*)(void* inputs, float dt);
+using PolysFn    = int (*)(void* world, const float* box, int max, uint8_t** tris, uint8_t** verts, uint8_t flags);
+using VelocityFn = void* (*)(void* target, float* out);
+using SetVelFn   = void (*)(void* body, const float* v);
+
+UpdateFn o_update   = nullptr;
+ViewFn o_view       = nullptr;
+FovFn o_fov         = nullptr;
+CollideFn o_collide = nullptr;
+SlotFn o_slot[3 * kSlotCount] = {};
+InputFn o_input     = nullptr;
+PolysFn o_polys     = nullptr;
+
+const FH2HudInterface* g_hud = nullptr;
+bool g_hud_ok                = false;
+
+// ---- state shared between the game's threads --------------------------------------------------------------
+std::atomic<bool> g_hooked{false}, g_on{false}, g_written{false}, g_ended{false}, g_toggle{false};
+std::atomic<DWORD> g_start_at{0};   // CREATE ROUTE in the hub: start once driving, until this tick
+std::atomic<void*> g_cam{nullptr}, g_want{nullptr};
+std::atomic<DWORD> g_want_at{0};
+std::atomic<void*> g_coll_world{nullptr};
+std::atomic<float> g_last_fov{0};
+std::atomic<float> g_floor{-1e9f};   // the ground under the camera (the world's thread), or -1e9
+
+struct Pose {
+    float pos[3] = {}, fwd[3] = {0, 0, 1}, right[3] = {1, 0, 0}, up[3] = {0, 1, 0};
+    bool valid = false;
+};
+struct Cursor {
+    float pos[3] = {};
+    bool hit     = false;
+    int hover    = -1;   // the object under the crosshair, by index in the layout
+};
+std::mutex g_mu;   // g_pose, g_cursor
+Pose g_pose;
+Cursor g_cursor;
+
+// ---- small things ----------------------------------------------------------------------------------------
+template <class T> T rd(const void* p, std::ptrdiff_t off = 0) { return peek_or<T>(p, off, T{}); }
+bool has_vtable(void* obj, uintptr_t rva) { return rd<uintptr_t>(obj) == g_base + rva; }
+float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+float wrap(float a) {
+    while (a > 3.14159265f) a -= 6.28318531f;
+    while (a < -3.14159265f) a += 6.28318531f;
+    return a;
+}
+float wrap360(float a) {
+    a = std::fmod(a, 360.f);
+    return a < 0 ? a + 360.f : a;
+}
+
+bool mounted(void* camera) {
+    for (uintptr_t v : kVtables)
+        if (camera && has_vtable(camera, v)) return true;
+    return false;
+}
+
+void* director() {
+    uint8_t* m = rd<uint8_t*>(reinterpret_cast<void*>(g_base + rva::kPlayerManager));
+    m = rd<uint8_t*>(m, 0x48);
+    m = rd<uint8_t*>(m, 0x98);
+    m = rd<uint8_t*>(m, 0x2D0);
+    void* view = rd<void*>(m);
+    if (!view) return nullptr;
+    const uintptr_t get = rd<uintptr_t>(rd<uint8_t*>(view), 0x38);
+    if (get < g_base || get >= g_base + kGameImageSize) return nullptr;
+    void* d = reinterpret_cast<GetFn>(get)(view);
+    return has_vtable(d, kDirectorVt) ? d : nullptr;
+}
+void* active_camera(void* d) { return d ? rd<void*>(d, 0x208) : nullptr; }
+int group_of(void* d) {
+    if (!d || !rd<uint64_t>(d, 0x1D0)) return -1;
+    return rd<int>(reinterpret_cast<GroupFn>(g_base + kCurrentGroup)(static_cast<uint8_t*>(d) + 0x1B0));
+}
+int groups_of(void* d, uint8_t** groups) {
+    *groups      = rd<uint8_t*>(d, 0x188);
+    uint8_t* end = rd<uint8_t*>(d, 0x190);
+    if (!*groups || end <= *groups || (end - *groups) % 64 || (end - *groups) / 64 > 32) return 0;
+    return static_cast<int>((end - *groups) / 64);
+}
+bool set_group(void* d, int g) {
+    uint8_t* groups;
+    if (g < 0 || g >= groups_of(d, &groups) || !rd<void*>(groups + g * 64, 0x30)) return false;
+    reinterpret_cast<SetGroupFn>(g_base + kSetGroup)(d, g);
+    return group_of(d) == g;
+}
+int mounted_group(void* d) {
+    uint8_t* groups;
+    const int n = groups_of(d, &groups);
+    for (int g = 0; g < n; ++g)
+        if (mounted(rd<void*>(groups + g * 64, 0x30))) return g;
+    return -1;
+}
+
+// ---- the controller (XInput, every pad together, only while the game is in front) -------------------------
+struct Pad {
+    DWORD packet;
+    uint16_t buttons;
+    uint8_t lt, rt;
+    int16_t lx, ly, rx, ry;
+};
+constexpr uint16_t kStart = 0x10, kView = 0x20, kL3 = 0x40, kR3 = 0x80;
+constexpr uint16_t kUp = 0x1, kDown = 0x2, kLeft = 0x4, kRight = 0x8, kLB = 0x100, kRB = 0x200, kA = 0x1000, kB = 0x2000, kX = 0x4000,
+                   kY = 0x8000;
+using XInputGetStateFn = DWORD(WINAPI*)(DWORD, Pad*);
+
+XInputGetStateFn xinput() {
+    static XInputGetStateFn fn = nullptr;
+    static bool tried          = false;
+    if (!tried) {
+        tried     = true;
+        HMODULE m = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!m) m = LoadLibraryExW(L"xinput9_1_0.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (m) fn = reinterpret_cast<XInputGetStateFn>(reinterpret_cast<void*>(GetProcAddress(m, "XInputGetState")));
+    }
+    return fn;
+}
+bool game_in_front() {
+    DWORD pid = 0;
+    if (HWND w = GetForegroundWindow()) GetWindowThreadProcessId(w, &pid);
+    return pid == GetCurrentProcessId();
+}
+void read_pad(Pad* p) {
+    *p = {};
+    XInputGetStateFn get = xinput();
+    if (!get || !game_in_front()) return;
+    auto further = [](int16_t a, int16_t b) { return std::abs(b) > std::abs(a) ? b : a; };
+    for (DWORD i = 0; i < 4; ++i) {
+        Pad one{};
+        if (get(i, &one) != 0) continue;
+        p->buttons |= one.buttons;
+        p->lt = std::max(p->lt, one.lt), p->rt = std::max(p->rt, one.rt);
+        p->lx = further(p->lx, one.lx), p->ly = further(p->ly, one.ly);
+        p->rx = further(p->rx, one.rx), p->ry = further(p->ry, one.ry);
+    }
+}
+float axis(int16_t v) {
+    constexpr float kDead = 0.24f;
+    float f = v / 32767.0f;
+    const float a = std::fabs(f);
+    if (a <= kDead) return 0;
+    f = clampf((a - kDead) / (1 - kDead), 0, 1) * (f < 0 ? -1.f : 1.f);
+    return f * std::fabs(f);
+}
+float trigger(uint8_t v) { return v > 30 ? (v - 30) / 225.0f : 0.0f; }
+
+// ---- the camera thread's own -----------------------------------------------------------------------------
+struct Fly {
+    double pos[3] = {}, anchor[3] = {}, written[3] = {};
+    float yaw = 0, pitch = 0, vel[3] = {}, yaw_rate = 0, pitch_rate = 0;
+    double pivot[3] = {};   // ORBIT CAM: the point it turns round
+    float dist      = 25;   // and how far it is from it
+    uint16_t buttons = 0;
+} g_fly;
+
+std::atomic<float> g_pivot_ground{-1e9f};   // ORBIT CAM: the ground under the pivot (the world's thread)
+std::atomic<bool> g_orbit{false};
+double g_pivot_query[3] = {};               // the pivot, for the world's thread (racy, only a hint)
+
+// What's held: one object, or a group (a prefab, a selection), each part from the group's anchor (its middle, at its
+// lowest part's height) with its own turn; the group turns as one by `turn` (yaw only for a group).
+struct Part {
+    std::string name;
+    float off[3] = {};
+    float rot[3] = {};
+    bool solid   = false;
+};
+struct Held {
+    bool on = false;
+    std::vector<Part> parts;
+    float turn[3] = {};      // yaw, pitch, roll added (degrees)
+    float height  = 0;       // metres over the ground
+    bool edited   = false;   // picked up with Edit: B puts it back as it was
+    std::vector<Prop> was;   // ...this
+    std::string label;       // its card
+};
+
+enum class Screen { World, Library, Options, Photo };
+
+struct Edit {
+    Screen screen    = Screen::World;
+    bool select_mode = false;
+    std::vector<int> sel;   // selected objects, by index in the layout
+    Held held;
+    // the library
+    std::vector<Category> cats;
+    int cat = 0, item = 0;
+    std::string start_item;   // from the hub: held as the editor starts
+    // MORE OPTIONS
+    int opt_row = 0;
+    bool step_rot = false, nodes = true;
+    int step = 15, speed = 1, tod = 0, weather = 0;
+    // selection mode: A held makes a sphere
+    DWORD a_down_at = 0;
+    bool a_down     = false;
+    float sphere    = 0;   // metres
+    // after placing: Y clones what was placed
+    std::vector<int> last_placed;
+    DWORD placed_at = 0;
+    bool placed_any = false;   // the library's tip goes once something's placed
+    bool exit_saving = false;  // SAVE AND EXIT: the editor goes when PHOTO's done
+    // PHOTO: after a save, the layout's or prefab's picture is framed with the editor's camera
+    std::string photo_kind, photo_name;   // "" when not
+    DWORD photo_shot_at = 0;              // A pressed: the bar's hidden, the picture's taken, then back
+    std::string hud_key;
+    DWORD hud_at = 0;
+} g_edit;
+
+void hud_show(bool on);
+std::atomic<bool> g_photo_on{false};   // PHOTO: the view takes the zoom and roll below
+std::atomic<float> g_zoom{1.0f};       // 1x to 8x (the field of view narrowed)
+std::atomic<float> g_roll{0.0f};       // radians, the camera tilted about where it looks
+bool g_photo_ui = true;                // its panel and bar shown (View hides them, as the game's Hide UI)
+bool g_photo_wait_up = true;           // the buttons held as it began are let go first
+std::string g_photo_key;
+void end();
+void prefab_name_ask(const std::string& name);
+
+// View only (route.cpp's checkpoint, as FH5 pulls the camera back): the editor's camera behind and above the car,
+// looking at a point, wider; no HUD, no buttons.
+std::atomic<bool> g_view_only{false}, g_want_view{false};
+std::mutex g_view_mu;
+float g_view_at[3] = {}, g_view_yaw = 0;   // the point looked at, and the car's heading (radians)
+float g_view_span = 0;                     // how far either side of it has to be seen (metres)
+std::atomic<bool> g_want_photo{false};   // the editor starts in PHOTO, and ends with it (route.cpp's CUSTOM FLYER)
+std::string g_photo_for;                 // its layout
+bool g_photo_only = false;               // this session is only that
+void photo_start(const char* kind, const std::string& name) {
+    g_zoom = 1.0f, g_roll = 0.0f, g_photo_ui = true, g_photo_wait_up = true, g_photo_key.clear();
+    g_photo_on = true;
+    Edit& e         = g_edit;
+    e.screen        = Screen::Photo;
+    e.photo_kind    = kind;
+    e.photo_name    = name;
+    e.photo_shot_at = 0;
+    world_ghosts({});
+    ui::clear();
+    ui::flush();
+    if (g_hud_ok) g_hud->show_hud_layer(g_mod, FH2_HUD_PART_BAR | FH2_HUD_PART_PANEL);
+    logf("editor: PHOTO for %s/%s", kind, name.c_str());
+}
+void photo_end(const char* note) {
+    Edit& e    = g_edit;
+    g_photo_on = false;
+    g_zoom = 1.0f, g_roll = 0.0f;
+    const std::string kind = e.photo_kind, name = e.photo_name;
+    e.photo_kind.clear();
+    e.photo_name.clear();
+    e.photo_shot_at = 0;
+    e.screen        = Screen::World;
+    e.hud_key.clear();
+    hud_show(true);
+    ui::toast(note, 3000);
+    if (kind == "prefabs") prefab_name_ask(name);   // then its name, as FH5's SAVE PREFAB
+    if (g_photo_only) {   // the event page's flyer: back to it
+        g_photo_only = false;
+        end();
+        return;
+    }
+    if (e.exit_saving) {
+        e.exit_saving = false;
+        end();
+    }
+}
+// each frame while it's on: the game's photo mode's controls and panel
+//   LS / RS / LT / RT  fly and look (the editor's)   LB / RB (held)  zoom out / in   D-pad left / right (held)  roll
+//   D-pad down  zoom and roll back   View  hide the panel and bar   A  take the photo   B  no photo
+void photo_frame(uint16_t press, uint16_t held, float dt, float altitude, float pitch, float yaw) {
+    Edit& e         = g_edit;
+    const DWORD now = GetTickCount();
+    if (e.photo_shot_at) {   // the panel and bar are hidden: the picture, then back to editing
+        if (now - e.photo_shot_at > 1200) photo_end("Photo taken");
+        return;
+    }
+    if (press & kA) {
+        e.photo_shot_at = now;
+        if (g_hud_ok) g_hud->show_hud_layer(g_mod, 0);
+        pictures_take(e.photo_kind.c_str(), e.photo_name, 300, true);   // once they're gone from the screen
+        return;
+    }
+    if (press & kB) return photo_end("No photo: the picture is the view as it was saved");
+    if (g_photo_wait_up) {
+        if (!(held & (kLB | kRB | kLeft | kRight))) g_photo_wait_up = false;
+        held = 0;
+    }
+    if (held & kRB) g_zoom = std::min(8.0f, g_zoom.load() * (1 + dt * 1.2f));
+    if (held & kLB) g_zoom = std::max(1.0f, g_zoom.load() / (1 + dt * 1.2f));
+    if (held & kRight) g_roll = std::min(1.571f, g_roll.load() + dt * 0.6f);
+    if (held & kLeft) g_roll = std::max(-1.571f, g_roll.load() - dt * 0.6f);
+    if (press & kDown) g_zoom = 1.0f, g_roll = 0.0f;
+    if (press & kView) {
+        g_photo_ui = !g_photo_ui;
+        if (g_hud_ok) g_hud->show_hud_layer(g_mod, g_photo_ui ? (FH2_HUD_PART_BAR | FH2_HUD_PART_PANEL) : 0);
+        g_photo_key.clear();
+    }
+    if (!g_hud_ok || !g_photo_ui) return;
+    char alt[24], zoom[24], pit[24], yw[24], rl[24];
+    std::snprintf(alt, sizeof alt, "%.1f m", altitude);
+    std::snprintf(zoom, sizeof zoom, "%.1fx", g_zoom.load());
+    std::snprintf(pit, sizeof pit, "%.1f\xC2\xB0", pitch);
+    std::snprintf(yw, sizeof yw, "%.1f\xC2\xB0", yaw);
+    std::snprintf(rl, sizeof rl, "%.1f\xC2\xB0", g_roll.load() * 57.2958f);
+    const std::string key = std::string(alt) + zoom + pit + yw + rl;
+    if (key == g_photo_key || now - e.hud_at < 100) return;
+    g_photo_key = key;
+    e.hud_at    = now;
+    FH2HudState s{};
+    s.size              = sizeof s;
+    s.line1             = "PHOTO";
+    s.line1_after       = e.photo_name.c_str();
+    s.line1_after_style = FH2_HUD_TEXT_DIM;
+    s.line2             = "The picture MY EVENTS and PREFABS show";
+    const struct {
+        uint32_t glyph;
+        const char* label;
+    } pr[] = {{FH2_GLYPH_VIEW, "Hide UI"}, {FH2_GLYPH_DPAD_LEFTRIGHT, "Roll"}, {FH2_GLYPH_LB, "Zoom out"}, {FH2_GLYPH_RB, "Zoom in"},
+              {FH2_GLYPH_B, "Exit"}};
+    for (int i = 0; i < 5; ++i) s.prompts[i].glyph = pr[i].glyph, s.prompts[i].label = pr[i].label;
+    s.prompt_count = 5;
+    s.rows[0]      = {"Altitude", alt, FH2_ROW_NORMAL, {}};
+    s.rows[1]      = {"Zoom", zoom, FH2_ROW_NORMAL, {}};
+    s.rows[2]      = {"Pitch", pit, FH2_ROW_NORMAL, {}};
+    s.rows[3]      = {"Yaw", yw, FH2_ROW_NORMAL, {}};
+    s.rows[4]      = {"Roll", rl, FH2_ROW_NORMAL, {}};
+    s.row_count    = 5;
+    s.row_selected = 0xFFFFFFFFu;   // none: they only say
+    s.panel_footer = "A: take the photo   D-pad down: zoom and roll back";
+    g_hud->set_hud_state(g_mod, &s);
+}
+
+void* car_target(void* t) {
+    for (int i = 0; i < 3 && has_vtable(t, kTargetPredicted); ++i) t = rd<void*>(t, 8);
+    if (!(has_vtable(t, kTargetCar) || has_vtable(t, kTargetPlayerCar))) return nullptr;
+    if (rd<uintptr_t>(rd<uint8_t*>(t), 0x10) != g_base + kGetVelocity || !rd<void*>(t, 0x4BE8)) return nullptr;
+    return t;
+}
+void brake_car(void* camera, float dt) {
+    void* t       = car_target(rd<void*>(camera, 8));
+    uint8_t* body = t ? rd<uint8_t*>(t, 0x4BE8) : nullptr;
+    uint8_t* vt   = rd<uint8_t*>(body);
+    if (!body || rd<uintptr_t>(vt, 0x288) != g_base + kBodyGetVel || rd<uintptr_t>(vt, 0x290) != g_base + kBodySetVel) return;
+    alignas(16) float v[4];
+    if (!peek(body, -0x350, &v)) return;
+    const float h = std::sqrt(v[0] * v[0] + v[2] * v[2]), after = h - kBrake * dt;
+    const float k = after > kStopped ? after / h : 0.0f;
+    v[0] *= k, v[2] *= k;
+    reinterpret_cast<SetVelFn>(g_base + kBodySetVel)(body, v);
+}
+
+constexpr const char* kPrefab = "prefab:";   // the library's prefabs are "prefab:<file name>"
+bool is_prefab(const std::string& item) { return item.rfind(kPrefab, 0) == 0; }
+
+std::atomic<bool> g_want_item{false};
+std::mutex g_item_mu;
+std::string g_item_wanted;   // from the hub: the item the editor starts holding
+
+void load_library() {
+    Edit& e = g_edit;
+    std::vector<std::string> props;
+    for (const CatalogItem& c : world_catalog()) props.push_back(c.name);
+    std::vector<std::string> prefabs = prefab_files();
+    std::sort(prefabs.begin(), prefabs.end());
+    const std::string was = e.cats.empty() || e.cats[static_cast<size_t>(e.cat)].items.empty() ? std::string()
+                                                                                                 : e.cats[static_cast<size_t>(e.cat)].items[static_cast<size_t>(e.item)];
+    e.cats = library_categories(props, worldmodels_names(), prefabs);
+    e.cat = e.item = 0;
+    for (size_t c = 0; c < e.cats.size(); ++c)
+        for (size_t i = 0; i < e.cats[c].items.size(); ++i)
+            if (e.cats[c].items[i] == was) e.cat = static_cast<int>(c), e.item = static_cast<int>(i);
+}
+bool find_item(const std::string& name, int* cat, int* item) {
+    for (size_t c = 0; c < g_edit.cats.size(); ++c)
+        for (size_t i = 0; i < g_edit.cats[c].items.size(); ++i)
+            if (g_edit.cats[c].items[i] == name) return *cat = static_cast<int>(c), *item = static_cast<int>(i), true;
+    return false;
+}
+
+// ---- holding ------------------------------------------------------------------------------------------------
+std::string card_for(const Held& h) {
+    if (h.parts.size() == 1) return library_name(h.parts[0].name);
+    return h.label.empty() ? std::to_string(h.parts.size()) + " objects" : h.label;
+}
+
+void drop_held();
+
+// A library item held: one prop or model, or a prefab whole (what was held goes first: an edited one back).
+bool hold_item(const std::string& item) {
+    if (g_edit.held.on) drop_held();
+    Held h;
+    h.on = true;
+    if (is_prefab(item)) {
+        std::vector<Prop> props;
+        const std::string err = prefab_load(item.substr(std::strlen(kPrefab)), &props);
+        if (!err.empty() || props.empty()) {
+            ui::toast("That prefab couldn't be loaded");
+            logf("editor: prefab %s: %s", item.c_str(), err.c_str());
+            return false;
+        }
+        for (const Prop& p : props) {
+            Part q;
+            q.name = p.name, q.solid = p.solid;
+            std::memcpy(q.off, p.pos, sizeof q.off);   // a prefab's props are relative to its middle at ground level
+            std::memcpy(q.rot, p.rot, sizeof q.rot);
+            h.parts.push_back(q);
+        }
+        h.label = "Prefab: " + item.substr(std::strlen(kPrefab));
+    } else {
+        Part q;
+        q.name  = item;
+        q.solid = !library_knockable(item);
+        h.parts.push_back(q);
+    }
+    g_edit.held = std::move(h);
+    return true;
+}
+
+// Objects of the layout held: picked up (edited: they leave the layout until placed, or B puts them back) or cloned.
+void hold_props(const std::vector<int>& which, bool edit, float ground) {
+    std::vector<Prop> props = world_props(which);
+    if (props.empty()) return;
+    Held h;
+    h.on = true;
+    float mid[3] = {0, 1e9f, 0};
+    for (const Prop& p : props) mid[0] += p.pos[0], mid[2] += p.pos[2], mid[1] = std::min(mid[1], p.pos[1]);
+    mid[0] /= static_cast<float>(props.size()), mid[2] /= static_cast<float>(props.size());
+    for (const Prop& p : props) {
+        Part q;
+        q.name = p.name, q.solid = p.solid;
+        for (int k = 0; k < 3; ++k) q.off[k] = p.pos[k] - mid[k], q.rot[k] = p.rot[k];
+        h.parts.push_back(q);
+    }
+    h.height = ground > -1e8f ? std::clamp(mid[1] - ground - 0.02f, -3.f, 20.f) : 0.f;
+    if (edit) {
+        h.edited = true;
+        h.was    = props;
+        world_delete(which);
+        g_edit.sel.clear();
+        g_edit.last_placed.clear();
+    }
+    g_edit.held = std::move(h);
+}
+
+// Where each held part goes, with the cursor at `at` (the ground).
+std::vector<GhostPart> held_parts_at(const Held& h, const float at[3]) {
+    std::vector<GhostPart> out;
+    const float r = h.turn[0] * 3.14159265f / 180.f, c = std::cos(r), s = std::sin(r);
+    const bool single = h.parts.size() == 1;
+    for (const Part& p : h.parts) {
+        GhostPart g;
+        g.name   = p.name;
+        // turned about up as yaw turns a prop: +z (yaw 0) towards +x (yaw 90)
+        g.pos[0] = at[0] + p.off[0] * c + p.off[2] * s;
+        g.pos[1] = at[1] + 0.02f + h.height + p.off[1];
+        g.pos[2] = at[2] - p.off[0] * s + p.off[2] * c;
+        g.rot[0] = wrap360(p.rot[0] + h.turn[0]);
+        g.rot[1] = single ? wrap360(p.rot[1] + h.turn[1]) : p.rot[1];
+        g.rot[2] = single ? wrap360(p.rot[2] + h.turn[2]) : p.rot[2];
+        out.push_back(g);
+    }
+    return out;
+}
+
+// FH5's attachment nodes: a held fence, wall, barrier or road piece put near one of the same kind goes against its
+// end, in line with it. A prop's length is along its facing (+z at yaw 0); its bounding radius stands in for half
+// of it. The cursor's side of the prop picks the end; an end that's taken already goes on down the line.
+bool snappable(const std::string& n) {
+    for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Road", "Kerb", "Curb"})
+        if (n.find(k) != std::string::npos) return true;
+    return false;
+}
+bool attach(const std::string& name, float at[3], float* yaw) {
+    const auto poses = world_poses();
+    const float r_new = world_prop_radius(name);
+    int best = -1;
+    float best_d = 1e9f;
+    for (size_t i = 0; i < poses.size(); ++i) {
+        if (poses[i].name != name) continue;
+        const float dx = at[0] - poses[i].pos[0], dz = at[2] - poses[i].pos[2], d = std::sqrt(dx * dx + dz * dz);
+        if (d < world_prop_radius(name) + r_new + 1.5f && d < best_d) best = static_cast<int>(i), best_d = d;
+    }
+    if (best < 0) return false;
+    const PropPose* p = &poses[static_cast<size_t>(best)];
+    const float r = p->yaw * 3.14159265f / 180.f, fx = std::sin(r), fz = std::cos(r);
+    const float side = (at[0] - p->pos[0]) * fx + (at[2] - p->pos[2]) * fz >= 0 ? 1.f : -1.f;
+    const float spacing = 0.95f * static_cast<float>(ini_float("Snap", "Spacing", 1.0f));
+    for (int step = 0; step < 100; ++step) {
+        const float d = (world_prop_radius(p->name) + r_new) * spacing;
+        at[0] = p->pos[0] + fx * side * d, at[1] = p->pos[1], at[2] = p->pos[2] + fz * side * d;
+        const PropPose* taken = nullptr;
+        for (const PropPose& q : poses)
+            if (&q != p && std::fabs(q.pos[0] - at[0]) < 0.5f && std::fabs(q.pos[2] - at[2]) < 0.5f) taken = &q;
+        if (!taken) break;
+        p = taken;
+    }
+    *yaw = p->yaw;
+    return true;
+}
+
+// The held parts where they'd go now (the cursor, snapped), or none without the ground.
+std::vector<GhostPart> held_now(const Cursor& cur) {
+    const Edit& e = g_edit;
+    if (!e.held.on || !cur.hit) return {};
+    float at[3] = {cur.pos[0], cur.pos[1], cur.pos[2]};
+    std::vector<GhostPart> parts = held_parts_at(e.held, at);
+    if (e.nodes && parts.size() == 1 && snappable(parts[0].name)) {
+        float p[3] = {cur.pos[0], cur.pos[1], cur.pos[2]}, yaw = parts[0].rot[0];
+        if (attach(parts[0].name, p, &yaw)) {
+            std::memcpy(parts[0].pos, p, sizeof p);
+            parts[0].pos[1] += 0.0f;
+            parts[0].rot[0] = yaw;
+        }
+    }
+    return parts;
+}
+
+void place_held(const Cursor& cur) {
+    Edit& e = g_edit;
+    const std::vector<GhostPart> parts = held_now(cur);
+    if (parts.empty()) return ui::toast("Point the crosshair at the ground to place it");
+    if (world_prop_count() + parts.size() > kBudget) return ui::toast("The blueprint has as many objects as it can take");
+    e.last_placed.clear();
+    for (size_t i = 0; i < parts.size(); ++i) {
+        const int at = world_place_rot(parts[i].name, parts[i].pos, parts[i].rot, e.held.parts[i].solid);
+        if (at >= 0) e.last_placed.push_back(at);
+    }
+    logf("editor: placed %s (%zu)", card_for(e.held).c_str(), parts.size());
+    e.held       = Held{};
+    e.placed_at  = GetTickCount();
+    e.placed_any = true;
+    world_ghosts({});
+}
+
+void drop_held() {   // B: a new one goes, an edited one goes back where it was
+    Edit& e = g_edit;
+    if (e.held.edited)
+        for (const Prop& p : e.held.was) world_place_rot(p.name, p.pos, p.rot, p.solid);
+    e.held = Held{};
+    world_ghosts({});
+}
+
+// ---- saving ---------------------------------------------------------------------------------------------------
+// The selection as a prefab: positions from its middle, at the lowest prop's height. Named prefab-<date>-<time>, then
+// its photo (PHOTO) and its name (the keyboard).
+void save_prefab(const std::vector<int>& which) {
+    std::vector<Prop> props = world_props(which);
+    if (props.empty()) return;
+    float mid[3] = {0, 1e9f, 0};
+    for (const Prop& p : props) mid[0] += p.pos[0], mid[2] += p.pos[2], mid[1] = std::min(mid[1], p.pos[1]);
+    mid[0] /= props.size(), mid[2] /= props.size();
+    for (Prop& p : props)
+        for (int k = 0; k < 3; ++k) p.pos[k] -= mid[k];
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char name[64];
+    std::snprintf(name, sizeof name, "prefab-%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    const std::string err = prefab_save(name, props);
+    if (!err.empty()) {
+        logf("editor: couldn't save the prefab: %s", err.c_str());
+        return ui::toast("The prefab couldn't be saved");
+    }
+    logf("editor: saved %zu props as prefab %s", props.size(), name);
+    pictures_take("prefabs", name);   // the hub's picture of it: the view as it's saved, until...
+    photo_start("prefabs", name);     // ...the photo taken now (PHOTO)
+}
+
+// After a prefab's photo: its name, typed (Esc keeps prefab-<date>).
+std::atomic<int> g_kb_state{0};   // 1 asking, 2 typed, 3 kept
+std::mutex g_kb_mu;
+std::string g_kb_text, g_kb_prefab;
+void prefab_name_ask(const std::string& name) {
+    {
+        std::scoped_lock lk{g_kb_mu};
+        g_kb_prefab = name;
+    }
+    g_kb_state = 1;
+    if (!keyboard_open("NAME YOUR PREFAB", "PREFABS in the hub lists it by this name.", "", [](void*, bool typed, const char* text) {
+            {
+                std::scoped_lock lk{g_kb_mu};
+                g_kb_text = text ? text : "";
+            }
+            g_kb_state = typed ? 2 : 3;
+        }))
+        g_kb_state = 3;
+}
+void prefab_name_frame() {
+    const int st = g_kb_state.load();
+    if (st < 2) return;
+    g_kb_state = 0;
+    std::string typed, from;
+    {
+        std::scoped_lock lk{g_kb_mu};
+        typed = g_kb_text, from = g_kb_prefab;
+    }
+    if (st != 2) return;
+    std::string to;
+    for (char c : typed)
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == ' ' || c == '-' || c == '_') to += c;
+    while (!to.empty() && to.back() == ' ') to.pop_back();
+    while (!to.empty() && to.front() == ' ') to.erase(0, 1);
+    if (to.empty() || to == from) return;
+    const std::string dir = eventlab_folder("prefabs");
+    if (!MoveFileExA((dir + "\\" + from + ".json").c_str(), (dir + "\\" + to + ".json").c_str(), 0)) {
+        ui::toast("A prefab already has that name; it keeps " + from);
+        return;
+    }
+    MoveFileExA((dir + "\\" + from + ".swatchbin").c_str(), (dir + "\\" + to + ".swatchbin").c_str(), MOVEFILE_REPLACE_EXISTING);   // its picture
+    pictures_rename("prefabs", from, to);
+    logf("editor: prefab %s named %s", from.c_str(), to.c_str());
+    ui::toast("Prefab saved: " + to);
+    load_library();
+}
+
+void save_layout() {
+    std::string name;
+    std::string err;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        name = g_layout_name;
+        if (name.empty() || name == "untitled") {
+            SYSTEMTIME t;
+            GetLocalTime(&t);
+            char buf[64];
+            std::snprintf(buf, sizeof buf, "event-%04d%02d%02d-%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+            name = buf;
+        }
+        err = layout_save(name);
+        if (err.empty()) g_layout_name = name;
+    }
+    if (!err.empty()) {
+        logf("editor: couldn't save the layout: %s", err.c_str());
+        g_edit.exit_saving = false;
+        return ui::toast("The blueprint couldn't be saved");
+    }
+    pictures_take("layouts", name);   // the hub's picture of it: the view as it's saved, until...
+    photo_start("layouts", name);     // ...the photo taken now (PHOTO)
+    logf("editor: saved the layout as %s", name.c_str());
+}
+
+// ---- starting and ending --------------------------------------------------------------------------------------
+void begin(void* camera) {
+    uint8_t* c = static_cast<uint8_t*>(camera);
+    Fly& f     = g_fly;
+    f          = Fly{};
+    for (int i = 0; i < 3; ++i) f.anchor[i] = rd<double>(c, CAM_POS + i * 8);
+    const float dx = rd<float>(c, CAM_DIR), dz = rd<float>(c, CAM_DIR + 8);
+    f.yaw   = std::atan2(dx, dz);
+    f.pitch = -0.45f;
+    // behind the car and above it, looking down past it
+    f.pos[0] = f.anchor[0] - std::sin(f.yaw) * 10, f.pos[1] = f.anchor[1] + 7, f.pos[2] = f.anchor[2] - std::cos(f.yaw) * 10;
+    for (int i = 0; i < 3; ++i) f.pivot[i] = f.anchor[i];
+    f.dist = 16;
+    Pad p;
+    read_pad(&p);
+    f.buttons = p.buttons;   // what's held now isn't a press
+    if (g_want_view.exchange(false)) {   // the camera only, eased from here to its place behind the car
+        g_view_only = true;
+        g_written   = false;
+        g_cam       = camera;
+        g_want      = nullptr;
+        g_on        = true;
+        logf("editor: on, view only (camera %p)", camera);
+        return;
+    }
+    Edit& e = g_edit;
+    e.sel.clear();
+    e.held        = Held{};
+    e.screen      = Screen::World;
+    e.select_mode = false;
+    e.placed_any  = false;
+    e.exit_saving = false;
+    e.last_placed.clear();
+    e.hud_key.clear();
+    load_library();   // again each time: prefabs saved or dropped in since
+    if (g_want_item.exchange(false)) {   // the hub's PREFABS: held as it starts
+        std::string item;
+        {
+            std::scoped_lock lk{g_item_mu};
+            item = g_item_wanted;
+        }
+        int c, i;
+        if (find_item(item, &c, &i)) e.cat = c, e.item = i;
+        hold_item(item);
+    }
+    g_written = false;
+    g_cam     = camera;
+    g_want    = nullptr;
+    g_on      = true;
+    hud_show(true);
+    diag_arm(60000);
+    logf("editor: on (camera %p)", camera);
+    g_photo_only = g_want_photo.exchange(false);
+    if (g_photo_only) {
+        std::string name;
+        {
+            std::scoped_lock lk{g_item_mu};
+            name = g_photo_for;
+        }
+        photo_start("layouts", name);
+    }
+}
+
+void end() {
+    if (!g_on.exchange(false)) return;
+    if (g_view_only.exchange(false)) {
+        g_written = false;
+        g_cam     = nullptr;
+        g_ended   = true;
+        {
+            std::scoped_lock lk{g_mu};
+            g_pose.valid = false;
+        }
+        logf("editor: view only off");
+        return;
+    }
+    Edit& e = g_edit;
+    if (e.held.on) drop_held();   // an edited object goes back
+    e.screen = Screen::World;
+    ui::dialog_close();
+    env_restore();
+    g_written = false;
+    g_cam     = nullptr;
+    g_ended   = true;
+    {
+        std::scoped_lock lk{g_mu};
+        g_pose.valid = false;
+    }
+    hud_show(false);
+    logf("editor: off");
+}
+
+// B with nothing held: leaving asks first.
+void ask_exit() {
+    if (route_is_on()) {   // FH5: back to the route being driven
+        ui::dialog_open("RESUME ROUTE", "Are you ready to continue creating your custom route?", {"YES", "NO"}, [](int c) {
+            if (c == 0) end();
+        });
+        return;
+    }
+    ui::dialog_open("EXIT BLUEPRINT BUILDER", "Do you want to save your blueprint before you leave? MY EVENTS in the hub lists it.",
+                    {"SAVE AND EXIT", "EXIT WITHOUT SAVING"}, [](int c) {
+                        if (c == 1) world_unload_all(), end();   // discarded: what was placed goes
+                        if (c == 0) {
+                            g_edit.exit_saving = true;
+                            save_layout();
+                        }
+                    });
+}
+
+// ---- MORE OPTIONS ---------------------------------------------------------------------------------------------
+const char* const kOptDesc[ui::kListRows] = {
+    "Step Rotation allows objects to be rotated in fixed increments, such as 45\xC2\xB0 or 90\xC2\xB0, depending on the value you choose as "
+    "the Step Amount.",
+    "The angle Step Rotation turns an object by with each press.",
+    "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera "
+    "rotates, whereas in Free Cam mode you control the camera directly in first-person.",
+    "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed "
+    "for greater precision when placing objects, and Fast speed for travelling over large distances.",
+    "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to "
+    "disable the automatic snapping behaviour.",
+    "Select a time of day to preview within the Blueprint Builder.",
+    "Select a weather to preview within the Blueprint Builder.",
+};
+std::string opt_value(int row) {
+    const Edit& e = g_edit;
+    switch (row) {
+        case 0: return e.step_rot ? "ON" : "OFF";
+        case 1: return std::to_string(e.step);
+        case 2: return g_orbit.load() ? "ORBIT CAM" : "FREE CAM";
+        case 3: return e.speed == 0 ? "SLOW" : e.speed == 1 ? "MEDIUM" : "FAST";
+        case 4: return e.nodes ? "ON" : "OFF";
+        case 5: {
+            std::string s = env_tod_name(e.tod);
+            for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return s;
+        }
+        case 6: {
+            std::string s = env_weather_name(e.weather);
+            for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return s;
+        }
+    }
+    return "";
+}
+void set_orbit(bool on);
+void options_change(int row, int dir) {
+    Edit& e = g_edit;
+    switch (row) {
+        case 0: e.step_rot = !e.step_rot; break;
+        case 1: e.step = std::clamp(e.step + dir * 5, 5, 90); break;
+        case 2: set_orbit(!g_orbit.load()); break;
+        case 3: e.speed = std::clamp(e.speed + dir, 0, 2); break;
+        case 4: e.nodes = !e.nodes; break;
+        case 5:
+            e.tod = (e.tod + kTodChoices + dir) % kTodChoices;
+            env_preview(e.tod, e.weather);
+            break;
+        case 6:
+            e.weather = (e.weather + kWeatherChoices + dir) % kWeatherChoices;
+            env_preview(e.tod, e.weather);
+            break;
+    }
+}
+void options_frame(uint16_t press) {
+    Edit& e = g_edit;
+    if (press & kUp) e.opt_row = (e.opt_row + ui::kListRows - 1) % ui::kListRows;
+    if (press & kDown) e.opt_row = (e.opt_row + 1) % ui::kListRows;
+    if (press & (kLeft | kRight)) options_change(e.opt_row, (press & kRight) ? 1 : -1);
+    if (press & (kB | kView)) e.screen = Screen::World;
+    ui::set_n(ui::nList, e.screen == Screen::Options ? 1.f : 0.f);
+    ui::set_b(ui::bList, e.screen == Screen::Options);
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::tListVal0 + i, opt_value(i));
+    static const char* const kLabels[ui::kListRows] = {"STEP ROTATION", "STEP AMOUNT (DEGREES)", "CAMERA MODE", "CAMERA SPEED", "ATTACHMENT NODES",
+                                                       "TIME OF DAY", "WEATHER"};
+    ui::set_t(ui::tListTitle, "MORE OPTIONS");
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::tListLab0 + i, kLabels[i]), ui::set_n(ui::nListRow0 + i, 1);
+    ui::set_t(ui::tListDesc, kOptDesc[e.opt_row]);
+    ui::rows_focus(ui::kGroupList, e.opt_row);
+    ui::set_help({ui::hBack});
+}
+
+// ---- the library ----------------------------------------------------------------------------------------------
+void library_frame(uint16_t press, uint16_t held) {
+    Edit& e = g_edit;
+    if (e.cats.empty()) {
+        ui::toast("Nothing to place on this map yet");
+        e.screen = Screen::World;
+        return;
+    }
+    // d-pad or the left stick through the items, held to go faster (after 0.4 s, 12 a second)
+    static DWORD held_since = 0, last_step = 0;
+    const DWORD now = GetTickCount();
+    Pad p;
+    read_pad(&p);
+    uint16_t lr = held & (kLeft | kRight);
+    if (!lr && axis(p.lx) > 0.5f) lr = kRight;
+    if (!lr && axis(p.lx) < -0.5f) lr = kLeft;
+    static uint16_t lr_was = 0;
+    uint16_t step = (lr & ~lr_was) & (kLeft | kRight);
+    if (!lr || step) held_since = now, last_step = now;
+    else if (now - held_since > 400 && now - last_step > 80) step = lr, last_step = now;
+    lr_was = lr;
+    const int ncat = static_cast<int>(e.cats.size());
+    if (press & kRB) e.cat = (e.cat + 1) % ncat, e.item = 0;
+    if (press & kLB) e.cat = (e.cat + ncat - 1) % ncat, e.item = 0;
+    const int n = static_cast<int>(e.cats[static_cast<size_t>(e.cat)].items.size());
+    if (step & kRight) e.item = std::min(n - 1, e.item + 1);
+    if (step & kLeft) e.item = std::max(0, e.item - 1);
+    const std::vector<std::string>& items = e.cats[static_cast<size_t>(e.cat)].items;
+    if (press & kA) {
+        if (hold_item(items[static_cast<size_t>(e.item)])) {
+            e.screen      = Screen::World;
+            e.select_mode = false;   // FH5: holding is creation mode
+        }
+    }
+    if (press & (kB | kStart)) e.screen = Screen::World;
+    // drawing
+    for (int i = 0; i < 4; ++i) {
+        const int c = e.cat - 1 + i;
+        ui::set_t(ui::tTab0 + i, c >= 0 && c < ncat ? e.cats[static_cast<size_t>(c)].name : "");
+    }
+    for (int i = 0; i < ui::kTiles; ++i) {
+        const int k = e.item - 2 + i;
+        ui::set_t(ui::tTile0 + i, k >= 0 && k < n ? library_name(items[static_cast<size_t>(k)]) : "");
+    }
+    std::string tag = library_name(items[static_cast<size_t>(e.item)]);
+    for (char& ch : tag) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    ui::set_t(ui::tTag, tag);
+    ui::set_t(ui::tLibCount, std::to_string(e.item + 1) + " / " + std::to_string(n));
+    ui::set_n(ui::nLib, e.screen == Screen::Library ? 1.f : 0.f);
+    ui::set_help({ui::hSelectObject, ui::hBack});
+}
+
+// ---- the world: what the buttons do ---------------------------------------------------------------------------
+bool selected(int i) { return std::find(g_edit.sel.begin(), g_edit.sel.end(), i) != g_edit.sel.end(); }
+
+// The objects the crosshair's object stands for: the selection, if it's one of them; else itself.
+std::vector<int> group_at(int hover) {
+    if (hover >= 0 && selected(hover) && g_edit.sel.size() > 1) return g_edit.sel;
+    return {hover};
+}
+
+void world_frame(uint16_t press, uint16_t held, float dt) {
+    Edit& e = g_edit;
+    Cursor cur;
+    {
+        std::scoped_lock lk{g_mu};
+        cur = g_cursor;
+    }
+    // a copy of the game's own object under the crosshair (Y with none of ours there), once worldmodels.cpp has it
+    {
+        std::string name, note;
+        if (worldmodels_take_pick(&name, &note)) {
+            if (!name.empty()) {
+                load_library();
+                hold_item(name);
+                e.select_mode = false;
+            } else {
+                ui::toast(note, 3000);
+            }
+        }
+    }
+    if (press & kL3) set_orbit(!g_orbit.load());
+    if (press & kView) {
+        e.screen = Screen::Options;
+        return;
+    }
+    if (e.held.on) {
+        Held& h          = e.held;
+        const float rate = 90.f * kSpeeds[e.speed];   // degrees a second
+        const bool single = h.parts.size() == 1;
+        auto turn = [&](int k, uint16_t minus, uint16_t plus) {
+            if (e.step_rot) {
+                if (press & plus) h.turn[k] = wrap360(h.turn[k] + static_cast<float>(e.step));
+                if (press & minus) h.turn[k] = wrap360(h.turn[k] - static_cast<float>(e.step));
+            } else {
+                if (held & plus) h.turn[k] = wrap360(h.turn[k] + rate * dt);
+                if (held & minus) h.turn[k] = wrap360(h.turn[k] - rate * dt);
+            }
+        };
+        turn(0, kLeft, kRight);
+        if (single) turn(1, kDown, kUp), turn(2, kLB, kRB);
+        if (press & kR3) h.turn[0] = h.turn[1] = h.turn[2] = 0, h.height = 0;
+        if (press & kA) place_held(cur);
+        else if (press & kB) drop_held();
+        else if (press & kStart) e.screen = Screen::Library;
+        return;
+    }
+    if (press & kStart) {
+        e.screen = Screen::Library;
+        return;
+    }
+    if (press & kR3) {
+        e.select_mode = !e.select_mode;
+        return;
+    }
+    if (press & kB) return ask_exit();
+    if (!e.select_mode) {
+        if (cur.hover >= 0 && (press & kA)) hold_props(group_at(cur.hover), true, cur.hit ? cur.pos[1] : -1e9f);
+        else if (cur.hover >= 0 && (press & kX)) {
+            world_delete(group_at(cur.hover));
+            e.sel.clear();
+            e.last_placed.clear();
+        } else if (press & kY) {
+            if (cur.hover >= 0) hold_props(group_at(cur.hover), false, cur.hit ? cur.pos[1] : -1e9f);
+            else if (cur.hit) worldmodels_pick_at(cur.pos);   // the game's own object there, copied
+        }
+        return;
+    }
+    // selection mode
+    const DWORD now = GetTickCount();
+    if (press & kA) e.a_down = true, e.a_down_at = now, e.sphere = 0;
+    if (e.a_down && (held & kA) && now - e.a_down_at > 350) e.sphere = std::min(40.f, e.sphere + dt * 8.f * kSpeeds[e.speed] + 0.05f);
+    if (e.a_down && !(held & kA)) {
+        e.a_down = false;
+        if (e.sphere > 0.2f && cur.hit) {   // everything in the sphere
+            const auto poses = world_poses();
+            int added = 0;
+            for (size_t i = 0; i < poses.size() && e.sel.size() < kMaxSelected; ++i) {
+                float d2 = 0;
+                for (int k = 0; k < 3; ++k) d2 += (poses[i].pos[k] - cur.pos[k]) * (poses[i].pos[k] - cur.pos[k]);
+                if (d2 <= e.sphere * e.sphere && !selected(static_cast<int>(i))) e.sel.push_back(static_cast<int>(i)), ++added;
+            }
+            logf("editor: sphere selection of %.1f m added %d", e.sphere, added);
+        } else if (cur.hover >= 0 && !selected(cur.hover)) {
+            if (e.sel.size() < kMaxSelected) e.sel.push_back(cur.hover);
+            else ui::toast("That's the most props a selection can have");
+        }
+        e.sphere = 0;
+    }
+    if ((press & kX) && cur.hover >= 0) e.sel.erase(std::remove(e.sel.begin(), e.sel.end(), cur.hover), e.sel.end());
+    if ((press & kY) && !e.sel.empty()) save_prefab(e.sel);
+}
+
+// ---- the screen ------------------------------------------------------------------------------------------------
+// Where a point in the world is on the 1920 x 1080 HUD page, or false behind the camera. The game's field of view
+// is taken as the vertical one ([Editor] FovAxis=h for the horizontal).
+bool project(const Pose& p, float fov, const float w[3], float* sx, float* sy) {
+    const float r[3] = {w[0] - p.pos[0], w[1] - p.pos[1], w[2] - p.pos[2]};
+    const float z    = r[0] * p.fwd[0] + r[1] * p.fwd[1] + r[2] * p.fwd[2];
+    if (z < 0.5f || !(fov > 0.01f)) return false;
+    const float x = (r[0] * p.right[0] + r[1] * p.right[1] + r[2] * p.right[2]) / z;
+    const float y = (r[0] * p.up[0] + r[1] * p.up[1] + r[2] * p.up[2]) / z;
+    static const bool horizontal = ini_string("Editor", "FovAxis", "v") == "h";
+    const float scale = (horizontal ? 960.f : 540.f) / std::tan(fov * 0.5f);
+    *sx = 960 + x * scale, *sy = 540 - y * scale;
+    return *sx > -50 && *sx < 1970 && *sy > -50 && *sy < 1130;
+}
+
+// The Blueprint Builder's HUD, each frame (only what changed reaches the game).
+void draw(const Pose& pose) {
+    Edit& e = g_edit;
+    Cursor cur;
+    {
+        std::scoped_lock lk{g_mu};
+        cur = g_cursor;
+    }
+    const bool world = e.screen == Screen::World && !ui::dialog_is_open();
+    ui::set_n(ui::nTop, 1);
+    ui::set_n(ui::nCross, world || e.screen == Screen::Library ? 1.f : 0.f);
+    ui::set_t(ui::tMode, e.select_mode ? "SELECTION MODE" : "CREATION MODE");
+    ui::set_t(ui::tCam, g_orbit.load() ? "ORBIT CAM" : "FREE CAM");
+    ui::set_shown(ui::nOrbit, ui::nNoOrbit, g_orbit.load());
+    ui::set_shown(ui::nSelect, ui::nNoSelect, e.select_mode);
+    const size_t props = world_prop_count();
+    const float share  = std::min(1.f, static_cast<float>(props) / static_cast<float>(kBudget));
+    ui::set_n(ui::nObjBar, share);
+    ui::set_t(ui::tObjPct, std::to_string(static_cast<int>(std::lround(share * 100))) + "%");
+    ui::set_t(ui::tSel, std::to_string(e.sel.size()) + "/" + std::to_string(kMaxSelected));
+    ui::set_n(ui::nCard, e.held.on ? 1.f : 0.f);
+    if (e.held.on) ui::set_t(ui::tCard, card_for(e.held));
+    const bool hover = cur.hover >= 0 && !e.held.on;
+    ui::set_shown(ui::nHand, ui::nNoHand, hover);
+    // the selection's markers
+    const auto poses = world_poses();
+    const float fov  = g_last_fov.load();
+    int m            = 0;
+    for (size_t k = 0; k < e.sel.size() && m < ui::kMarks; ++k) {
+        const int i = e.sel[k];
+        if (i < 0 || static_cast<size_t>(i) >= poses.size()) continue;
+        float x, y;
+        if (!project(pose, fov, poses[static_cast<size_t>(i)].pos, &x, &y)) continue;
+        ui::set_n(2 * m, x - 15), ui::set_n(2 * m + 1, y - 15);
+        ++m;
+    }
+    for (; m < ui::kMarks; ++m) ui::set_n(2 * m, -200), ui::set_n(2 * m + 1, -200);
+    // the sphere: its radius on screen at the crosshair's distance (the ring is 200 across)
+    float ring = 0;
+    if (e.sphere > 0 && cur.hit && fov > 0.01f) {
+        float d = 0;
+        for (int k = 0; k < 3; ++k) d += (cur.pos[k] - pose.pos[k]) * (cur.pos[k] - pose.pos[k]);
+        d    = std::max(1.f, std::sqrt(d));
+        ring = e.sphere / d * (540.f / std::tan(fov * 0.5f)) * 2.f / 200.f;
+    }
+    ui::set_n(ui::nSphere, ring);
+    // the tips: the library's until something's placed; cloning just after placing, with it under the crosshair
+    const bool just_placed = !e.last_placed.empty() && cur.hover >= 0 &&
+                             std::find(e.last_placed.begin(), e.last_placed.end(), cur.hover) != e.last_placed.end() &&
+                             GetTickCount() - e.placed_at < 6000;
+    ui::set_n(ui::nTipLib, world && !e.held.on && !e.placed_any && !e.select_mode ? 1.f : 0.f);
+    ui::set_n(ui::nTipClone, world && !e.select_mode && just_placed ? 1.f : 0.f);
+    ui::set_n(ui::nLib, e.screen == Screen::Library ? 1.f : 0.f);
+    ui::set_n(ui::nList, e.screen == Screen::Options ? 1.f : 0.f);
+    ui::set_b(ui::bList, e.screen == Screen::Options);
+    ui::set_n(ui::nHelpX, 0);
+    ui::set_n(ui::nCamMode, world ? 1.f : 0.f);
+    if (!world) return;
+    if (e.held.on) {
+        if (e.held.parts.size() == 1) ui::set_help({ui::hPlace, ui::hBack, ui::hMoreOptions, ui::hHeight, ui::hRotate, ui::hPitch, ui::hRoll, ui::hReset});
+        else ui::set_help({ui::hPlace, ui::hBack, ui::hMoreOptions, ui::hHeight, ui::hRotate, ui::hReset});
+    } else if (e.select_mode) {
+        if (e.sel.empty()) ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hCreationMode, ui::hExit, ui::hAdd, ui::hSphere, ui::hRemove});
+        else ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hCreationMode, ui::hExit, ui::hAdd, ui::hSphere, ui::hRemove, ui::hSavePrefab});
+    } else if (hover) {
+        ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hSelectionMode, ui::hExit, ui::hEdit, ui::hDelete, ui::hClone});
+    } else {
+        ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hSelectionMode, ui::hExit});
+    }
+}
+
+// What's held, at the crosshair (world_ghosts), or nothing. The game counts its model's triangles in the world's
+// collision, so the cursor's rays pass through the spheres round it (g_skip) or they'd climb it.
+struct Sphere {
+    float c[3], r;
+    float base;   // its foot: the ground under it isn't skipped
+};
+std::mutex g_skip_mu;
+std::vector<Sphere> g_skip;
+void ghost() {
+    Cursor cur;
+    {
+        std::scoped_lock lk{g_mu};
+        cur = g_cursor;
+    }
+    std::vector<GhostPart> parts = g_edit.screen == Screen::Photo ? std::vector<GhostPart>{} : held_now(cur);
+    std::vector<Sphere> skip;
+    for (const GhostPart& g : parts) {
+        const float r = std::clamp(world_prop_radius(g.name), 0.5f, 30.f) * 1.25f + 0.5f;
+        skip.push_back({{g.pos[0], g.pos[1], g.pos[2]}, r, g.pos[1] + 0.15f});
+    }
+    {
+        std::scoped_lock lk{g_skip_mu};
+        g_skip = std::move(skip);
+    }
+    world_ghosts(std::move(parts));
+}
+
+void hud_show(bool on) {
+    if (!g_hud_ok) return;
+    if (on) {
+        ui::clear();
+        g_hud->hold_game_hud(g_mod, 1);
+        g_hud->show_hud_layer(g_mod, FH2_HUD_PART_CANVAS);
+    } else {
+        ui::clear();
+        ui::flush();
+        g_hud->show_hud_layer(g_mod, 0);
+        g_hud->hold_game_hud(g_mod, 0);
+    }
+}
+
+void set_orbit(bool on) {
+    Fly& f = g_fly;
+    if (on && !g_orbit.load()) {   // the pivot: what the crosshair's on, or 20 m ahead
+        Cursor cur;
+        {
+            std::scoped_lock lk{g_mu};
+            cur = g_cursor;
+        }
+        const float sy = std::sin(f.yaw), cy = std::cos(f.yaw), sp = std::sin(f.pitch), cp = std::cos(f.pitch);
+        const float fwd[3] = {cp * sy, sp, cp * cy};
+        if (cur.hit) {
+            for (int k = 0; k < 3; ++k) f.pivot[k] = cur.pos[k];
+        } else {
+            for (int k = 0; k < 3; ++k) f.pivot[k] = f.pos[k] + fwd[k] * 20;
+        }
+        double d = 0;
+        for (int k = 0; k < 3; ++k) d += (f.pivot[k] - f.pos[k]) * (f.pivot[k] - f.pos[k]);
+        f.dist = clampf(static_cast<float>(std::sqrt(d)), 4, 120);
+        if (f.pitch > -0.15f) f.pitch = -0.35f;   // looking down on it
+    }
+    g_orbit = on;
+    g_edit.hud_key.clear();
+}
+
+// ---- each camera update -----------------------------------------------------------------------------------
+void frame(void* camera, float dt) {
+    if (!g_on.load()) {
+        if (camera == g_want.load() && GetTickCount() - g_want_at.load() < kWantMs) begin(camera);
+        if (!g_on.load()) return;
+    }
+    if (camera != g_cam.load()) return;
+    if (!(dt > 0) || dt > 0.1f) dt = 1 / 60.0f;
+    uint8_t* c  = static_cast<uint8_t*>(camera);
+    double* pos = reinterpret_cast<double*>(c + CAM_POS);
+    float* dir  = reinterpret_cast<float*>(c + CAM_DIR);
+    Fly& f      = g_fly;
+    Edit& e     = g_edit;
+    if (!g_written.load() || pos[0] != f.written[0] || pos[1] != f.written[1] || pos[2] != f.written[2])
+        for (int i = 0; i < 3; ++i) f.anchor[i] = pos[i];   // where the game put it: the car
+
+    if (g_view_only.load()) {
+        // 9 m behind the car and 3.5 m up, looking just past the point; eased there from where the camera was
+        float at[3], yaw, span = 0;
+        {
+            std::scoped_lock lk{g_view_mu};
+            std::memcpy(at, g_view_at, sizeof at);
+            yaw = g_view_yaw;
+            span = g_view_span;
+        }
+        // further back as the span widens, so both ends stay in the picture (about 70 degrees across, with room)
+        const double back = std::max(9.0, span * 1.7 + 2.0), up = back * 0.39;
+        const double want[3] = {f.anchor[0] - std::sin(yaw) * back, f.anchor[1] + up, f.anchor[2] - std::cos(yaw) * back};
+        at[0] += std::sin(yaw) * 6, at[2] += std::cos(yaw) * 6;   // a little past it: the car low in the picture, the gate across it
+        const float k = clampf(dt * 5, 0, 1);
+        for (int i = 0; i < 3; ++i) f.pos[i] += (want[i] - f.pos[i]) * k;
+        float d[3] = {at[0] - static_cast<float>(f.pos[0]), at[1] - static_cast<float>(f.pos[1]), at[2] - static_cast<float>(f.pos[2])};
+        const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        for (int i = 0; i < 3; ++i) pos[i] = f.written[i] = f.pos[i], dir[i] = l > 0.01f ? d[i] / l : 0.f;
+        g_written = true;
+        brake_car(camera, dt);
+        return;
+    }
+    Pad p;
+    read_pad(&p);
+    const uint16_t press = p.buttons & ~f.buttons;
+    f.buttons            = p.buttons;
+    const bool photo     = e.screen == Screen::Photo;
+    const bool modal     = ui::dialog_is_open() || e.screen == Screen::Options || e.screen == Screen::Library;
+
+    // looking round, and flying (the sticks are the menus' while one's up)
+    const float spd  = kSpeeds[e.speed];
+    const float look = clampf(dt * 10, 0, 1);
+    const float rx = modal ? 0 : axis(p.rx), ry = modal ? 0 : axis(p.ry);
+    f.yaw_rate += (rx * kYawRate * std::sqrt(spd) - f.yaw_rate) * look;
+    f.pitch_rate += (ry * kPitchRate * std::sqrt(spd) - f.pitch_rate) * look;
+    f.yaw   = wrap(f.yaw + f.yaw_rate * dt);
+    f.pitch = clampf(f.pitch + f.pitch_rate * dt, -kMaxPitch, kMaxPitch);
+    const float sy = std::sin(f.yaw), cy = std::cos(f.yaw), sp = std::sin(f.pitch), cp = std::cos(f.pitch);
+    const float fwd[3] = {cp * sy, sp, cp * cy}, right[3] = {cy, 0, -sy}, up[3] = {-sp * sy, cp, -sp * cy};
+    const float mf = modal ? 0 : axis(p.ly), mr = modal ? 0 : axis(p.lx);
+    float trig     = modal ? 0 : clampf(trigger(p.rt) - trigger(p.lt), -1, 1);
+    if (e.held.on && !photo) {   // the triggers lift and lower what's held
+        e.held.height = clampf(e.held.height + trig * 2.5f * spd * dt, -3.f, 30.f);
+        trig          = 0;
+    }
+    const float ease     = clampf(dt * 4, 0, 1);
+    const float level[3] = {sy, 0, cy};
+    if (g_orbit.load() && !photo) {
+        // ORBIT CAM: the left stick moves the pivot over the ground, the triggers bring the camera nearer or further
+        const float move = kSpeed * spd * std::max(0.5f, f.dist / 20.f);
+        for (int i = 0; i < 3; ++i) {
+            const float want = (level[i] * mf + right[i] * mr) * move;
+            f.vel[i] += (want - f.vel[i]) * ease;
+            if (i != 1) f.pivot[i] += f.vel[i] * dt;
+        }
+        f.dist = clampf(f.dist * (1 - trig * dt * 1.2f), 3, 150);
+        const float g = g_pivot_ground.load();
+        if (g > -1e8f) f.pivot[1] += (g - f.pivot[1]) * clampf(dt * 8, 0, 1);
+        const double off[3] = {f.pivot[0] - f.anchor[0], f.pivot[1] - f.anchor[1], f.pivot[2] - f.anchor[2]};
+        const double dd     = std::sqrt(off[0] * off[0] + off[2] * off[2]);
+        if (dd > kRange - 40)
+            for (int i : {0, 2}) f.pivot[i] = f.anchor[i] + off[i] * ((kRange - 40) / dd);
+        for (int i = 0; i < 3; ++i) f.pos[i] = f.pivot[i] - fwd[i] * f.dist;
+        for (int i = 0; i < 3; ++i) g_pivot_query[i] = f.pivot[i];
+    } else {
+        const float speed = kSpeed * spd;
+        for (int i = 0; i < 3; ++i) {
+            const float want = (level[i] * mf + right[i] * mr + (i == 1 ? trig : 0)) * speed;
+            f.vel[i] += (want - f.vel[i]) * ease;
+            f.pos[i] += f.vel[i] * dt;
+        }
+    }
+    const double off[3] = {f.pos[0] - f.anchor[0], f.pos[1] - f.anchor[1], f.pos[2] - f.anchor[2]};
+    const double d      = std::sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]);
+    if (d > kRange)
+        for (int i = 0; i < 3; ++i) f.pos[i] = f.anchor[i] + off[i] * (kRange / d), f.vel[i] = 0;
+    // never under the ground (the world's thread finds it under the camera)
+    const float floor = g_floor.load();
+    if (floor > -1e8f && f.pos[1] < floor + kMinHeight) {
+        f.pos[1] = floor + kMinHeight;
+        if (f.vel[1] < 0) f.vel[1] = 0;
+    }
+    for (int i = 0; i < 3; ++i) pos[i] = f.written[i] = f.pos[i], dir[i] = fwd[i];
+    g_written = true;
+
+    Pose pose;
+    for (int i = 0; i < 3; ++i)
+        pose.pos[i] = static_cast<float>(f.pos[i]), pose.fwd[i] = fwd[i], pose.right[i] = right[i], pose.up[i] = up[i];
+    pose.valid = true;
+    {
+        std::scoped_lock lk{g_mu};
+        g_pose = pose;
+    }
+    brake_car(camera, dt);
+    if (photo) {   // PHOTO: framing the picture
+        const float fl = g_floor.load();
+        return photo_frame(press, p.buttons, dt, fl > -1e8f ? static_cast<float>(f.pos[1]) - fl : 0.f, f.pitch * 57.2958f, f.yaw * 57.2958f);
+    }
+    prefab_name_frame();
+    ui::toast_frame();
+    if (ui::dialog_is_open()) ui::dialog_frame(press);
+    else if (e.screen == Screen::Options) options_frame(press);
+    else if (e.screen == Screen::Library) library_frame(press, p.buttons);
+    else world_frame(press, p.buttons, dt);
+    if (!g_on.load()) return;   // ended (a dialog's choice)
+    if (e.screen == Screen::Photo) return;
+    if (e.screen == Screen::Options) options_frame(0);   // drawn as it opened
+    draw(pose);
+    ghost();
+    ui::flush();
+    if (g_hud_ok) g_hud->hud_status(g_mod);
+}
+
+void d_update(void* camera, float dt, uint8_t reset) {
+    o_update(camera, dt, reset);
+    static bool failed = false;
+    if (failed || (!g_on.load() && !g_want.load()) || !mounted(camera)) return;
+    struct A {
+        void* c;
+        float dt;
+    } a{camera, dt};
+    if (!call_guarded([](void* p) { frame(static_cast<A*>(p)->c, static_cast<A*>(p)->dt); }, &a)) {
+        failed = true;
+        end();
+        logf("editor: crashed flying the camera; the editor is off until the game restarts");
+    }
+}
+
+bool editing(void* camera) { return g_on.load() && camera == g_cam.load() && g_written.load(); }
+
+void* d_view(void* camera, void* out) {
+    if (!editing(camera)) return o_view(camera, out);
+    uint8_t* c = static_cast<uint8_t*>(camera);
+    const double* pos = reinterpret_cast<const double*>(c + CAM_POS);
+    const __m128 eye  = _mm_setr_ps(static_cast<float>(pos[0]), static_cast<float>(pos[1]), static_cast<float>(pos[2]), 1.0f);
+    const __m128 dir  = _mm_loadu_ps(reinterpret_cast<const float*>(c + CAM_DIR));
+    __m128 up         = _mm_setr_ps(0, 1, 0, 0);
+    if (g_photo_on.load() && g_roll.load() != 0) {   // PHOTO's roll: the world's up turned about where it looks
+        float d[4];
+        _mm_storeu_ps(d, dir);
+        float r[3] = {d[2], 0, -d[0]};   // up x dir: the view's right, level
+        const float l = std::sqrt(r[0] * r[0] + r[2] * r[2]);
+        if (l > 1e-4f) {
+            const float a = g_roll.load(), ca = std::cos(a), sa = std::sin(a);
+            up = _mm_setr_ps(r[0] / l * sa, ca, r[2] / l * sa, 0);
+        }
+    }
+    return reinterpret_cast<LookToFn>(g_base + kLookTo)(out, eye, dir, up);
+}
+float d_fov(void* camera) {
+    float fov = o_fov(camera);
+    if (editing(camera) && g_photo_on.load() && g_zoom.load() > 1.001f)   // PHOTO's zoom
+        fov = 2 * std::atan(std::tan(fov / 2) / g_zoom.load());
+    if (editing(camera) && g_view_only.load()) fov = std::min(1.6f, fov * 1.1f);   // the checkpoint: a wider view, as FH5's
+    if (editing(camera)) g_last_fov = fov;
+    return fov;
+}
+uint64_t d_collide(void* camera, void* a, uint8_t b, float fov, void* view, void* position) {
+    if (editing(camera)) return 0;   // flies through the ground and buildings
+    return o_collide(camera, a, b, fov, view, position);
+}
+template <int I> uint32_t d_slot(void* camera) { return editing(camera) ? kSlotEditing[I % kSlotCount] : o_slot[I](camera); }
+template <int... I> constexpr auto slot_detours(std::integer_sequence<int, I...>) { return std::array<SlotFn, sizeof...(I)>{&d_slot<I>...}; }
+constexpr auto kSlotDetours = slot_detours(std::make_integer_sequence<int, 3 * kSlotCount>{});
+
+// ---- the input update: the car's driving input, starting and stopping --------------------------------------
+struct Queue {
+    void* proxy;
+    uint8_t** blocks;
+    std::size_t capacity, start, count;
+};
+uint32_t* permissions(const Queue& q, std::size_t i) {
+    uint8_t* block = rd<uint8_t*>(q.blocks, static_cast<std::ptrdiff_t>((((q.start + i) / 2) & (q.capacity - 1)) * 8));
+    return block ? reinterpret_cast<uint32_t*>(block + ((q.start + i) % 2) * 8 + 4) : nullptr;
+}
+bool queue_of(uint8_t* input, Queue* q) {
+    if (!peek(input, 0x38, q)) return false;
+    return q->count && q->blocks && q->capacity && q->capacity <= 4096 && !(q->capacity & (q->capacity - 1)) && q->count <= q->capacity * 2;
+}
+
+uint32_t* g_taken = nullptr;          // the permissions whose driving bit the editor holds
+std::atomic<bool> g_hold{false};      // held for someone else (route mode's checkpoint and dialogs, naming)
+std::atomic<bool> g_driving{false};   // the game takes driving input (or would, but for the editor)
+void* g_switched = nullptr;
+int g_prev_group = -1, g_my_group = -1;
+
+void take_input(uint8_t* input) {
+    Queue q;
+    const bool ok   = input && queue_of(input, &q);
+    uint32_t* front = ok ? permissions(q, 0) : nullptr;
+    const bool hold = g_on.load() || g_hold.load();
+    if (g_taken && (!hold || front != g_taken)) {
+        if (ok)
+            for (std::size_t i = 0; i < q.count; ++i)
+                if (permissions(q, i) == g_taken) *g_taken |= 1;
+        g_taken = nullptr;
+    }
+    g_driving = front && ((*front & 1) || front == g_taken);
+    if (hold && !g_taken && front && (*front & 1)) g_taken = front;
+    if (g_taken) *g_taken &= ~1u;
+}
+
+void restore_view() {
+    void* d    = g_switched;
+    g_switched = nullptr;
+    if (d && director() == d && group_of(d) == g_my_group && set_group(d, g_prev_group)) logf("editor: the view's back (group %d)", g_prev_group);
+}
+
+void start() {
+    if (!g_driving.load()) {
+        logf("editor: only while driving in free roam (a menu or an event is in front)");
+        return;
+    }
+    void* d      = director();
+    void* camera = active_camera(d);
+    if (!d) {
+        logf("editor: no camera director");
+        return;
+    }
+    if (!mounted(camera)) {
+        const int g = mounted_group(d), prev = group_of(d);
+        if (g < 0 || !set_group(d, g) || !mounted(camera = active_camera(d))) {
+            logf("editor: couldn't change to a cockpit camera (from group %d)", prev);
+            if (g >= 0 && group_of(d) == g) set_group(d, prev);
+            return;
+        }
+        g_switched = d, g_prev_group = prev, g_my_group = g;
+    }
+    g_want_at = GetTickCount();
+    g_want    = camera;
+    world_unload_after_race(false);   // being edited: the layout stays after a race
+}
+
+void tick(void*) {
+    uint8_t* all   = rd<uint8_t*>(reinterpret_cast<void*>(g_base + kInputs));
+    uint8_t* input = rd<uint8_t*>(all, 0xAB28);
+    take_input(input);
+    route_input_tick(g_driving.load(), g_on.load() && !g_view_only.load() && g_taken != nullptr);   // the pad layers: open while driving, not in a menu
+    // CREATE ROUTE: the pause menu closes, the game takes driving input again, and the editor starts
+    if (const DWORD until = g_start_at.load(); until && g_driving.load() && !g_on.load() && !g_want.load()) {
+        g_start_at = 0;
+        if (static_cast<int32_t>(until - GetTickCount()) > 0) {
+            logf("editor: started from the hub");
+            start();
+        }
+    }
+    if (g_toggle.exchange(false)) {
+        if (g_on.load()) end();
+        else if (!g_want.load()) start();
+    }
+    if (g_want.load() && GetTickCount() - g_want_at.load() > kWantMs) {
+        g_want = nullptr;
+        logf("editor: the cockpit camera didn't update; no editor");
+        restore_view();
+    }
+    if (g_on.load() && g_written.load() && active_camera(director()) != g_cam.load()) end();   // an event, a replay
+    if (g_ended.exchange(false)) restore_view();
+    // the lease: the layer and the hold on the game's HUD stay while the editor's on (PHOTO and dialogs too)
+    if (g_on.load() && g_hud_ok) g_hud->hud_status(g_mod);
+}
+
+// A press of the pad's buttons, as FH2 Mouse & Keyboard does it (its keys): after the game's input update, the bits
+// ORed into the current player's input (the players' at [0x365D7C8], the current one at +0xAB28): its buttons
+// (+0x78, XInput's bits) and its pad's raw XInput buttons (+0x70 +0x50). The game copies this reading to the last one
+// (+0x128) before the next, so it's a press the first frame and held after.
+std::atomic<uint32_t> g_press_bits{0};
+std::atomic<DWORD> g_press_until{0};
+void press_frame() {
+    const DWORD until = g_press_until.load();
+    if (!until) return;
+    if (static_cast<int32_t>(GetTickCount() - until) >= 0) {
+        g_press_until = 0;
+        return;
+    }
+    uint8_t* all = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + kInputs), 0, nullptr);
+    uint8_t* cur = peek_or<uint8_t*>(all, 0xAB28, nullptr);
+    if (!cur) return;
+    const uint32_t bits = g_press_bits.load();
+    poke<uint64_t>(cur, 0x78, peek_or<uint64_t>(cur, 0x78, 0) | bits);
+    poke<uint16_t>(cur, 0x70 + 0x50, static_cast<uint16_t>(peek_or<uint16_t>(cur, 0x70 + 0x50, 0) | bits));
+}
+
+uintptr_t d_input(void* inputs, float dt) {
+    const uintptr_t r = o_input(inputs, dt);
+    call_guarded([](void*) { press_frame(); }, nullptr);
+    static bool failed = false;
+    if (!failed && !call_guarded(tick, nullptr)) {
+        failed = true;
+        g_on   = false;
+        g_taken = nullptr;
+        logf("editor: crashed in the input update; the editor is off until the game restarts");
+    }
+    return r;
+}
+
+int d_polys(void* world, const float* box, int max, uint8_t** tris, uint8_t** verts, uint8_t flags) {
+    g_coll_world.store(world, std::memory_order_relaxed);
+    const int n = o_polys(world, box, max, tris, verts, flags);
+    return n < 0 ? n : worldmodels_polys(box, max, tris, verts, n, __builtin_return_address(0));   // EventLab's own triangles
+}
+
+// ---- the cursor: a ray through the world's triangles (the world's thread) ----------------------------------
+uint8_t* g_tris[1024];
+uint8_t* g_verts[1024];
+
+// Where the ray o + t d (t in [t0, t1]) first meets a triangle outside `skip`, or -1.
+float ray_segment(void* world, const float o[3], const float d[3], float t0, float t1, const std::vector<Sphere>& skip) {
+    float a[3], b[3];
+    for (int k = 0; k < 3; ++k) a[k] = o[k] + d[k] * t0, b[k] = o[k] + d[k] * t1;
+    alignas(16) float box[8] = {std::min(a[0], b[0]) - 0.25f, std::min(a[1], b[1]) - 0.25f, std::min(a[2], b[2]) - 0.25f, 0,
+                                std::max(a[0], b[0]) + 0.25f, std::max(a[1], b[1]) + 0.25f, std::max(a[2], b[2]) + 0.25f, 0};
+    const int n = o_polys(world, box, 1024, g_tris, g_verts, 0);
+    float best  = -1;
+    for (int i = 0; i < n && i < 1024; ++i) {
+        const uint8_t* tri = g_tris[i];
+        const float* v     = reinterpret_cast<const float*>(g_verts[i]);
+        if (!tri || !v) continue;
+        const uint32_t i0 = rd<uint32_t>(tri, 4), i1 = rd<uint32_t>(tri, 8), i2 = rd<uint32_t>(tri, 0xC);
+        float p0[4], p1[4], p2[4];
+        if (!peek(v + i0 * 4, 0, &p0) || !peek(v + i1 * 4, 0, &p1) || !peek(v + i2 * 4, 0, &p2)) continue;
+        // Moller-Trumbore, both faces
+        const float e1[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]}, e2[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
+        const float h[3]  = {d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]};
+        const float det   = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+        if (std::fabs(det) < 1e-7f) continue;
+        const float inv  = 1 / det;
+        const float s[3] = {o[0] - p0[0], o[1] - p0[1], o[2] - p0[2]};
+        const float u    = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) * inv;
+        if (u < 0 || u > 1) continue;
+        const float q[3] = {s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]};
+        const float w    = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) * inv;
+        if (w < 0 || u + w > 1) continue;
+        const float t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv;
+        if (!(t >= t0 - 0.01f && t <= t1 + 0.01f && (best < 0 || t < best))) continue;
+        bool skipped = false;
+        for (const Sphere& sp : skip) {
+            float d2 = 0;
+            for (int k = 0; k < 3; ++k) d2 += (o[k] + d[k] * t - sp.c[k]) * (o[k] + d[k] * t - sp.c[k]);
+            if (d2 < sp.r * sp.r && o[1] + d[1] * t > sp.base) skipped = true;
+        }
+        if (!skipped) best = t;
+    }
+    return best;
+}
+
+void cursor_frame(void*) {
+    Pose pose;
+    {
+        std::scoped_lock lk{g_mu};
+        pose = g_pose;
+    }
+    Cursor cur;
+    void* world = g_coll_world.load();
+    float hit_t = kRayRange;
+    std::vector<Sphere> skip;
+    {
+        std::scoped_lock lk{g_skip_mu};
+        skip = g_skip;
+    }
+    if (pose.valid && world && o_polys) {
+        for (float t0 = 0; t0 < kRayRange; t0 += 10) {
+            const float t = ray_segment(world, pose.pos, pose.fwd, t0, std::min(t0 + 10, kRayRange), skip);
+            if (t >= 0) {
+                for (int k = 0; k < 3; ++k) cur.pos[k] = pose.pos[k] + pose.fwd[k] * t;
+                cur.hit = true;
+                hit_t   = t;
+                break;
+            }
+        }
+        const float down[3] = {0, -1, 0};
+        const float t       = ray_segment(world, pose.pos, down, -3, 60, skip);
+        g_floor = t > -3.5f && t >= -3 ? pose.pos[1] - t : -1e9f;
+        if (g_orbit.load()) {   // the ground under the orbit camera's pivot
+            const float top[3] = {static_cast<float>(g_pivot_query[0]), static_cast<float>(g_pivot_query[1]) + 40.f, static_cast<float>(g_pivot_query[2])};
+            const float tg     = ray_segment(world, top, down, 0, 120, skip);
+            g_pivot_ground     = tg >= 0 ? top[1] - tg : -1e9f;
+        }
+    }
+    // the object under the crosshair: the nearest along the ray whose bounding sphere it passes through (before the
+    // ground it hits), else the nearest to where it hits the ground
+    if (pose.valid) {
+        const auto poses = world_poses();
+        float best_t = 1e9f;
+        for (size_t i = 0; i < poses.size(); ++i) {
+            const float r = std::clamp(world_prop_radius(poses[i].name), 0.4f, 12.f);
+            float rel[3];
+            for (int k = 0; k < 3; ++k) rel[k] = poses[i].pos[k] + (k == 1 ? r * 0.5f : 0.f) - pose.pos[k];
+            const float t = rel[0] * pose.fwd[0] + rel[1] * pose.fwd[1] + rel[2] * pose.fwd[2];
+            if (t < 0 || t > hit_t + r) continue;
+            float d2 = 0;
+            for (int k = 0; k < 3; ++k) d2 += (rel[k] - pose.fwd[k] * t) * (rel[k] - pose.fwd[k] * t);
+            if (d2 <= r * r && t < best_t) best_t = t, cur.hover = static_cast<int>(i);
+        }
+        if (cur.hover < 0 && cur.hit) {
+            float best = 2.5f * 2.5f;
+            for (size_t i = 0; i < poses.size(); ++i) {
+                const float dx = poses[i].pos[0] - cur.pos[0], dz = poses[i].pos[2] - cur.pos[2];
+                const float d2 = dx * dx + dz * dz;
+                if (d2 < best) best = d2, cur.hover = static_cast<int>(i);
+            }
+        }
+    }
+    std::scoped_lock lk{g_mu};
+    g_cursor = cur;
+}
+
+void hotkey(void*, const char*) { editor_toggle(); }
+
+} // namespace
+
+void editor_init_hud() {
+    g_hud = static_cast<const FH2HudInterface*>(g_api->get_interface(FH2_HUD_INTERFACE, 3));
+    if (!g_hud || g_hud->version < 3) {
+        g_hud = nullptr;
+        logf("editor: no HUD layer (platform 2.9.1 or later); the editor works without its HUD");
+    } else {
+        FH2HudLayer layer{};
+        layer.size     = sizeof layer;
+        layer.parts    = FH2_HUD_PART_BAR | FH2_HUD_PART_PANEL | FH2_HUD_PART_CANVAS | FH2_HUD_PART_TIP;
+        layer.lease_ms = 3000;
+        if (g_hud->add_hud_layer(g_mod, &layer)) {
+            static const std::string xaml = ui::xaml();
+            FH2HudCanvas canvas{};
+            canvas.size     = sizeof canvas;
+            canvas.xaml     = xaml.c_str();
+            canvas.numbers  = ui::kNumbers;
+            canvas.switches = ui::kSwitches;
+            canvas.texts    = ui::kTexts;
+            if (!g_hud->add_hud_canvas(g_mod, &canvas)) logf("editor: the HUD canvas wasn't taken (see the log above)");
+            g_hud_ok = true;
+        }
+    }
+    FH2Hotkey h{};
+    h.size      = sizeof h;
+    h.key       = "Editor";
+    h.label     = "EventLab Blueprint Builder on / off";
+    h.vk        = VK_F9;
+    h.pad_chord = FH2_PAD_LB | FH2_PAD_RB | FH2_PAD_DPAD_UP;
+    h.on_press  = hotkey;
+    g_api->add_hotkey(g_mod, &h);
+}
+
+bool editor_install() {
+    struct F {
+        uintptr_t rva;
+        const char* name;
+        void* detour;
+        void** out;
+    };
+    const F fs[] = {
+        {kCamUpdate, "the cockpit cameras' update (editor)", reinterpret_cast<void*>(&d_update), reinterpret_cast<void**>(&o_update)},
+        {kCamView, "the cockpit cameras' view (editor)", reinterpret_cast<void*>(&d_view), reinterpret_cast<void**>(&o_view)},
+        {kCamFov, "the cockpit cameras' field of view (editor)", reinterpret_cast<void*>(&d_fov), reinterpret_cast<void**>(&o_fov)},
+        {kInputUpdate, "the input update (editor)", reinterpret_cast<void*>(&d_input), reinterpret_cast<void**>(&o_input)},
+        {kGetPolys, "CollisionWorld::GetPolys (the editor's cursor)", reinterpret_cast<void*>(&d_polys), reinterpret_cast<void**>(&o_polys)},
+    };
+    std::vector<FH2Hook*> made;
+    for (const F& f : fs) {
+        FH2Hook* h = g_api->hook_function(g_mod, f.name, reinterpret_cast<void*>(g_base + f.rva), f.detour, f.out);
+        if (!h) {
+            logf("editor: the game's camera, input or collision code isn't as expected; no editor");
+            for (FH2Hook* m : made) g_api->disable_hooks(g_mod, m);
+            return false;
+        }
+        made.push_back(h);
+    }
+    for (FH2Hook* h : made) g_api->enable_hooks(g_mod, h);
+    if (FH2Hook* h = g_api->hook_function(g_mod, "the cockpit cameras' collision (editor)", reinterpret_cast<void*>(g_base + kCamCollide),
+                                          reinterpret_cast<void*>(&d_collide), reinterpret_cast<void**>(&o_collide)))
+        g_api->enable_hooks(g_mod, h);
+    int slots = 0;
+    for (int v = 0; v < 3; ++v)
+        for (int s = 0; s < kSlotCount; ++s) {
+            const int i = v * kSlotCount + s;
+            void** slot = reinterpret_cast<void**>(g_base + kVtables[v] + kSlots[s]);
+            if (FH2Hook* h = g_api->hook_pointer(g_mod, "the cockpit cameras' car drawing (editor)", slot, reinterpret_cast<void*>(kSlotDetours[i]),
+                                                 reinterpret_cast<void**>(&o_slot[i]))) {
+                g_api->enable_hooks(g_mod, h);
+                ++slots;
+            }
+        }
+    if (slots < 3 * kSlotCount) logf("editor: %d of the car drawing slots couldn't be hooked; the car may look odd from the editor", 3 * kSlotCount - slots);
+    g_hooked = true;
+    logf("editor: ready (F9 or LB+RB+D-pad up)");
+    return true;
+}
+
+// The world's collision triangles in a box, as the game has them (not EventLab's own): worldmodels.cpp's capture.
+int editor_world_polys(const float box[8], int max, uint8_t** tris, uint8_t** verts) {
+    void* world = g_coll_world.load();
+    return world && o_polys ? o_polys(world, box, max, tris, verts, 0) : 0;
+}
+
+void editor_select_item(const std::string& item) {
+    {
+        std::scoped_lock lk{g_item_mu};
+        g_item_wanted = item;
+    }
+    g_want_item = true;
+}
+
+const FH2HudInterface* editor_hud() { return g_hud_ok ? g_hud : nullptr; }
+void editor_hold_input(bool on) { g_hold = on; }
+
+bool editor_is_on() { return g_on.load() || g_want.load() != nullptr; }
+bool editor_driving() { return g_driving.load(); }
+
+void editor_press(uint32_t xinput_bits, unsigned long ms) {
+    g_press_bits  = xinput_bits;
+    g_press_until = GetTickCount() + ms;
+}
+
+void editor_start_when_driving() {
+    if (g_hooked.load()) g_start_at = GetTickCount() + 5 * 60 * 1000;   // within five minutes
+}
+
+void editor_take_photo(const std::string& layout) {
+    {
+        std::scoped_lock lk{g_item_mu};
+        g_photo_for = layout;
+    }
+    g_want_photo = true;
+    editor_toggle();
+}
+
+void editor_view(bool on, const float at[3], float yaw, float span) {
+    if (at) {
+        g_view_span = span;
+        std::scoped_lock lk{g_view_mu};
+        std::memcpy(g_view_at, at, sizeof g_view_at);
+        g_view_yaw = yaw;
+    }
+    if (!g_hooked.load()) return;
+    if (on && !g_on.load() && !g_want.load()) g_want_view = true, g_toggle = true;
+    if (!on && g_on.load() && g_view_only.load()) g_toggle = true;
+}
+bool editor_view_only() { return g_view_only.load() || g_want_view.load(); }
+
+// The ground's surface (the collision triangle's word 0) under (x, z), near height y: false if there's none.
+bool editor_surface_at(float x, float z, float y, uint32_t* surface, float* ground) {
+    void* world = g_coll_world.load();
+    if (!world || !o_polys) return false;
+    alignas(16) float box[8] = {x - 0.2f, y - 6, z - 0.2f, 0, x + 0.2f, y + 6, z + 0.2f, 0};
+    static uint8_t* tris[256];
+    static uint8_t* verts[256];
+    const int n = o_polys(world, box, 256, tris, verts, 0);
+    float best = 1e9f;
+    bool found = false;
+    for (int i = 0; i < n && i < 256; ++i) {
+        const uint8_t* t = tris[i];
+        const float* v   = reinterpret_cast<const float*>(verts[i]);
+        if (!t || !v) continue;
+        float p[3][4];
+        bool ok = true;
+        for (int k = 0; k < 3; ++k) ok = ok && peek(v + rd<uint32_t>(t, 4 + 4 * k) * 4, 0, &p[k]);
+        if (!ok) continue;
+        // (x, z) in the triangle's ground plan, and its height there
+        const float d  = (p[1][2] - p[2][2]) * (p[0][0] - p[2][0]) + (p[2][0] - p[1][0]) * (p[0][2] - p[2][2]);
+        if (std::fabs(d) < 1e-6f) continue;   // a wall
+        const float a  = ((p[1][2] - p[2][2]) * (x - p[2][0]) + (p[2][0] - p[1][0]) * (z - p[2][2])) / d;
+        const float b  = ((p[2][2] - p[0][2]) * (x - p[2][0]) + (p[0][0] - p[2][0]) * (z - p[2][2])) / d;
+        const float c  = 1 - a - b;
+        if (a < 0 || b < 0 || c < 0) continue;
+        const float h = a * p[0][1] + b * p[1][1] + c * p[2][1];
+        if (std::fabs(h - y) < best) best = std::fabs(h - y), *surface = rd<uint32_t>(t, 0), *ground = h, found = true;
+    }
+    return found;
+}
+
+void editor_toggle() {
+    if (g_hooked.load()) g_toggle = true;
+}
+
+void editor_world_frame() {
+    static bool was_on = false;
+    env_world_frame();
+    if (!g_on.load()) {
+        if (was_on) world_ghosts({});   // the editor's gone: what it held too
+        was_on = false;
+        return;
+    }
+    was_on = true;
+    if (g_view_only.load()) return;
+    static bool failed = false;
+    if (!failed && !call_guarded(cursor_frame, nullptr)) {
+        failed = true;
+        logf("editor: the cursor's ray crashed; no cursor until the game restarts");
+    }
+}
+
+} // namespace el

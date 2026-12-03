@@ -1,0 +1,359 @@
+#include "layout.hpp"
+
+#include "eventlab.hpp"
+
+#include <windows.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace el {
+
+std::mutex g_layout_mu;
+std::vector<Prop> g_layout;
+std::string g_layout_name = "untitled";
+Route g_route;
+std::vector<Prop> g_gate_props;
+
+namespace {
+
+bool valid_name(const std::string& n) {
+    if (n.empty() || n.size() > 64) return false;
+    for (char c : n)
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == ' ')) return false;
+    return true;
+}
+
+std::string json_escape(const std::string& s) {
+    std::string o;
+    for (char c : s) {
+        if (c == '"' || c == '\\') o += '\\';
+        if (static_cast<unsigned char>(c) < 0x20) continue;
+        o += c;
+    }
+    return o;
+}
+
+// A small reader for the one shape of file EventLab writes (and people edit by hand): an object with "props", an
+// array of objects with "name" (string), "pos" and "rot" (arrays of numbers). Unknown keys are skipped.
+struct Reader {
+    const char* p;
+    const char* end;
+    std::string err;
+
+    void ws() {
+        while (p < end && (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')) ++p;
+    }
+    bool eat(char c) {
+        ws();
+        if (p < end && *p == c) {
+            ++p;
+            return true;
+        }
+        return false;
+    }
+    bool fail(const char* what) {
+        if (err.empty()) err = what;
+        return false;
+    }
+    bool string(std::string* out) {
+        ws();
+        if (p >= end || *p != '"') return fail("expected a string");
+        ++p;
+        std::string s;
+        while (p < end && *p != '"') {
+            if (*p == '\\' && p + 1 < end) ++p;
+            s += *p++;
+        }
+        if (p >= end) return fail("a string doesn't end");
+        ++p;
+        if (out) *out = s;
+        return true;
+    }
+    bool number(float* out) {
+        ws();
+        char* e     = nullptr;
+        const float v = std::strtof(p, &e);
+        if (e == p) return fail("expected a number");
+        p = e;
+        if (out) *out = v;
+        return true;
+    }
+    bool numbers(float* out, int n) {
+        if (!eat('[')) return fail("expected [");
+        for (int i = 0; i < n; ++i) {
+            if (i && !eat(',')) return fail("expected ,");
+            if (!number(out + i)) return false;
+        }
+        return eat(']') || fail("expected ]");
+    }
+    bool skip() { // any value
+        ws();
+        if (p >= end) return fail("unexpected end");
+        if (*p == '"') return string(nullptr);
+        if (*p == '{' || *p == '[') {
+            const char close = *p == '{' ? '}' : ']';
+            const bool obj   = *p == '{';
+            ++p;
+            if (eat(close)) return true;
+            do {
+                if (obj && (!string(nullptr) || !eat(':'))) return fail("expected a key");
+                if (!skip()) return false;
+            } while (eat(','));
+            return eat(close) || fail("expected the end of a list");
+        }
+        while (p < end && *p != ',' && *p != '}' && *p != ']') ++p; // number, true, false, null
+        return true;
+    }
+    bool prop(Prop* pr) {
+        if (!eat('{')) return fail("expected a prop {");
+        if (eat('}')) return true;
+        do {
+            std::string key;
+            if (!string(&key) || !eat(':')) return fail("expected a key");
+            if (key == "name") {
+                if (!string(&pr->name)) return false;
+            } else if (key == "pos") {
+                if (!numbers(pr->pos, 3)) return false;
+            } else if (key == "rot") {
+                if (!numbers(pr->rot, 3)) return false;
+            } else if (key == "solid") {
+                ws();
+                pr->solid = end - p >= 4 && std::strncmp(p, "true", 4) == 0;
+                if (!skip()) return false;
+            } else if (!skip()) {
+                return false;
+            }
+        } while (eat(','));
+        return eat('}') || fail("expected } after a prop");
+    }
+    bool gate(Gate* g) {
+        if (!eat('{')) return fail("expected a gate {");
+        if (eat('}')) return true;
+        do {
+            std::string key;
+            if (!string(&key) || !eat(':')) return fail("expected a key");
+            if (key == "pos") {
+                if (!numbers(g->pos, 3)) return false;
+            } else if (key == "yaw") {
+                if (!number(&g->yaw)) return false;
+            } else if (key == "half") {
+                if (!number(&g->half)) return false;
+            } else if (!skip()) {
+                return false;
+            }
+        } while (eat(','));
+        return eat('}') || fail("expected } after a gate");
+    }
+    bool route(Route* r) {
+        if (!eat('{')) return fail("expected the route {");
+        if (eat('}')) return true;
+        do {
+            std::string key;
+            if (!string(&key) || !eat(':')) return fail("expected a key");
+            if (key == "type") {
+                std::string t;
+                if (!string(&t)) return false;
+                r->type = t == "circuit" ? kRouteCircuit : t == "sprint" ? kRouteSprint : kRouteNone;
+            } else if (key == "length") {
+                if (!number(&r->length)) return false;
+            } else if (key == "laps") {
+                float v = 0;
+                if (!number(&v)) return false;
+                r->laps = static_cast<int>(v);
+            } else if (key == "best") {
+                if (!number(&r->best)) return false;
+            } else if (key == "title") {
+                if (!string(&r->title)) return false;
+            } else if (key == "description") {
+                if (!string(&r->description)) return false;
+            } else if (key == "tod" || key == "weather" || key == "drivatars" || key == "tested" || key == "published") {
+                float v = 0;
+                if (!number(&v)) return false;
+                const int i = static_cast<int>(v);
+                if (key == "tod") r->tod = i;
+                else if (key == "weather") r->weather = i;
+                else if (key == "drivatars") r->drivatars = i;
+                else if (key == "tested") r->tested = i != 0;
+                else r->published = i != 0;
+            } else if (key == "line") {   // a flat list of numbers: x, y, z, x, y, z, ...
+                if (!eat('[')) return fail("expected [ after line");
+                if (eat(']')) continue;
+                do {
+                    float v = 0;
+                    if (!number(&v)) return false;
+                    r->line.push_back(v);
+                } while (eat(','));
+                if (!eat(']')) return fail("expected ] after the line");
+                r->line.resize(r->line.size() / 3 * 3);
+            } else if (key == "gates") {
+                if (!eat('[')) return fail("expected [ after gates");
+                if (eat(']')) continue;
+                do {
+                    Gate g;
+                    if (!gate(&g)) return false;
+                    r->gates.push_back(g);
+                } while (eat(','));
+                if (!eat(']')) return fail("expected ] after the gates");
+            } else if (!skip()) {
+                return false;
+            }
+        } while (eat(','));
+        return eat('}') || fail("expected } after the route");
+    }
+    bool layout(std::vector<Prop>* out, Route* rt) {
+        if (!eat('{')) return fail("expected {");
+        if (eat('}')) return true;
+        do {
+            std::string key;
+            if (!string(&key) || !eat(':')) return fail("expected a key");
+            if (key == "route" && rt) {
+                if (!route(rt)) return false;
+            } else if (key == "props") {
+                if (!eat('[')) return fail("expected [ after props");
+                if (eat(']')) continue;
+                do {
+                    Prop pr;
+                    if (!prop(&pr)) return false;
+                    if (!pr.name.empty()) out->push_back(pr);
+                } while (eat(','));
+                if (!eat(']')) return fail("expected ] after the props");
+            } else if (!skip()) {
+                return false;
+            }
+        } while (eat(','));
+        return eat('}') || fail("expected } at the end");
+    }
+};
+
+} // namespace
+
+namespace {
+std::string eventlab_dir(const char* sub) {
+    char buf[MAX_PATH * 3] = {};
+    WideCharToMultiByte(CP_UTF8, 0, g_api->azimuth_dir, -1, buf, sizeof buf, nullptr, nullptr);
+    std::string d = std::string(buf) + "\\fh2-mods\\EventLab";
+    CreateDirectoryA(d.c_str(), nullptr);
+    d += "\\";
+    d += sub;
+    CreateDirectoryA(d.c_str(), nullptr);
+    return d;
+}
+
+std::vector<std::string> json_files(const std::string& dir) {
+    std::vector<std::string> out;
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((dir + "\\*.json").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        std::string n = fd.cFileName;
+        out.push_back(n.substr(0, n.size() - 5));
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+// The one file format, for layouts and prefabs: "format" says which.
+std::string save_props(const std::string& dir, const char* format, const std::string& name, const std::vector<Prop>& props,
+                       const Route* route = nullptr) {
+    if (!valid_name(name)) return "a name is letters, digits, spaces, - and _ (up to 64)";
+    const std::string path = dir + "\\" + name + ".json", tmp = path + ".tmp";
+    FILE* f = std::fopen(tmp.c_str(), "wb");
+    if (!f) return "can't write " + tmp;
+    std::fprintf(f, "{\n  \"format\": \"%s\",\n  \"version\": 1,\n  \"name\": \"%s\",\n  \"creator\": \"%s\",\n", format, json_escape(name).c_str(),
+                 json_escape(creator_name()).c_str());
+    if (route && route->type != kRouteNone) {
+        std::fprintf(f, "  \"route\": {\"type\": \"%s\", \"title\": \"%s\", \"description\": \"%s\", \"length\": %.1f, \"laps\": %d, \"best\": %.3f, "
+                        "\"tod\": %d, \"weather\": %d, \"drivatars\": %d, \"tested\": %d, \"published\": %d, \"gates\": [",
+                     route->type == kRouteCircuit ? "circuit" : "sprint", json_escape(route->title).c_str(), json_escape(route->description).c_str(),
+                     route->length, route->laps, route->best, route->tod, route->weather, route->drivatars, route->tested ? 1 : 0,
+                     route->published ? 1 : 0);
+        for (size_t i = 0; i < route->gates.size(); ++i) {
+            const Gate& g = route->gates[i];
+            std::fprintf(f, "%s\n    {\"pos\": [%.3f, %.3f, %.3f], \"yaw\": %.2f, \"half\": %.2f}", i ? "," : "", g.pos[0], g.pos[1], g.pos[2], g.yaw,
+                         g.half);
+        }
+        std::fprintf(f, "\n  ]");
+        if (route->line.size() >= 6) {   // the driven line, a point to a line of the file
+            std::fprintf(f, ",\n  \"line\": [");
+            for (size_t i = 0; i + 2 < route->line.size(); i += 3)
+                std::fprintf(f, "%s\n    %.2f, %.2f, %.2f", i ? "," : "", route->line[i], route->line[i + 1], route->line[i + 2]);
+            std::fprintf(f, "\n  ]");
+        }
+        std::fprintf(f, "},\n");
+    }
+    std::fprintf(f, "  \"props\": [");
+    for (size_t i = 0; i < props.size(); ++i) {
+        const Prop& p = props[i];
+        std::fprintf(f, "%s\n    {\"name\": \"%s\", \"pos\": [%.3f, %.3f, %.3f], \"rot\": [%.2f, %.2f, %.2f]%s}", i ? "," : "",
+                     json_escape(p.name).c_str(), p.pos[0], p.pos[1], p.pos[2], p.rot[0], p.rot[1], p.rot[2],
+                     p.solid ? ", \"solid\": true" : "");
+    }
+    std::fprintf(f, "\n  ]\n}\n");
+    const bool ok = std::fflush(f) == 0;
+    std::fclose(f);
+    if (!ok || !MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileA(tmp.c_str());
+        return "can't write " + path;
+    }
+    return "";
+}
+
+std::string load_props(const std::string& dir, const char* what, const std::string& name, std::vector<Prop>* out, Route* route = nullptr) {
+    if (!valid_name(name)) return "a name is letters, digits, spaces, - and _ (up to 64)";
+    const std::string path = dir + "\\" + name + ".json";
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return std::string("no ") + what + " called " + name;
+    std::string text;
+    char buf[4096];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0 && text.size() < (16u << 20)) text.append(buf, n);
+    std::fclose(f);
+    Reader r{text.data(), text.data() + text.size(), {}};
+    out->clear();
+    if (route) *route = Route{};
+    if (!r.layout(out, route)) {
+        char where[64];
+        std::snprintf(where, sizeof where, " (at character %zu)", static_cast<size_t>(r.p - text.data()));
+        return name + ".json: " + r.err + where;
+    }
+    return "";
+}
+} // namespace
+
+std::string eventlab_folder(const char* sub) { return eventlab_dir(sub); }
+std::string layouts_dir() { return eventlab_dir("layouts"); }
+std::vector<std::string> layout_files() { return json_files(layouts_dir()); }
+std::string layout_save(const std::string& name) { return save_props(layouts_dir(), "EventLab layout", name, g_layout, &g_route); }
+std::string layout_load(const std::string& name, std::vector<Prop>* out, Route* route) {
+    return load_props(layouts_dir(), "layout", name, out, route);
+}
+
+std::string prefabs_dir() { return eventlab_dir("prefabs"); }
+std::vector<std::string> prefab_files() { return json_files(prefabs_dir()); }
+std::string prefab_save(const std::string& name, const std::vector<Prop>& props) {
+    return save_props(prefabs_dir(), "EventLab prefab", name, props);
+}
+std::string prefab_load(const std::string& name, std::vector<Prop>* out) { return load_props(prefabs_dir(), "prefab", name, out); }
+
+void rot_matrix(const float ypr[3], float m[3][3]) {
+    const float d = 3.14159265f / 180.f;
+    const float cy = std::cos(ypr[0] * d), sy = std::sin(ypr[0] * d);
+    const float cp = std::cos(ypr[1] * d), sp = std::sin(ypr[1] * d);
+    const float cr = std::cos(ypr[2] * d), sr = std::sin(ypr[2] * d);
+    // forward from yaw and pitch: yaw 0 faces +z, 90 faces +x
+    float f[3] = {sy * cp, sp, cy * cp};
+    // right and up before roll
+    float r0[3] = {cy, 0, -sy};
+    float u0[3] = {f[1] * r0[2] - f[2] * r0[1], f[2] * r0[0] - f[0] * r0[2], f[0] * r0[1] - f[1] * r0[0]};
+    // roll about forward
+    for (int k = 0; k < 3; ++k) {
+        m[0][k] = r0[k] * cr + u0[k] * sr;
+        m[1][k] = u0[k] * cr - r0[k] * sr;
+        m[2][k] = f[k];
+    }
+}
+
+} // namespace el

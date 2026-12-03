@@ -1,0 +1,18 @@
+// Pictures of layouts and prefabs, in the hub (see pictures.cpp).
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace el {
+
+std::vector<uint8_t> swatchbin_rgba(int w, int h, const uint8_t* rgba); // a UI texture file: w, h multiples of 8; rgba row by row
+void pictures_init();                                                    // from fh2mod_init: the slots, with the pictures there are
+void pictures_take(const char* kind, const std::string& name, unsigned long delay_ms = 0, bool whole = false); // "layouts" / "prefabs": the view, now (a thread)
+void pictures_put(const char* kind, const std::string& name, const uint8_t* rgba); // 512 x 256 R G B A
+constexpr int kPictureW = 512, kPictureH = 256;
+void pictures_rename(const char* kind, const std::string& from, const std::string& to); // its file was renamed
+std::string pictures_for(const char* kind, const std::string& name);     // its picture's XAML path, or "" for none
+
+} // namespace el
