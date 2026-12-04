@@ -3,6 +3,7 @@
 // FH2 has nothing for FH5's Dinosaurs, Horizon History, Hot Wheels or HALO, so those tabs don't show.
 #include "categories.hpp"
 
+#include "layout.hpp"
 #include "worldmodels.hpp"
 
 #include <algorithm>
@@ -74,7 +75,25 @@ int category_of(const std::string& n) {
     return kDecoration;
 }
 
-bool hidden(const std::string& n) { return any(n, {"proxy", " - Copy"}); }
+// models no PVS zone lists (assets/library_hidden.txt, from tools/prop_pictures/propzones.py): never drawn away from
+// where the game itself has them, so they're left out
+bool listed_hidden(const std::string& n) {
+    static std::vector<std::string> list = [] {
+        std::vector<std::string> v;
+        if (FILE* f = std::fopen((eventlab_folder("") + "\\library_hidden.txt").c_str(), "rb")) {
+            char line[256];
+            while (std::fgets(line, sizeof line, f)) {
+                std::string s = line;
+                while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ')) s.pop_back();
+                if (!s.empty()) v.push_back(s);
+            }
+            std::fclose(f);
+        }
+        return v;
+    }();
+    return std::find(list.begin(), list.end(), n) != list.end();
+}
+bool hidden(const std::string& n) { return any(n, {"proxy", " - Copy"}) || listed_hidden(n); }
 
 } // namespace
 
@@ -101,6 +120,16 @@ std::vector<Category> library_categories(const std::vector<std::string>& props, 
     cats.push_back(Category{"WORLD OBJECTS", own});
     cats.erase(std::remove_if(cats.begin(), cats.end(), [](const Category& c) { return c.items.empty(); }), cats.end());
     return cats;
+}
+
+int library_tab_index(const std::string& n) {
+    if (n.rfind("model:", 0) == 0) {
+        const std::string tab = worldmodels_tab(n);
+        for (int i = 0; i < kCats; ++i)
+            if (tab == kNames[i]) return i;
+        return kCats;
+    }
+    return category_of(n);
 }
 
 bool library_knockable(const std::string& prop) {

@@ -71,7 +71,22 @@ constexpr int nLibEdge     = nLibSlide + 1;          //   the two tiles off the 
 constexpr int nTileOp0     = nLibSlide + 2;          //   each slot's opacity: an item, or an empty slot's faint tile
 constexpr int nTilePic0    = nTileOp0 + 10;          //   each slot's picture shown (1) or its name alone (0)
 constexpr int nTileName0   = nTilePic0 + 10;         //   each slot's name alone shown (the opposite)
-constexpr int kNumbers     = nTileName0 + 10;        // 426
+constexpr int nTileCellX0  = nTileName0 + 10;        //   each slot's picture: the atlas moved left and up to its cell
+constexpr int nTileCellY0  = nTileCellX0 + 10;
+constexpr int nHover      = nTileCellY0 + 10;       // the object under the crosshair: its name shown
+constexpr int nHoverBox0   = nHover + 1;             //   orange corners round it on screen: left, top, right, bottom
+// the selected objects' outlines (Blueprint Builder): each its box's outline on screen, green bars round a light green
+// fill of triangles. The triangles and most bars take the route outline's segments (N72..N327), never shown at once.
+constexpr int nSelHi       = nHoverBox0 + 4;         // 451: the outlines shown
+constexpr int kHiTris      = 20;                     // triangles: 6 numbers (turn, width, height, turn, x, y)
+constexpr int kHiEdgesA    = 34;                     // bars: 4 numbers (x, y, length, angle), in the segments' slots
+constexpr int kHiEdgesB    = 15;                     //   and after nSelHi
+constexpr int kHiEdges     = kHiEdgesA + kHiEdgesB;
+constexpr int hi_tri_n(int t) { return nSeg0 + 6 * t; }
+constexpr int hi_edge_n(int e) { return e < kHiEdgesA ? nSeg0 + 6 * kHiTris + 4 * e : nSelHi + 1 + 4 * (e - kHiEdgesA); }
+static_assert(hi_edge_n(kHiEdgesA - 1) + 4 <= nRows0, "the outlines' slots past the route outline's");
+constexpr int kNumbers     = nSelHi + 1 + 4 * kHiEdgesB;   // 512 (the most a canvas has)
+constexpr float kTilePicScale = 0.9f;                // an atlas cell (192 x 152) shown at 173 x 137
 
 // Texts (T)
 constexpr int tMode        = 0;    // CREATION MODE / SELECTION MODE
@@ -114,7 +129,8 @@ constexpr int tFlyDesc     = 67;   //   its description
 constexpr int tEvLab0      = 68;   // the event page's row labels (T68..T74)
 constexpr int tTileMore    = 75;   // the library's slots 8 and 9 (T75, T76)
 constexpr int tTilePic0    = 77;   // the library's slots' pictures (texture paths; "" for none): T77..T86
-constexpr int kTexts       = 87;
+constexpr int tHover       = 87;   // the object under the crosshair's name
+constexpr int kTexts       = 88;
 constexpr int tile_t(int slot) { return slot < 8 ? tTile0 + slot : tTileMore + (slot - 8); }
 
 // Switches (B): the help bar's items (their glyph and words are fixed; each shows when its switch is on), in the
@@ -165,6 +181,7 @@ std::string xaml();   // the canvas's XAML (editor_init_hud gives it to the laye
 // Setting values (any thread; only changes reach the game). flush() sends what changed; the screens call it once a
 // frame.
 void set_n(int i, float v);
+void set_n_fine(int i, float v);   // set_n without its rounding to tenths (a scale)
 void set_t(int i, const std::string& s);
 void set_b(int i, bool on);
 void set_help(std::initializer_list<int> items);   // exactly these help items, the rest off

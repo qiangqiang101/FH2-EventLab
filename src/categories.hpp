@@ -20,5 +20,6 @@ std::vector<Category> library_categories(const std::vector<std::string>& props, 
 bool library_knockable(const std::string& prop);
 // A prop's name for people: "Traffic Cone Medium".
 std::string library_name(const std::string& item);
+int library_tab_index(const std::string& item); // the library tab it's in (its order), for grouping pictures
 
 } // namespace el

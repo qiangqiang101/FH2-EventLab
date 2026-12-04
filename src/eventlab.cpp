@@ -392,6 +392,13 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          route_pad_probe();
                          reply_text(reply, size, "see platform.log");
                      }, nullptr);
+    api->add_command(g_mod, "checkmodels", "checkmodels [skip] [count]: testing: loads library objects' models in turn, to the log",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         int skip = 0, count = 0;
+                         std::sscanf(args ? args : "", "%d %d", &skip, &count);
+                         world_check_models(skip, count);
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
     api->add_command(g_mod, "survey", "survey: logs how the world's object slots are used",
                      [](void*, const char*, const char*, char* reply, size_t size) {
                          world_survey();

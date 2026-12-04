@@ -540,6 +540,7 @@ void frame(void* a) {
     if (!peek(mgr, off::kMgrPlayerPos, &g_player)) return;
     if (uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr)) refresh_catalog(table);
     if (g_want_survey.exchange(false)) survey(mgr);
+    check_frame(mgr);
     place_requests();
     keep_layout(mgr);
     teleport_frame();
@@ -623,6 +624,63 @@ void world_retire(std::vector<Prop>&& gone) {
 }
 
 void world_survey() { g_want_survey = true; }
+
+// ---- testing: every library object's model loaded, one after another (fh2mod EventLab checkmodels) -----------------
+struct ModelCheck {
+    std::string name;
+    int model     = -1;
+    DWORD started = 0;
+};
+std::mutex g_check_mu;
+std::vector<std::string> g_check_todo;
+std::vector<ModelCheck> g_check_now;
+int g_check_ok = 0, g_check_bad = 0;
+std::vector<std::string> g_check_failed;
+void world_check_models(int skip, int count) {
+    std::vector<std::string> names;
+    {
+        std::scoped_lock lk{g_cat_mu};
+        for (const CatalogItem& c : g_catalog) names.push_back(c.name);
+    }
+    for (const auto& [n, tab] : worldmodels_catalog()) names.push_back(n);
+    std::sort(names.begin(), names.end());
+    if (skip > 0) names.erase(names.begin(), names.begin() + std::min<size_t>(names.size(), static_cast<size_t>(skip)));
+    if (count > 0 && names.size() > static_cast<size_t>(count)) names.resize(static_cast<size_t>(count));
+    std::reverse(names.begin(), names.end());   // taken from the back: in order
+    std::scoped_lock lk{g_check_mu};
+    g_check_todo = names, g_check_now.clear(), g_check_ok = g_check_bad = 0, g_check_failed.clear();
+    logf("check: %zu library objects", names.size());
+}
+void check_frame(uint8_t* mgr) {
+    std::scoped_lock lk{g_check_mu};
+    if (g_check_todo.empty() && g_check_now.empty()) return;
+    uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr);
+    while (g_check_now.empty() && !g_check_todo.empty()) {   // one at a time
+        ModelCheck c;
+        c.name = g_check_todo.back();
+        g_check_todo.pop_back();
+        c.model = world_model_of(c.name);
+        if (c.model < 0) {
+            const int def = catalog_def(c.name);
+            if (def >= 0 && table) c.model = reinterpret_cast<DefModelFn>(g_base + rva::kDefModel)(table, 0xFFFF0000u | static_cast<uint32_t>(def));
+        }
+        c.started = GetTickCount();
+        logf("check: %s (model %d)", c.name.c_str(), c.model);
+        g_check_now.push_back(c);
+    }
+    for (auto it = g_check_now.begin(); it != g_check_now.end();) {
+        if (it->model >= 0) worldmodels_model_ready(it->model, g_player, false);   // asked for (not kept)
+        const bool ready = worldmodels_model_in(it->model);
+        if (ready || GetTickCount() - it->started > 70000 || it->model < 0) {
+            if (ready) ++g_check_ok;
+            else ++g_check_bad, g_check_failed.push_back(it->name + " (model " + std::to_string(it->model) + ")"), logf("check: %s (model %d) didn't load", it->name.c_str(), it->model);
+            it = g_check_now.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (g_check_todo.empty() && g_check_now.empty()) logf("check: done: %d loaded, %d didn't", g_check_ok, g_check_bad);
+}
 
 bool world_place_at(const std::string& name, const float pos[3], float yaw, bool solid) {
     const float rot[3] = {yaw, 0, 0};

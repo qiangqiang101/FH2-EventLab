@@ -1,0 +1,13 @@
+FRA_OBJ_AppleOrchardFrameFront
+FRA_OBJ_Benches_Seaside
+FRA_OBJ_Chairs_Blue_Beach
+FRA_OBJ_PostBox_Yellow
+FRA_OBJ_Sign_Rect_Advert2
+GEN_OBJ_Flag_Sail_Yellow
+GEN_OBJ_Sign_ChevronBoard
+GEN_OBJ_Sign_NoEntrySign
+GEN_VEH_Abandoned_TruckTrailer_Flatbed
+ITA_SF_Warehouse_Barrel_Double
+model:542:8660
+model:542:8910
+model:542:7631

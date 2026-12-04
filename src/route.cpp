@@ -402,7 +402,9 @@ void redraw() {
     const Gate s = g_r.gates[0];
     std::memcpy(g_travel_to, s.pos, sizeof g_travel_to);
     g_travel_blueprint = false, g_travel_near = 60.f;
-    save_now("back to the start");
+    // not saved: the route being drawn is thrown away, and the event's saved one stays until a new one is finished (a
+    // redraw just after CREATE/CHOOSE ROUTE saved an empty route over the event's, its title with it); g_r, kept
+    // through the fast travel, has the start line to draw from
     if (editor_fast_travel(s.pos)) {
         stop("to the start line", true);
         g_travel_until = GetTickCount() + 120 * 1000;
@@ -687,7 +689,7 @@ void frame(void*) {
             logf("route: the fast travel didn't come back to the start line; route mode stays off");
         } else if (now - g_travel_from > 3000 && editor_hud_on_screen() && world_car_pose(pos, fwd)) {
             const float ex = pos[0] - g_travel_to[0], ez = pos[2] - g_travel_to[2];
-            if (ex * ex + ez * ez < g_travel_near * g_travel_near && take_saved()) {
+            if (ex * ex + ez * ez < g_travel_near * g_travel_near && (g_travel_blueprint ? take_saved() : !g_r.gates.empty())) {
                 g_travel_until = 0;
                 if (g_travel_blueprint) {   // EDIT BLUEPRINT: the event page under the Blueprint Builder
                     open_event();

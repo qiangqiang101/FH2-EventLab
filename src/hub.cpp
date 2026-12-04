@@ -626,10 +626,10 @@ void write_page() {
 
 // The route creator, the event page and the Blueprint Builder are drawn on the HUD layer: in a session without it
 // (the platform leaves it out after a session that crashed as the HUD page was written) they'd be unseen and take the pad.
-constexpr const char* kScreensOff = "EventLab's screens are off this session: the last session crashed, so the mod platform left out "
-                                    "the HUD layer to be safe. Restart the game to create or edit events.";
-constexpr const char* kEditOff    = "Enter Event: the game's own race on this route. Edit Event is back after a restart: the last "
-                                    "session crashed, so the mod platform left out EventLab's screens.";
+constexpr const char* kScreensOff = "EventLab's screens didn't load this session (the mod platform's HUD layer isn't in the game's HUD; "
+                                    "platform.log says why). Restart the game to create or edit events.";
+constexpr const char* kEditOff    = "Enter Event: the game's own race on this route. Edit Event comes back after a restart: EventLab's "
+                                    "screens didn't load this session.";
 
 // close_menus is API 12: an older platform's FH2ModApi ends before it.
 bool can_close_menus() {

@@ -187,14 +187,53 @@ std::string builder_top() {
 
 // The crosshair: a translucent ball with a dashed ring and a dot (a hand when an object's under it), the sphere
 // selection's ring, and the selection's markers.
+// The selected objects' outlines: triangles (a unit corner turned, stretched and turned again) and bars.
+std::string sel_highlight() {
+    std::string x = "<Canvas Opacity=\"" + N(nSelHi) + "\">";
+    for (int t = 0; t < kHiTris; ++t) {
+        const int b = hi_tri_n(t);
+        x += "<Path Data=\"M 0 0 L 100 0 L 0 100 Z\" Fill=\"#3836E836\"><Path.RenderTransform><TransformGroup><RotateTransform Angle=\"" + N(b) +
+             "\" /><ScaleTransform ScaleX=\"" + N(b + 1) + "\" ScaleY=\"" + N(b + 2) + "\" /><RotateTransform Angle=\"" + N(b + 3) +
+             "\" /><TranslateTransform X=\"" + N(b + 4) + "\" Y=\"" + N(b + 5) + "\" /></TransformGroup></Path.RenderTransform></Path>";
+    }
+    for (int e = 0; e < kHiEdges; ++e) {
+        const int sg = hi_edge_n(e);
+        x += "<Grid Width=\"1\" Height=\"3\">" + box("#FF36F036") +
+             "<Grid.RenderTransform><TransformGroup><TranslateTransform Y=\"-1.5\" X=\"0\" /><ScaleTransform ScaleX=\"" + N(sg + 2) +
+             "\" ScaleY=\"1\" /><RotateTransform Angle=\"" + N(sg + 3) + "\" /><TranslateTransform X=\"" + N(sg) + "\" Y=\"" + N(sg + 1) +
+             "\" /></TransformGroup></Grid.RenderTransform></Grid>";
+    }
+    return x + "</Canvas>";
+}
+
 std::string crosshair() {
-    std::string x = "<Canvas Opacity=\"" + N(nCross) + "\">";
+    std::string x = sel_highlight() + "<Canvas Opacity=\"" + N(nCross) + "\">";
+    // ORBIT CAM, as FH5's: a translucent ball, a dashed ring and a small ring on it
+    x += "<Canvas Opacity=\"" + N(nOrbit) + "\">";
     x += "<Ellipse Canvas.Left=\"885\" Canvas.Top=\"465\" Width=\"150\" Height=\"150\" Fill=\"#3A9EC9FF\" Opacity=\"" + N(nNoSelect) + "\" />";
     x += "<Ellipse Canvas.Left=\"885\" Canvas.Top=\"465\" Width=\"150\" Height=\"150\" Fill=\"#3A7CFF8E\" Opacity=\"" + N(nSelect) + "\" />";
     x += "<Ellipse Canvas.Left=\"918\" Canvas.Top=\"498\" Width=\"84\" Height=\"84\" Stroke=\"#E6FFFFFF\" StrokeThickness=\"3\" StrokeDashArray=\"2 1.5\" />";
     x += "<Ellipse Canvas.Left=\"989\" Canvas.Top=\"490\" Width=\"16\" Height=\"16\" Stroke=\"" + std::string(kOrange) + "\" StrokeThickness=\"3\" />";
+    x += "</Canvas>";
+    // FREE CAM: a plain ring
+    x += "<Ellipse Canvas.Left=\"898\" Canvas.Top=\"478\" Width=\"124\" Height=\"124\" Stroke=\"#E6FFFFFF\" StrokeThickness=\"4\" Opacity=\"" +
+         N(nNoOrbit) + "\" />";
     x += "<Ellipse Canvas.Left=\"953\" Canvas.Top=\"533\" Width=\"14\" Height=\"14\" Fill=\"#F2FFFFFF\" Opacity=\"" + N(nNoHand) + "\" />";
     // a hand: palm and four fingers, and the thumb
+    // orange corners round the object under the crosshair (its box on screen), as a frame picks out a tile
+    {
+        auto corner = [&](int xi, int yi, const char* data) {
+            return "<Path Data=\"" + std::string(data) + "\" Stroke=\"" + kOrange + "\" StrokeThickness=\"4\" Opacity=\"" + N(nHover) +
+                   "\"><Path.RenderTransform><TranslateTransform X=\"" + N(nHoverBox0 + xi) + "\" Y=\"" + N(nHoverBox0 + yi) +
+                   "\" /></Path.RenderTransform></Path>";
+        };
+        x += corner(0, 1, "M 0 22 L 0 0 L 22 0") + corner(2, 1, "M -22 0 L 0 0 L 0 22") + corner(0, 3, "M 0 -22 L 0 0 L 22 0") +
+             corner(2, 3, "M -22 0 L 0 0 L 0 -22");
+    }
+    // the name of the object under the crosshair, on a dark tag under it: what A, X or Y will act on
+    x += "<Grid Canvas.Left=\"660\" Canvas.Top=\"622\" Width=\"600\" Opacity=\"" + N(nHover) + "\"><Border HorizontalAlignment=\"Center\">" +
+         "<Grid>" + box("#CC101418") + text("A_Style_FZTextBlock_HudSmall", kWhite, T(tHover), "Margin=\"12,4,12,4\" HorizontalAlignment=\"Center\"") +
+         "</Grid></Border></Grid>";
     x += "<Path Canvas.Left=\"945\" Canvas.Top=\"522\" Fill=\"#F2FFFFFF\" Opacity=\"" + N(nHand) +
          "\" Data=\"M 4 14 L 4 4 L 6 2 L 8 4 L 8 12 L 9 12 L 9 2 L 11 0 L 13 2 L 13 12 L 14 12 L 14 3 L 16 1 L 18 3 L 18 13 L 19 13 L 19 6 "
          "L 21 4 L 23 6 L 23 22 L 20 29 L 14 32 L 8 31 L 5 27 L 0 19 L 1 16 L 4 17 Z\" />";
@@ -263,7 +302,11 @@ std::string library() {
              (end ? " Opacity=\"" + N(nLibEdge) + "\"" : std::string()) + ">" +
              (cur ? "<Grid.RenderTransform><ScaleTransform ScaleX=\"1.06\" ScaleY=\"1.1\" /></Grid.RenderTransform>" : std::string()) +
              "<Grid Opacity=\"" + N(nTileOp0 + i) + "\">" + box(cur ? kTile : kLight) +
-             "<Grid Opacity=\"" + N(nTilePic0 + i) + "\"><local:FZMaterial ImageSource=\"" + T(tTilePic0 + i) + "\" Margin=\"8,6,8,30\" />" +
+             "<Grid Opacity=\"" + N(nTilePic0 + i) + "\"><Grid Width=\"" + num(192 * kTilePicScale) + "\" Height=\"" + num(152 * kTilePicScale) +
+             "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Top\" Margin=\"0,4,0,0\" ClipToBounds=\"True\"><local:FZMaterial ImageSource=\"" +
+             T(tTilePic0 + i) + "\" Stretch=\"Fill\" Width=\"" + num(1920 * kTilePicScale) + "\" Height=\"" + num(1824 * kTilePicScale) +
+             "\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><local:FZMaterial.RenderTransform><TranslateTransform X=\"" + N(nTileCellX0 + i) +
+             "\" Y=\"" + N(nTileCellY0 + i) + "\" /></local:FZMaterial.RenderTransform></local:FZMaterial></Grid>" +
              text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
                   "HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" Margin=\"8,0,8,6\"") + "</Grid>" +
              text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
@@ -460,6 +503,12 @@ void set_n(int i, float v) {
     std::scoped_lock lk{g_mu};
     if (g_n[i] != v) g_n[i] = v, g_n_dirty = true;
 }
+void set_n_fine(int i, float v) {
+    if (i < 0 || i >= kNumbers) return;
+    v = std::round(v * 10000) / 10000;
+    std::scoped_lock lk{g_mu};
+    if (g_n[i] != v) g_n[i] = v, g_n_dirty = true;
+}
 void set_t(int i, const std::string& s) {
     if (i < 0 || i >= kTexts) return;
     std::scoped_lock lk{g_mu};
@@ -491,7 +540,8 @@ void set_help(std::initializer_list<int> items) {
 }
 void clear() {
     std::scoped_lock lk{g_mu};
-    for (int i : {nTop, nLib, nDlg, nList, nRoute, nTipLib, nTipClone, nHelp, nCross, nSphere, nHelpX, nSave, nTipGate, nToast, nCamMode, nOutline, nEvent})
+    for (int i : {nTop, nLib, nDlg, nList, nRoute, nTipLib, nTipClone, nHelp, nCross, nSphere, nHelpX, nSave, nTipGate, nToast, nCamMode, nOutline, nEvent,
+                  nSelHi})
         g_n[i] = 0;
     for (int i = 0; i < kMarks; ++i) g_n[2 * i] = -200, g_n[2 * i + 1] = -200;
     g_n_dirty = true;

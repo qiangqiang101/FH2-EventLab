@@ -133,6 +133,8 @@ struct ZoneLoad {
     int zone    = -1;
     int state   = 0;     // 0 wanted, 1 its zone's in, 2 the model's in (textures get a moment)
     DWORD since = 0;
+    bool pin    = true;  // kept loaded once it's in (a test's check only looks)
+    int given   = -1;    // the zone to load it from, known (model_zones.tsv), not looked up from `at`
 };
 std::mutex g_zl_mu;
 std::vector<ZoneLoad> g_zl;
@@ -152,7 +154,7 @@ void zone_step(void* a) {
         bool done   = false;
         if (z.state == 0 && active < 3) {
             void* pvs = peek_or<void*>(tp, 0xF7E0, nullptr);
-            z.zone    = pvs ? reinterpret_cast<int (*)(void*, float, float)>(g_base + 0x1889D20)(pvs, z.at[0], z.at[2]) : -1;
+            z.zone    = z.given >= 0 ? z.given : pvs ? reinterpret_cast<int (*)(void*, float, float)>(g_base + 0x1889D20)(pvs, z.at[0], z.at[2]) : -1;
             if (z.zone < 0) {
                 logf("wm: world model %d: no zone at its original (%.0f, %.0f)", z.model, z.at[0], z.at[2]);
                 done = true;
@@ -164,10 +166,10 @@ void zone_step(void* a) {
         } else if (z.state == 1 && model_ready(tp, z.model)) {
             z.state = 2, z.since = now;
         } else if (z.state == 2 && now - z.since > 4000) {   // its textures have had a moment
-            pin_model(tp, z.model);
+            if (z.pin) pin_model(tp, z.model);
             done = true;
         }
-        if (z.state >= 1 && !done && now - z.since > 30000) {
+        if (z.state >= 1 && !done && now - z.since > 60000) {
             logf("wm: world model %d didn't load (zone %d)", z.model, z.zone);
             done = true;
         }
@@ -187,6 +189,26 @@ void d_tp_update(uint8_t* tp, void* a, void* b, void* c) {
     }
     if (any) call_guarded(zone_step, tp);
 }
+// A zone each library object's model is listed in (tools/prop_pictures zones + propzones.py, from the track's pvsz
+// files: their placements, or a template bundling the model): fh2-mods\EventLab\model_zones.tsv. Many models' one
+// placement is a template's, with no position (0, 0), placed by the game's procedural templates: only the zones know.
+std::map<int, int> g_model_zone;
+bool g_model_zone_read = false;
+int listed_zone(int model) {
+    if (!g_model_zone_read) {
+        g_model_zone_read = true;
+        if (FILE* f = std::fopen((eventlab_folder("") + "\\model_zones.tsv").c_str(), "rb")) {
+            int m, z;
+            char kind[32];
+            while (std::fscanf(f, "%d %d %31s", &m, &z, kind) == 3) g_model_zone[m] = z;
+            std::fclose(f);
+        }
+        logf("wm: %zu models' zones", g_model_zone.size());
+    }
+    auto it = g_model_zone.find(model);
+    return it == g_model_zone.end() ? -1 : it->second;
+}
+
 // whether a model's being loaded from its zone (the zone step pins it, once its textures have had a moment)
 bool zone_loading(int model) {
     std::scoped_lock lk{g_zl_mu};
@@ -195,12 +217,14 @@ bool zone_loading(int model) {
     return false;
 }
 // (the world update) a far copy's model wanted: once a session
-void want_model(int model, const float at[3]) {
+void want_model(int model, const float at[3], bool pin = true, int zone = -1) {
     std::scoped_lock lk{g_zl_mu};
     if (std::find(g_zl_asked.begin(), g_zl_asked.end(), model) != g_zl_asked.end()) return;
     g_zl_asked.push_back(model);
     ZoneLoad z;
     z.model = model;
+    z.pin   = pin;
+    z.given = zone;
     std::memcpy(z.at, at, sizeof z.at);
     g_zl.push_back(z);
 }
@@ -469,7 +493,10 @@ void rebuild_if_changed() {
             if (model < 0 || zone_loading(model) || pin_model(tp, model)) continue;
             int track = 0, m = -1;
             parse_name(p.name, &track, &m);
-            if (float at[3]; original_at(tp, track, m, at)) want_model(model, at);
+            if (const int zone = listed_zone(m); zone >= 0) {
+                const float none[3] = {};
+                want_model(model, none, true, zone);
+            } else if (float at[3]; original_at(tp, track, m, at)) want_model(model, at);
         }
     if (sig == g_built_sig) return;
     g_built_sig = sig;
@@ -817,6 +844,12 @@ std::vector<std::pair<std::string, std::string>> worldmodels_catalog() {
     for (const auto& [n, m] : g_catalog) out.push_back({"model:542:" + std::to_string(n), m.tab});
     return out;
 }
+std::string worldmodels_tab(const std::string& name) {
+    int track = 0, model = -1;
+    if (!parse_name(name, &track, &model)) return "";
+    const CatalogModel* c = catalog_of(track, model);
+    return c ? c->tab : "";
+}
 std::string worldmodels_display(const std::string& name) {
     int track = 0, model = -1;
     if (!parse_name(name, &track, &model)) return "";
@@ -835,7 +868,8 @@ bool worldmodels_extent(const std::string& name, float half[3], float centre[3])
     if (!parse_name(name, &track, &model)) return false;
     auto sh = shape_of(track, model);
     if (!sh) return false;
-    for (int k = 0; k < 3; ++k) half[k] = sh->box.half[k], centre[k] = sh->box.centre[k];
+    if (half && centre)
+        for (int k = 0; k < 3; ++k) half[k] = sh->box.half[k], centre[k] = sh->box.centre[k];
     return true;
 }
 
@@ -855,19 +889,25 @@ bool worldmodels_ready(const std::string& name) {
     uint8_t* tp = g_tp.load();
     if (!tp || track != current_track()) return false;
     if (model_loaded(tp, model)) return true;
-    if (!zone_loading(model))
-        if (float at[3]; original_at(tp, track, model, at)) want_model(model, at);
+    if (!zone_loading(model)) {
+        if (const int zone = listed_zone(model); zone >= 0) {
+            const float none[3] = {};
+            want_model(model, none, true, zone);
+        } else if (float at[3]; original_at(tp, track, model, at)) {
+            want_model(model, at);
+        }
+    }
     return false;
 }
 
 // Any model (a breakable prop's too): loaded and kept loaded, or false while it's being loaded from the zone of the
 // nearest place the map uses it (tested: a barrel made at the airport, where no barrel is loaded, drew nothing at any
 // height, though its physics was there).
-bool worldmodels_model_ready(int model, const float around[3]) {
+bool worldmodels_model_ready(int model, const float around[3], bool pin) {
     uint8_t* tp = g_tp.load();
     if (!tp || model < 0) return true;   // nothing known: as before
     if (model_ready(tp, model)) {
-        pin_model(tp, model);
+        if (pin) pin_model(tp, model);
         return true;
     }
     if (zone_loading(model)) return false;
@@ -875,19 +915,51 @@ bool worldmodels_model_ready(int model, const float around[3]) {
         std::scoped_lock lk{g_zl_mu};
         if (std::find(g_zl_asked.begin(), g_zl_asked.end(), model) != g_zl_asked.end()) return true;   // tried: as it is
     }
+    {
+        std::scoped_lock lk{g_zl_mu};
+        if (std::find(g_zl_asked.begin(), g_zl_asked.end(), model) != g_zl_asked.end()) return true;
+    }
+    if (const int zone = listed_zone(model); zone >= 0) {
+        const float none[3] = {};
+        want_model(model, none, pin, zone);
+        return false;
+    }
     const Table r = table(tp, 0xFB78);
     float best = 1e30f, at[3] = {};
+    int uses = 0, zero = 0;
     for (size_t i = 0; i < r.count; ++i) {
         uint8_t* e = r.first + i * 0x70;
         if (static_cast<int>(peek_or<uint32_t>(e, 0x10, 0xFFFFFFFF)) != model) continue;
+        ++uses;
         float pos[3];
         if (!peek(e, 0x38, &pos)) continue;
+        if (std::fabs(pos[0]) < 1 && std::fabs(pos[2]) < 1) {   // no position of its own here
+            if (zero++ < 2) {
+                float w[16];
+                std::string row;
+                for (int k = 0; k < 16 && peek(e, k * 4, &w[k]); ++k) row += " " + std::to_string(w[k]);
+                char b[64];
+                std::snprintf(b, sizeof b, "wm: model %d placement %zu at 0,0:", model, i);
+                logf("%s%s", b, row.c_str());
+            }
+            continue;
+        }
         const float d = (pos[0] - around[0]) * (pos[0] - around[0]) + (pos[2] - around[2]) * (pos[2] - around[2]);
         if (d < best) best = d, std::memcpy(at, pos, sizeof at);
     }
-    if (best > 1e29f) return true;   // the map doesn't place it anywhere: nothing to load it from
-    want_model(model, at);
+    if (best > 1e29f) {   // the map doesn't place it anywhere: nothing to load it from
+        logf("wm: model %d: %d placements, %d of them at 0,0; nowhere to load it from", model, uses, zero);
+        std::scoped_lock lk{g_zl_mu};
+        g_zl_asked.push_back(model);   // once
+        return true;
+    }
+    want_model(model, at, pin);
     return false;
+}
+
+bool worldmodels_model_in(int model) {
+    uint8_t* tp = g_tp.load();
+    return tp && model >= 0 && model_ready(tp, model);
 }
 
 bool worldmodels_loaded(const std::string& name) {

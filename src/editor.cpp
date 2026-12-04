@@ -633,12 +633,124 @@ bool attach(const std::string& name, float at[3], float* yaw) {
     return true;
 }
 
+// A world model's attachment nodes, as FH5's: the middle of the top edge of each of its four sides, in 3D (its pitch
+// and roll count), so a piece goes on any side of another (a ramp on a platform's side as well as its end) and a line
+// of pieces carries on up a slope. The held piece keeps the way it's turned, put square to the other (the nearest 90
+// degrees); left flat (no pitch or roll of its own) it takes the other's slope. Its side facing the other's goes on
+// the node: top edge on top edge. An end that's taken already goes on down the line.
+namespace {
+float dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+// rows (rot_matrix's: right, up, forward in the world) back to yaw, pitch, roll
+void rows_to_ypr(const float m[3][3], float ypr[3]) {
+    const float d = 180.f / 3.14159265f;
+    const float* f = m[2];
+    ypr[1]         = std::asin(std::clamp(f[1], -1.f, 1.f)) * d;
+    ypr[0]         = std::atan2(f[0], f[2]) * d;
+    const float cy = std::cos(ypr[0] / d), sy = std::sin(ypr[0] / d);
+    const float r0[3] = {cy, 0, -sy};
+    const float u0[3] = {f[1] * r0[2] - f[2] * r0[1], f[2] * r0[0] - f[0] * r0[2], f[0] * r0[1] - f[1] * r0[0]};
+    ypr[2]            = std::atan2(dot3(m[0], u0), dot3(m[0], r0)) * d;
+    for (int k = 0; k < 3; ++k) ypr[k] = wrap360(ypr[k]);
+}
+// a box's node on its side along local axis `a` (0 right, 2 forward), `s` +1 or -1: in the world, from `pos`
+void box_node(const float pos[3], const float m[3][3], const float half[3], const float centre[3], int a, float s, float out[3]) {
+    float local[3] = {centre[0], centre[1] + half[1], centre[2]};
+    local[a] += s * half[a];
+    for (int k = 0; k < 3; ++k) out[k] = pos[k] + m[0][k] * local[0] + m[1][k] * local[1] + m[2][k] * local[2];
+}
+}   // namespace
+
+bool attach_box(const std::string& name, const float cursor[3], const float rot_in[3], float out_pos[3], float out_rot[3]) {
+    const float held_rot[3] = {rot_in[0], rot_in[1], rot_in[2]};   // out_rot may be the same
+    auto wrap180 = [](float x) { return wrap360(x + 180.f) - 180.f; };
+    float hh[3], hc[3];
+    if (!worldmodels_extent(name, hh, hc)) return false;
+    const auto poses = world_poses();
+    // the nearest snappable world model, by how far the cursor is outside its box (across the ground)
+    int best = -1;
+    float best_d = std::max(hh[0], hh[2]) + 2.f;
+    for (size_t i = 0; i < poses.size(); ++i) {
+        float ph[3], pc[3];
+        if (!snappable(poses[i].name) || !worldmodels_extent(poses[i].name, ph, pc)) continue;
+        float m[3][3];
+        rot_matrix(poses[i].rot, m);
+        const float r[3] = {cursor[0] - poses[i].pos[0], cursor[1] - poses[i].pos[1], cursor[2] - poses[i].pos[2]};
+        const float lx = std::max(0.f, std::fabs(dot3(r, m[0]) - pc[0]) - ph[0]), lz = std::max(0.f, std::fabs(dot3(r, m[2]) - pc[2]) - ph[2]);
+        const float d = std::hypot(lx, lz);
+        if (d < best_d) best = static_cast<int>(i), best_d = d;
+    }
+    if (best < 0) return false;
+    const PropPose* p = &poses[static_cast<size_t>(best)];
+    float ph[3], pc[3], pm[3][3];
+    worldmodels_extent(p->name, ph, pc);
+    rot_matrix(p->rot, pm);
+    // its side: the one the cursor's furthest out of, for the box's size
+    const float r[3] = {cursor[0] - p->pos[0], cursor[1] - p->pos[1], cursor[2] - p->pos[2]};
+    const float ux = (dot3(r, pm[0]) - pc[0]) / std::max(0.1f, ph[0]), uz = (dot3(r, pm[2]) - pc[2]) / std::max(0.1f, ph[2]);
+    int a         = std::fabs(ux) > std::fabs(uz) ? 0 : 2;
+    float s       = (a == 0 ? ux : uz) >= 0 ? 1.f : -1.f;
+    float dir[3];   // the way out of that side, in the world: the line goes on this way
+    for (int k = 0; k < 3; ++k) dir[k] = s * pm[a][k];
+    for (int step = 0; step < 100; ++step) {
+        // the held piece's turn: square to this one's
+        const float quarter = std::round((held_rot[0] - p->rot[0]) / 90.f);
+        float hm[3][3];
+        if (std::fabs(wrap180(held_rot[1])) < 0.5f && std::fabs(wrap180(held_rot[2])) < 0.5f) {
+            const float t = quarter * 1.5707963f, c = std::cos(t), sn = std::sin(t);   // turned about this one's up
+            for (int k = 0; k < 3; ++k) {
+                hm[0][k] = c * pm[0][k] - sn * pm[2][k];
+                hm[1][k] = pm[1][k];
+                hm[2][k] = sn * pm[0][k] + c * pm[2][k];
+            }
+        } else {
+            const float ypr[3] = {wrap360(p->rot[0] + quarter * 90.f), held_rot[1], held_rot[2]};
+            rot_matrix(ypr, hm);
+        }
+        // this one's node, and the held piece's side facing back at it
+        float node[3];
+        box_node(p->pos, pm, ph, pc, a, s, node);
+        int b    = 0;
+        float t  = 1, most = -2;
+        for (int ax : {0, 2})
+            for (float sg : {1.f, -1.f}) {
+                const float facing = -sg * dot3(hm[ax], dir);
+                if (facing > most) most = facing, b = ax, t = sg;
+            }
+        const float zero[3] = {};
+        float hnode[3];
+        box_node(zero, hm, hh, hc, b, t, hnode);
+        for (int k = 0; k < 3; ++k) out_pos[k] = node[k] - hnode[k];
+        rows_to_ypr(hm, out_rot);
+        // an end that's taken: on down the line, from the piece there
+        const PropPose* taken = nullptr;
+        for (const PropPose& q : poses)
+            if (&q != p && std::fabs(q.pos[0] - out_pos[0]) < 0.5f && std::fabs(q.pos[1] - out_pos[1]) < 0.5f &&
+                std::fabs(q.pos[2] - out_pos[2]) < 0.5f && worldmodels_extent(q.name, ph, pc))
+                taken = &q;
+        if (!taken) return true;
+        p = taken;
+        worldmodels_extent(p->name, ph, pc);
+        rot_matrix(p->rot, pm);
+        float most2 = -2;   // its side facing on down the line
+        for (int ax : {0, 2})
+            for (float sg : {1.f, -1.f})
+                if (const float f = sg * dot3(pm[ax], dir); f > most2) most2 = f, a = ax, s = sg;
+        for (int k = 0; k < 3; ++k) dir[k] = s * pm[a][k];
+    }
+    return true;
+}
+
 // The held parts where they'd go now (the cursor, snapped), or none without the ground.
 std::vector<GhostPart> held_now(const Cursor& cur) {
     const Edit& e = g_edit;
     if (!e.held.on || !cur.hit) return {};
     float at[3] = {cur.pos[0], cur.pos[1], cur.pos[2]};
     std::vector<GhostPart> parts = held_parts_at(e.held, at);
+    float ext[3], ctr[3];
+    if (e.nodes && parts.size() == 1 && snappable(parts[0].name) && worldmodels_extent(parts[0].name, ext, ctr)) {
+        attach_box(parts[0].name, cur.pos, parts[0].rot, parts[0].pos, parts[0].rot);   // a world model: its nodes, or as it is
+        return parts;
+    }
     if (e.nodes && parts.size() == 1 && snappable(parts[0].name)) {
         float p[3] = {cur.pos[0], cur.pos[1], cur.pos[2]}, yaw = parts[0].rot[0];
         if (attach(parts[0].name, p, &yaw)) {
@@ -1046,10 +1158,16 @@ void library_frame(uint16_t press, uint16_t held) {
         }
         ui::set_n(ui::nTileOp0 + i, have ? 1.f : 0.35f);
         // its picture (rendered from the prop's model: art.cpp), or its name alone
-        const std::string pic = have ? art_prop_picture(items[static_cast<size_t>(k)]) : "";
-        if (!pic.empty()) ui::set_t(ui::tTilePic0 + i, pic);
-        ui::set_n(ui::nTilePic0 + i, pic.empty() ? 0.f : 1.f);
-        ui::set_n(ui::nTileName0 + i, pic.empty() ? 1.f : 0.f);
+        std::string atlas;
+        int col = 0, row = 0;
+        const bool pic = have && art_prop_cell(items[static_cast<size_t>(k)], &atlas, &col, &row);
+        if (pic) {
+            ui::set_t(ui::tTilePic0 + i, atlas);
+            ui::set_n(ui::nTileCellX0 + i, -col * kCellW * ui::kTilePicScale);
+            ui::set_n(ui::nTileCellY0 + i, -row * kCellH * ui::kTilePicScale);
+        }
+        ui::set_n(ui::nTilePic0 + i, pic ? 1.f : 0.f);
+        ui::set_n(ui::nTileName0 + i, pic ? 0.f : 1.f);
     }
     std::string tag = library_name(items[static_cast<size_t>(e.item)]);
     for (char& ch : tag) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
@@ -1175,6 +1293,105 @@ bool project(const Pose& p, float fov, const float w[3], float* sx, float* sy) {
     return *sx > -50 && *sx < 1970 && *sy > -50 && *sy < 1130;
 }
 
+// An object's box (its world model's, or one round its radius) as its outline on screen: the box's edges cut where they
+// pass behind the camera, projected, their convex hull, cut to a little past the screen. Empty when it's all behind.
+using Pt = std::pair<float, float>;
+std::vector<Pt> screen_hull(const Pose& p, float fov, const PropPose& pp) {
+    float half[3], centre[3];
+    if (!worldmodels_extent(pp.name, half, centre)) {
+        const float rr = std::clamp(world_prop_radius(pp.name), 0.3f, 12.f);
+        half[0] = half[2] = rr * 0.75f, half[1] = rr * 0.75f, centre[0] = centre[2] = 0, centre[1] = rr * 0.75f;
+    }
+    float rows[3][3];
+    rot_matrix(pp.rot, rows);
+    float cam[8][3];   // the corners from the camera: right, up, ahead
+    for (int c = 0; c < 8; ++c) {
+        float w[3];
+        for (int k = 0; k < 3; ++k) {
+            w[k] = pp.pos[k] - p.pos[k];
+            for (int a = 0; a < 3; ++a) w[k] += rows[a][k] * (centre[a] + half[a] * ((c >> a) & 1 ? 1.f : -1.f));
+        }
+        cam[c][0] = w[0] * p.right[0] + w[1] * p.right[1] + w[2] * p.right[2];
+        cam[c][1] = w[0] * p.up[0] + w[1] * p.up[1] + w[2] * p.up[2];
+        cam[c][2] = w[0] * p.fwd[0] + w[1] * p.fwd[1] + w[2] * p.fwd[2];
+    }
+    static const bool horizontal = ini_string("Editor", "FovAxis", "v") == "h";
+    const float scale = (horizontal ? 960.f : 540.f) / std::tan(fov * 0.5f);
+    constexpr float kNear = 0.3f;
+    std::vector<Pt> pts;
+    auto put = [&](const float* v) { pts.emplace_back(960 + v[0] / v[2] * scale, 540 - v[1] / v[2] * scale); };
+    for (int c = 0; c < 8; ++c) {
+        if (cam[c][2] >= kNear) put(cam[c]);
+        for (int a = 0; a < 3; ++a) {   // each edge once, from its corner with that bit clear
+            const int d = c | (1 << a);
+            if (d == c || (cam[c][2] >= kNear) == (cam[d][2] >= kNear)) continue;
+            const float t = (kNear - cam[c][2]) / (cam[d][2] - cam[c][2]);
+            float v[3];
+            for (int k = 0; k < 3; ++k) v[k] = cam[c][k] + (cam[d][k] - cam[c][k]) * t;
+            put(v);
+        }
+    }
+    if (pts.size() < 3) return {};
+    std::sort(pts.begin(), pts.end());
+    std::vector<Pt> h(2 * pts.size());
+    size_t k = 0;
+    auto cross = [](const Pt& o, const Pt& a, const Pt& b) {
+        return (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first);
+    };
+    for (size_t i = 0; i < pts.size(); ++i) {
+        while (k >= 2 && cross(h[k - 2], h[k - 1], pts[i]) <= 0) --k;
+        h[k++] = pts[i];
+    }
+    for (size_t i = pts.size() - 1, lo = k + 1; i-- > 0;) {
+        while (k >= lo && cross(h[k - 2], h[k - 1], pts[i]) <= 0) --k;
+        h[k++] = pts[i];
+    }
+    h.resize(k > 0 ? k - 1 : 0);
+    // cut to a box a little past the screen, so the bars and triangles stay a sensible size
+    const float lim[4] = {-300, -300, 2220, 1380};
+    for (int side = 0; side < 4 && h.size() >= 3; ++side) {
+        auto in = [&](const Pt& q) {
+            const float v = side % 2 ? q.second : q.first;
+            return side < 2 ? v >= lim[side] : v <= lim[side];
+        };
+        std::vector<Pt> out;
+        for (size_t i = 0; i < h.size(); ++i) {
+            const Pt& a = h[i];
+            const Pt& b = h[(i + 1) % h.size()];
+            if (in(a)) out.push_back(a);
+            if (in(a) != in(b)) {
+                const float av = side % 2 ? a.second : a.first, bv = side % 2 ? b.second : b.first;
+                const float t  = (lim[side] - av) / (bv - av);
+                out.emplace_back(a.first + (b.first - a.first) * t, a.second + (b.second - a.second) * t);
+            }
+        }
+        h = std::move(out);
+    }
+    if (h.size() < 3) return {};
+    return h;
+}
+
+// One of the outlines' triangles: the corner (0,0) (100,0) (0,100) onto a, b, c as turn, stretch, turn (the 2 x 2
+// matrix's singular value decomposition) and a move.
+void hi_tri(int t, const Pt& a, const Pt& b, const Pt& c) {
+    const int n     = ui::hi_tri_n(t);
+    const float m00 = b.first - a.first, m01 = c.first - a.first, m10 = b.second - a.second, m11 = c.second - a.second;
+    const float E = (m00 + m11) / 2, F = (m00 - m11) / 2, G = (m10 + m01) / 2, H = (m10 - m01) / 2;
+    const float Q = std::hypot(E, H), R = std::hypot(F, G);
+    const float a1 = std::atan2(G, F), a2 = std::atan2(H, E);
+    ui::set_n(n, (a2 - a1) / 2 * 57.29578f), ui::set_n_fine(n + 1, (Q + R) / 100), ui::set_n_fine(n + 2, (Q - R) / 100), ui::set_n(n + 3, (a2 + a1) / 2 * 57.29578f);
+    ui::set_n(n + 4, a.first), ui::set_n(n + 5, a.second);
+}
+// One of the outlines' bars, from a to b (a bar's half width past each end, so the corners meet).
+void hi_edge(int e, const Pt& a, const Pt& b) {
+    const int n     = ui::hi_edge_n(e);
+    const float len = std::hypot(b.first - a.first, b.second - a.second);
+    if (len < 0.5f) return ui::set_n(n + 2, 0);
+    const float ux = (b.first - a.first) / len, uy = (b.second - a.second) / len;
+    ui::set_n(n, a.first - ux * 1.5f), ui::set_n(n + 1, a.second - uy * 1.5f), ui::set_n(n + 2, len + 3);
+    ui::set_n(n + 3, std::atan2(uy, ux) * 57.29578f);
+}
+
 // The Blueprint Builder's HUD, each frame (only what changed reaches the game).
 void draw(const Pose& pose) {
     Edit& e = g_edit;
@@ -1199,13 +1416,90 @@ void draw(const Pose& pose) {
     if (e.held.on) ui::set_t(ui::tCard, card_for(e.held));
     const bool hover = cur.hover >= 0 && !e.held.on;
     ui::set_shown(ui::nHand, ui::nNoHand, hover);
+    {   // its name under the crosshair, so it's clear which one A, X or Y takes
+        std::string name;
+        if (hover) {
+            const auto poses = world_poses();
+            if (static_cast<size_t>(cur.hover) < poses.size()) name = library_name(poses[static_cast<size_t>(cur.hover)].name);
+        }
+        ui::set_t(ui::tHover, name);
+        ui::set_n(ui::nHover, name.empty() ? 0.f : 1.f);
+    }
     // the selection's markers
     const auto poses = world_poses();
     const float fov  = g_last_fov.load();
-    int m            = 0;
+    {   // the hovered object's box on screen: its 8 corners projected, their extent
+        float l = 1e9f, t = 1e9f, r = -1e9f, b = -1e9f;
+        if (hover && static_cast<size_t>(cur.hover) < poses.size()) {
+            const PropPose& pp = poses[static_cast<size_t>(cur.hover)];
+            float half[3], centre[3];
+            if (!worldmodels_extent(pp.name, half, centre)) {
+                const float rr = std::clamp(world_prop_radius(pp.name), 0.3f, 12.f);
+                half[0] = half[2] = rr * 0.75f, half[1] = rr * 0.75f, centre[0] = centre[2] = 0, centre[1] = rr * 0.75f;
+            }
+            float rows[3][3];
+            rot_matrix(pp.rot, rows);
+            for (int c = 0; c < 8; ++c) {
+                float w[3];
+                for (int k = 0; k < 3; ++k) {
+                    w[k] = pp.pos[k];
+                    for (int a = 0; a < 3; ++a) w[k] += rows[a][k] * (centre[a] + half[a] * ((c >> a) & 1 ? 1.f : -1.f));
+                }
+                float sx, sy;
+                if (!project(pose, fov, w, &sx, &sy)) continue;
+                l = std::min(l, sx), r = std::max(r, sx), t = std::min(t, sy), b = std::max(b, sy);
+            }
+        }
+        if (r < l) l = r = t = b = -200;
+        l = std::clamp(l, -200.f, 2120.f), r = std::clamp(r, -200.f, 2120.f), t = std::clamp(t, -200.f, 1280.f), b = std::clamp(b, -200.f, 1280.f);
+        ui::set_n(ui::nHoverBox0, std::round(l)), ui::set_n(ui::nHoverBox0 + 1, std::round(t));
+        ui::set_n(ui::nHoverBox0 + 2, std::round(r)), ui::set_n(ui::nHoverBox0 + 3, std::round(b));
+    }
+    // the selected objects' outlines, as FH5's green ones: the nearest the crosshair first, while the bars and triangles
+    // last; a marker for the rest
+    ui::set_n(ui::nSelHi, world ? 1.f : 0.f);
+    if (world) ui::set_n(ui::nOutline, 0);   // the route outline's slots are the outlines' here
+    std::vector<int> outlined;
+    {
+        struct Shape {
+            int i;
+            std::vector<Pt> h;
+            float d;
+        };
+        std::vector<Shape> shapes;
+        for (const int i : e.sel) {
+            if (!world || i < 0 || static_cast<size_t>(i) >= poses.size() || !(fov > 0.01f)) continue;
+            Shape s{i, screen_hull(pose, fov, poses[static_cast<size_t>(i)]), 0};
+            if (s.h.empty()) continue;
+            float cx = 0, cy = 0;
+            for (const Pt& q : s.h) cx += q.first, cy += q.second;
+            cx /= static_cast<float>(s.h.size()), cy /= static_cast<float>(s.h.size());
+            s.d = (cx - 960) * (cx - 960) + (cy - 540) * (cy - 540);
+            shapes.push_back(std::move(s));
+        }
+        std::sort(shapes.begin(), shapes.end(), [](const Shape& a, const Shape& b) { return a.d < b.d; });
+        int edges = 0, tris = 0;
+        for (const Shape& s : shapes) {
+            const auto& h = s.h;
+            const int n   = static_cast<int>(h.size());
+            if (edges + n > ui::kHiEdges) continue;
+            for (int j = 0; j < n; ++j) hi_edge(edges++, h[static_cast<size_t>(j)], h[static_cast<size_t>((j + 1) % n)]);
+            if (tris + n - 2 <= ui::kHiTris)
+                for (int j = 1; j + 1 < n; ++j) hi_tri(tris++, h[0], h[static_cast<size_t>(j)], h[static_cast<size_t>(j + 1)]);
+            outlined.push_back(s.i);
+        }
+        for (; edges < ui::kHiEdges; ++edges) ui::set_n(ui::hi_edge_n(edges) + 2, 0);
+        // the rest off screen, small: a triangle drawn at no size at all isn't drawn again when it's given one
+        for (; tris < ui::kHiTris; ++tris) {
+            const int n = ui::hi_tri_n(tris);
+            ui::set_n_fine(n + 1, 0.01f), ui::set_n_fine(n + 2, 0.01f), ui::set_n(n + 4, -500), ui::set_n(n + 5, -500);
+        }
+    }
+    int m = 0;
     for (size_t k = 0; k < e.sel.size() && m < ui::kMarks; ++k) {
         const int i = e.sel[k];
         if (i < 0 || static_cast<size_t>(i) >= poses.size()) continue;
+        if (std::find(outlined.begin(), outlined.end(), i) != outlined.end()) continue;
         float x, y;
         if (!project(pose, fov, poses[static_cast<size_t>(i)].pos, &x, &y)) continue;
         ui::set_n(2 * m, x - 15), ui::set_n(2 * m + 1, y - 15);
@@ -1718,12 +2012,42 @@ void cursor_frame(void*) {
             g_pivot_ground     = tg >= 0 ? top[1] - tg : -1e9f;
         }
     }
-    // the object under the crosshair: the nearest along the ray whose bounding sphere it passes through (before the
-    // ground it hits), else the nearest to where it hits the ground
+    // the object under the crosshair: the one whose own box the ray goes into first (a library model's box is its
+    // mesh's, turned as it stands: a long fence's round bounding sphere took neighbours' clicks), else the nearest
+    // along the ray whose bounding sphere it passes through (before the ground it hits), else the nearest to where it
+    // hits the ground
     if (pose.valid) {
         const auto poses = world_poses();
         float best_t = 1e9f;
         for (size_t i = 0; i < poses.size(); ++i) {
+            float half[3], centre[3];
+            if (!worldmodels_extent(poses[i].name, half, centre)) continue;
+            float rows[3][3];
+            rot_matrix(poses[i].rot, rows);
+            float o[3], d[3];   // the ray in the object's own space
+            for (int a = 0; a < 3; ++a) {
+                float rel = 0, dir = 0;
+                for (int k = 0; k < 3; ++k) rel += (pose.pos[k] - poses[i].pos[k]) * rows[a][k], dir += pose.fwd[k] * rows[a][k];
+                o[a] = rel - centre[a], d[a] = dir;
+            }
+            float t0 = 0, t1 = hit_t + 0.5f;
+            bool in = true;
+            for (int a = 0; a < 3 && in; ++a) {
+                const float h = std::max(half[a], 0.15f) + 0.1f;
+                if (std::fabs(d[a]) < 1e-6f) {
+                    in = std::fabs(o[a]) <= h;
+                    continue;
+                }
+                float ta = (-h - o[a]) / d[a], tb = (h - o[a]) / d[a];
+                if (ta > tb) std::swap(ta, tb);
+                t0 = std::max(t0, ta), t1 = std::min(t1, tb);
+                in = t0 <= t1;
+            }
+            if (in && t0 < best_t) best_t = t0, cur.hover = static_cast<int>(i);
+        }
+        const bool boxed = cur.hover >= 0;
+        for (size_t i = 0; i < poses.size() && !boxed; ++i) {
+            if (worldmodels_extent(poses[i].name, nullptr, nullptr)) continue;   // a model's box said no
             const float r = std::clamp(world_prop_radius(poses[i].name), 0.4f, 12.f);
             float rel[3];
             for (int k = 0; k < 3; ++k) rel[k] = poses[i].pos[k] + (k == 1 ? r * 0.5f : 0.f) - pose.pos[k];

@@ -34,6 +34,8 @@ void world_place(const std::string& name);  // put one ahead of the car (any thr
 void world_retire(std::vector<Prop>&& gone); // props taken out of the layout: their objects fade out (any thread)
 std::string world_load_layout(const std::string& name); // replaces the layout; "" or why not (any thread)
 void world_survey();
+void check_frame(uint8_t* mgr);  // (the world update) the check's step
+void world_check_models(int skip = 0, int count = 0);   // testing: every library object's model loaded in turn; platform.log says which didn't
 void world_unload_after_race(bool on);           // the loaded layout goes when the race is over (MY EVENTS' race choices)
 void world_race_over();
 void world_unload_all();                         // the layout's props and the route's flags and smoke go (any thread)                          // a race is over: the layout goes, if it was loaded for it (any thread)

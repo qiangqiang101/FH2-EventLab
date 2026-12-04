@@ -7,14 +7,16 @@
 
 #include "eventlab.hpp"
 #include "layout.hpp"
+#include "categories.hpp"
 #include "pictures.hpp"
 
 #include <windows.h>
 #include <wincodec.h>
 
 #include <cstdio>
+#include <algorithm>
+#include <map>
 #include <mutex>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -76,65 +78,105 @@ bool decode(int id, std::vector<uint8_t>* rgba, UINT* w, UINT* h) {
 }
 
 // ---- the props' pictures --------------------------------------------------------------------------------------
-// fh2-mods\EventLab\props\<prop>.png (tools/prop_pictures: each prop rendered from the game's own model and
-// textures, read with ForzaTech Studio's libraries), written as textures under ui\textures\Anthem\EventLab\props,
-// which the Blueprint Builder library's tiles show (art_prop_picture). On a thread of its own as EventLab starts;
-// the library asks for a picture only once it's open, long after.
+// fh2-mods\EventLab\props\<prop>.png (tools/prop_pictures: each prop rendered from the game's own model and textures,
+// read with ForzaTech Studio's libraries), 192 x 152, packed into atlases of 10 x 12 (1920 x 1824) in the library's
+// tab order, so a tab's tiles mostly share one: ui\textures\Anthem\EventLab\props\atlasN.swatchbin, a handful of files
+// rather than one per picture. A tile shows its cell (canvas.cpp: the atlas in a clipped window, moved by its cell).
+// On a thread of its own, after the platform's start: written alongside it, the game once built its HUD page without
+// the platform's layer. The library reads the atlases only when it's opened, long after.
+struct Cell {
+    int atlas, col, row;
+};
 std::mutex g_props_mu;
-std::set<std::string> g_props;   // lower-case names with a picture written
+std::map<std::string, Cell> g_props;   // lower-case names with a picture
+std::vector<bool> g_atlas_ok;
+bool read_png(const std::string& path, std::vector<uint8_t>* rgba, UINT* w, UINT* h) {
+    std::vector<uint8_t> png;
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {
+        std::fseek(f, 0, SEEK_END);
+        png.resize(static_cast<size_t>(std::ftell(f)));
+        std::fseek(f, 0, SEEK_SET);
+        png.resize(std::fread(png.data(), 1, png.size(), f));
+        std::fclose(f);
+    }
+    return !png.empty() && decode_bytes(png.data(), static_cast<DWORD>(png.size()), rgba, w, h);
+}
 DWORD WINAPI props_thread(LPVOID) {
+    if (!g_api->wait_for_code(0xFFFFFFFFu)) return 0;
+    Sleep(5000);
     const std::string dir = eventlab_folder("props");
+    std::vector<std::pair<std::string, std::string>> files;   // (name as saved, file name)
     WIN32_FIND_DATAA fd{};
     HANDLE h = FindFirstFileA((dir + "\\*.png").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
         logf("art: no prop pictures (%s\\*.png)", dir.c_str());
         return 0;
     }
-    int n = 0, bad = 0;
     do {
         std::string name = fd.cFileName;
         name.resize(name.size() - 4);
-        std::vector<uint8_t> png;
-        if (FILE* f = std::fopen((dir + "\\" + fd.cFileName).c_str(), "rb")) {
-            std::fseek(f, 0, SEEK_END);
-            png.resize(static_cast<size_t>(std::ftell(f)));
-            std::fseek(f, 0, SEEK_SET);
-            png.resize(std::fread(png.data(), 1, png.size(), f));
-            std::fclose(f);
+        if (name.rfind("model_", 0) == 0) {   // model_542_7073: model:542:7073
+            for (char& c : name)
+                if (c == '_') c = ':';
         }
-        std::vector<uint8_t> rgba;
-        UINT w = 0, ht = 0;
-        if (png.empty() || !decode_bytes(png.data(), static_cast<DWORD>(png.size()), &rgba, &w, &ht)) {
-            ++bad;
-            continue;
-        }
-        const std::vector<uint8_t> file = swatchbin_rgba(static_cast<int>(w), static_cast<int>(ht), rgba.data());
-        if (!g_api->set_file(g_mod, ("media\\ui\\textures\\Anthem\\EventLab\\props\\" + name + ".swatchbin").c_str(), file.data(), file.size())) {
-            ++bad;
-            continue;
-        }
-        for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        std::scoped_lock lk{g_props_mu};
-        g_props.insert(name);
-        ++n;
+        files.push_back({name, fd.cFileName});
     } while (FindNextFileA(h, &fd));
     FindClose(h);
-    logf("art: %d prop pictures%s", n, bad ? (", " + std::to_string(bad) + " couldn't be read or written").c_str() : "");
+    // the library's order: by tab, then name
+    std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) {
+        const int ta = library_tab_index(a.first), tb = library_tab_index(b.first);
+        return ta != tb ? ta < tb : a.first < b.first;
+    });
+    const size_t per = static_cast<size_t>(kAtlasCols) * kAtlasRows;
+    int bad = 0, written = 0;
+    for (size_t a = 0; a * per < files.size(); ++a) {
+        std::vector<uint8_t> atlas(static_cast<size_t>(kAtlasW) * kAtlasH * 4, 0);
+        std::vector<std::pair<std::string, Cell>> cells;
+        for (size_t k = 0; k < per && a * per + k < files.size(); ++k) {
+            const auto& [name, file] = files[a * per + k];
+            std::vector<uint8_t> rgba;
+            UINT w = 0, ht = 0;
+            if (!read_png(dir + "\\" + file, &rgba, &w, &ht) || w != static_cast<UINT>(kCellW) || ht != static_cast<UINT>(kCellH)) {
+                ++bad;
+                continue;
+            }
+            const int col = static_cast<int>(k) % kAtlasCols, row = static_cast<int>(k) / kAtlasCols;
+            for (int y = 0; y < kCellH; ++y)
+                std::memcpy(&atlas[(static_cast<size_t>(row * kCellH + y) * kAtlasW + col * kCellW) * 4], &rgba[static_cast<size_t>(y) * kCellW * 4],
+                            static_cast<size_t>(kCellW) * 4);
+            cells.push_back({name, Cell{static_cast<int>(a), col, row}});
+        }
+        const std::vector<uint8_t> sw = swatchbin_rgba(kAtlasW, kAtlasH, atlas.data());
+        const bool ok = g_api->set_file(g_mod, ("media\\ui\\textures\\Anthem\\EventLab\\props\\atlas" + std::to_string(a) + ".swatchbin").c_str(), sw.data(),
+                                        sw.size()) != 0;
+        std::scoped_lock lk{g_props_mu};
+        if (g_atlas_ok.size() <= a) g_atlas_ok.resize(a + 1);
+        g_atlas_ok[a] = ok;
+        if (!ok) continue;
+        ++written;
+        for (auto& [name, c] : cells) {
+            std::string key = name;
+            for (char& ch : key) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            g_props[key] = c;
+        }
+    }
+    logf("art: %zu prop pictures in %d atlases%s", g_props.size(), written,
+         bad ? (", " + std::to_string(bad) + " pictures couldn't be read").c_str() : "");
     return 0;
 }
 
 } // namespace
 
 void art_props_init() { CreateThread(nullptr, 0, props_thread, nullptr, 0, nullptr); }
-std::string art_prop_picture(const std::string& prop_name) {
-    std::string prop = prop_name;   // a world model's ("model:542:7073") is model_542_7073
-    for (char& c : prop)
-        if (c == ':') c = '_';
+bool art_prop_cell(const std::string& prop, std::string* atlas, int* col, int* row) {
     std::string key = prop;
     for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     std::scoped_lock lk{g_props_mu};
-    if (!g_props.count(key)) return "";
-    return "/ForzaUI;component/Textures/Anthem/EventLab/props/" + prop + ".png";
+    auto it = g_props.find(key);
+    if (it == g_props.end()) return false;
+    *atlas = "/ForzaUI;component/Textures/Anthem/EventLab/props/atlas" + std::to_string(it->second.atlas) + ".png";
+    *col = it->second.col, *row = it->second.row;
+    return true;
 }
 
 void art_init() {

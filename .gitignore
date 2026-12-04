@@ -1,3 +1,5 @@
 build/
 CLAUDE.md
 __pycache__/
+tools/prop_pictures/*/bin/
+tools/prop_pictures/*/obj/

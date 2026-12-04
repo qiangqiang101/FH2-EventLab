@@ -525,8 +525,10 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
   Studio's libraries (`tools/prop_pictures`): the track's 20 `GeoChunk*.minizip` have unnamed entries, so every
   modelbin is indexed by the mesh names in it; `bin.zip`'s `AssetManifest.xml` maps a prop's `.max` to its meshes and a
   model number (`anthemout.NNNNN.modelbin`) to them; textures are found by the GUID in their names and headers (the
-  biggest copy: the chunks hold small low-quality ones too). EventLab writes the PNGs as textures at start, and the
-  canvas binds a tile's picture to a text (the platform's canvas pictures, 2.9.3). The library looks like FH2's
+  biggest copy: the chunks hold small low-quality ones too). EventLab packs the PNGs into atlases at start (10 x 12
+  cells of 192 x 152 = 1920 x 1824, sizes multiples of 32 as the game's textures are: at 1976 high nothing drew), in
+  the library's tab order, 7 files instead of 818, written after the platform's start; a tile shows its cell, the atlas
+  in a clipped window moved by two numbers; the canvas binds a tile's picture to a text (the platform's canvas pictures, 2.9.3). The library looks like FH2's
   Design Editor LAYER SELECT: one dark tab bar with the current tab yellow (`A_Color_AnthemYellow`), a grey panel with
   the name and count, light tiles, the chosen one white with the orange bar, moving with the row.
 - **The map's models in the library:** about 430 of the manifest's models (LOD0 only; collision blocks, building
@@ -545,3 +547,13 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
 - **A session without the HUD layer** (the platform leaves it out after a crash as the HUD page was written): the
   hub says so and offers only Enter Event; route mode and the Blueprint Builder don't start (they'd be unseen and
   take every button).
+- **Every library object tested (`fh2mod EventLab checkmodels [skip] [count]`, 2026-12-04):** each model loaded in turn
+  from a cold start. 81 of 689 couldn't be at first: their one render placement is a procedural template's, at (0, 0).
+  The zones know: a GeoChunk's `pvsz` entry (`ChunkMapN.dat`: one u32 per archive entry, type 12 in the top byte, the
+  zone number in the low 24 bits; the file "PVSZ", a byte, a u32 count, u32s with render placement indexes in their
+  low 24 bits) lists the placements a zone loads, templates included, and the zone numbers are the game's
+  (EnableCinematicPVSZone's). `model_zones.tsv` (tools/prop_pictures `zones.cs`, `propzones.py`: a model's own
+  placement, or a template's that bundles its mesh) gives each library model a zone, loaded directly. After it, 12
+  still fail (10 small props no zone lists, 2 world models) and one (House Grand A, zone 2770) crashed the game as
+  its zone loaded, twice: those 13 are hidden (`library_hidden.txt`). Loading zones back to back for minutes (the
+  check) freezes the game after a few hundred, so the check runs in batches of 100 with a restart between.
