@@ -13,6 +13,7 @@ struct Category {
 
 // The categories with something in them, in FH5's order (then WORLD OBJECTS: the game's objects copied with Y).
 std::vector<Category> library_categories(const std::vector<std::string>& props, const std::vector<std::string>& models,
+                                         const std::vector<std::pair<std::string, std::string>>& catalog,
                                          const std::vector<std::string>& prefabs);
 // Whether a prop placed from the library is knockable (Gameplay, Roads & Racing and Natural, as in FH5 where those
 // smash), or solid (the rest).

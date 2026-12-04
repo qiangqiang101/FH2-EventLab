@@ -1,0 +1,3 @@
+// EventLab's own tile pictures, made by tools/make_art.py (art.cpp shows them).
+101 RCDATA "../assets/tile_eventlab.png"
+102 RCDATA "../assets/tile_myevents.png"

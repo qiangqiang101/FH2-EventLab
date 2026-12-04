@@ -14,9 +14,14 @@ void editor_init_hud();     // from fh2mod_init (the HUD layer has to be added t
 bool editor_install();      // hooks; after wait_for_code
 void editor_toggle();       // F9 / LB+RB+D-pad up (any thread)
 void editor_press(uint32_t xinput_bits, unsigned long ms); // the pad's buttons pressed for the game, for ms (XInput's bits; any thread)
-void editor_start_when_driving(); // the hub's CREATE ROUTE: on, as soon as the game's driving again (any thread)
+void editor_start_when_driving();
+void editor_open_map();     // the game's map, as its map button opens it (any thread; it opens once the game's driving)
+bool editor_fast_travel(const float at[3]); // the game's fast travel over its loading screen to the road nearest at; false: not possible // the hub's CREATE ROUTE: on, as soon as the game's driving again (any thread)
 void editor_world_frame();  // each world update, on the game's thread (world.cpp)
 bool editor_is_on();        // flying (or about to)
+bool editor_hud_on_screen(); // the free-roam HUD page is on screen (no loading screen, menu or event in front)
+bool editor_screens_ok();   // EventLab's screens can be seen: the HUD layer is in this session (the platform leaves it out
+                            // for a session after one that crashed as the HUD page was written)
 int editor_world_polys(const float box[8], int max, unsigned char** tris, unsigned char** verts); // the game's own triangles in a box
 void editor_hold_input(bool on); // the car takes no driving input while on (menus and the pause still work; any thread)
 bool editor_driving();      // the game takes driving input now (no menu in front), as the input update last saw

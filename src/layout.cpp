@@ -331,6 +331,19 @@ std::string layout_load(const std::string& name, std::vector<Prop>* out, Route* 
     return load_props(layouts_dir(), "layout", name, out, route);
 }
 
+std::string layout_set_title(const std::string& name, const std::string& title) {
+    std::scoped_lock lk{g_layout_mu};
+    std::vector<Prop> props;
+    Route r;
+    std::string err = load_props(layouts_dir(), "layout", name, &props, &r);
+    if (!err.empty()) return err;
+    if (r.type == kRouteNone) return "it has no route";
+    r.title = title;
+    err     = save_props(layouts_dir(), "EventLab layout", name, props, &r);
+    if (err.empty() && g_layout_name == name) g_route.title = title;
+    return err;
+}
+
 std::string prefabs_dir() { return eventlab_dir("prefabs"); }
 std::vector<std::string> prefab_files() { return json_files(prefabs_dir()); }
 std::string prefab_save(const std::string& name, const std::vector<Prop>& props) {

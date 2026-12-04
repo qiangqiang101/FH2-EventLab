@@ -229,12 +229,14 @@ void spawn_one(void* a) {
     Prop& p        = *sc->p;
     uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr);
     const int wmodel = world_model_of(p.name);
+    if (wmodel >= 0 && !worldmodels_ready(p.name)) return;   // its model's being loaded: made once it is (drawn then)
     const int def    = wmodel >= 0 ? standin_def() : catalog_def(p.name);
     if (def < 0) return;
     const uint32_t id = 0xFFFF0000u | static_cast<uint32_t>(def);
     uint8_t* d        = reinterpret_cast<DefLookupFn>(g_base + rva::kDefLookup)(table, id);
     if (!is_def(d)) return;
     const int model = wmodel >= 0 ? wmodel : reinterpret_cast<DefModelFn>(g_base + rva::kDefModel)(table, id);
+    if (wmodel < 0 && !worldmodels_model_ready(model, p.pos)) return;   // its model's being loaded: made once it is
 
     int slot       = -1;
     uint8_t* head  = peek_or<uint8_t*>(mgr, off::kMgrFreeSlots, nullptr);

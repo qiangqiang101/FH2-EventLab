@@ -334,11 +334,78 @@ void load_shapes() {
     FindClose(h);
     logf("wm: %d world models' shapes", n);
 }
+// The library's world models (tools/prop_pictures: wmcatalog.py from the track's AssetManifest.xml): ramps, roads,
+// buildings and the rest of FH5's Blueprint Builder tabs, fh2-mods\EventLab\worldmodels.tsv (track 542's: number,
+// tab, name, a placement of it), their shapes made from their render meshes in fh2-mods\EventLab\worldmodels\
+// (read when one is first used: there are hundreds), and their pictures beside the props'.
+struct CatalogModel {
+    int model = -1;
+    std::string tab, name;
+    int placement = -1;   // one of its render placements (the manifest's Instance Index): where an original stands
+};
+std::mutex g_catalog_mu;
+std::map<int, CatalogModel> g_catalog;   // track 542's, by model number
+bool g_catalog_loaded = false;
+void load_catalog() {
+    if (g_catalog_loaded) return;
+    g_catalog_loaded = true;
+    const std::string path = eventlab_folder("") + "\\worldmodels.tsv";
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return;
+    char line[512];
+    while (std::fgets(line, sizeof line, f)) {
+        // number, tab, name, max, placement, meshes...
+        std::vector<std::string> p;
+        std::string cur;
+        for (const char* c = line; *c && *c != '\r' && *c != '\n'; ++c)
+            if (*c == '\t') p.push_back(cur), cur.clear();
+            else cur += *c;
+        p.push_back(cur);
+        if (p.size() < 5) continue;
+        CatalogModel m;
+        m.model     = std::atoi(p[0].c_str());
+        m.tab       = p[1];
+        m.name      = p[2];
+        m.placement = std::atoi(p[4].c_str());
+        g_catalog[m.model] = m;
+    }
+    std::fclose(f);
+    logf("wm: %zu world models in the library's catalog", g_catalog.size());
+}
+const CatalogModel* catalog_of(int track, int model) {
+    if (track != 542) return nullptr;
+    std::scoped_lock lk{g_catalog_mu};
+    load_catalog();
+    auto it = g_catalog.find(model);
+    return it == g_catalog.end() ? nullptr : &it->second;
+}
+
 std::shared_ptr<const Shape> shape_of(int track, int model) {
     std::scoped_lock lk{g_shapes_mu};
     load_shapes();
     auto it = g_shapes.find({track, model});
-    return it == g_shapes.end() ? nullptr : it->second;
+    if (it != g_shapes.end()) return it->second;
+    // a catalog model's, read now (and kept, found or not)
+    auto sh = read_shape(eventlab_folder("worldmodels") + "\\" + std::to_string(track) + "-" + std::to_string(model) + ".json");
+    g_shapes[{track, model}] = sh;
+    return sh;
+}
+// Where an original of the model stands: its shape's (a copy picked in the world), or its catalog placement's.
+bool original_at(uint8_t* tp, int track, int model, float at[3]) {
+    if (auto sh = shape_of(track, model); sh && sh->have_at) {
+        std::memcpy(at, sh->at, sizeof sh->at);
+        return true;
+    }
+    const CatalogModel* c = catalog_of(track, model);
+    if (!c || c->placement < 0 || !tp) return false;
+    const Table r = table(tp, 0xFB78);
+    if (static_cast<size_t>(c->placement) >= r.count) return false;
+    uint8_t* e = r.first + static_cast<size_t>(c->placement) * 0x70;
+    if (static_cast<int>(peek_or<uint32_t>(e, 0x10, 0xFFFFFFFF)) != model) return false;   // not the placement it was
+    float pos[3];   // (at is a pointer here: peek reads what its type holds)
+    if (!peek(e, 0x38, &pos)) return false;
+    std::memcpy(at, pos, sizeof pos);
+    return true;
 }
 
 // "model:<track>:<number>" (or "model:<number>": this map's)
@@ -402,7 +469,7 @@ void rebuild_if_changed() {
             if (model < 0 || zone_loading(model) || pin_model(tp, model)) continue;
             int track = 0, m = -1;
             parse_name(p.name, &track, &m);
-            if (auto sh = shape_of(track, m); sh && sh->have_at) want_model(model, sh->at);
+            if (float at[3]; original_at(tp, track, m, at)) want_model(model, at);
         }
     if (sig == g_built_sig) return;
     g_built_sig = sig;
@@ -742,10 +809,34 @@ std::vector<std::string> worldmodels_names() {
     return out;
 }
 
+std::vector<std::pair<std::string, std::string>> worldmodels_catalog() {
+    std::vector<std::pair<std::string, std::string>> out;
+    if (current_track() != 542) return out;
+    std::scoped_lock lk{g_catalog_mu};
+    load_catalog();
+    for (const auto& [n, m] : g_catalog) out.push_back({"model:542:" + std::to_string(n), m.tab});
+    return out;
+}
+std::string worldmodels_display(const std::string& name) {
+    int track = 0, model = -1;
+    if (!parse_name(name, &track, &model)) return "";
+    const CatalogModel* c = catalog_of(track, model);
+    return c ? c->name : "";
+}
+
 int worldmodels_model_of(const std::string& name) {
     int track = 0, model = -1;
     if (!parse_name(name, &track, &model)) return -1;
     return track == current_track() ? model : -1;
+}
+
+bool worldmodels_extent(const std::string& name, float half[3], float centre[3]) {
+    int track = 0, model = -1;
+    if (!parse_name(name, &track, &model)) return false;
+    auto sh = shape_of(track, model);
+    if (!sh) return false;
+    for (int k = 0; k < 3; ++k) half[k] = sh->box.half[k], centre[k] = sh->box.centre[k];
+    return true;
 }
 
 float worldmodels_radius(const std::string& name) {
@@ -754,6 +845,49 @@ float worldmodels_radius(const std::string& name) {
     auto sh = shape_of(track, model);
     if (!sh) return 0;
     return std::max({sh->box.half[0], sh->box.half[2], 0.5f});
+}
+
+// Spawning a copy (held or placed) of a model that isn't loaded draws nothing, for good: so it waits, and the model
+// is asked for from its original's zone (the library's models are mostly far from the player).
+bool worldmodels_ready(const std::string& name) {
+    int track = 0, model = -1;
+    if (!parse_name(name, &track, &model)) return true;
+    uint8_t* tp = g_tp.load();
+    if (!tp || track != current_track()) return false;
+    if (model_loaded(tp, model)) return true;
+    if (!zone_loading(model))
+        if (float at[3]; original_at(tp, track, model, at)) want_model(model, at);
+    return false;
+}
+
+// Any model (a breakable prop's too): loaded and kept loaded, or false while it's being loaded from the zone of the
+// nearest place the map uses it (tested: a barrel made at the airport, where no barrel is loaded, drew nothing at any
+// height, though its physics was there).
+bool worldmodels_model_ready(int model, const float around[3]) {
+    uint8_t* tp = g_tp.load();
+    if (!tp || model < 0) return true;   // nothing known: as before
+    if (model_ready(tp, model)) {
+        pin_model(tp, model);
+        return true;
+    }
+    if (zone_loading(model)) return false;
+    {
+        std::scoped_lock lk{g_zl_mu};
+        if (std::find(g_zl_asked.begin(), g_zl_asked.end(), model) != g_zl_asked.end()) return true;   // tried: as it is
+    }
+    const Table r = table(tp, 0xFB78);
+    float best = 1e30f, at[3] = {};
+    for (size_t i = 0; i < r.count; ++i) {
+        uint8_t* e = r.first + i * 0x70;
+        if (static_cast<int>(peek_or<uint32_t>(e, 0x10, 0xFFFFFFFF)) != model) continue;
+        float pos[3];
+        if (!peek(e, 0x38, &pos)) continue;
+        const float d = (pos[0] - around[0]) * (pos[0] - around[0]) + (pos[2] - around[2]) * (pos[2] - around[2]);
+        if (d < best) best = d, std::memcpy(at, pos, sizeof at);
+    }
+    if (best > 1e29f) return true;   // the map doesn't place it anywhere: nothing to load it from
+    want_model(model, at);
+    return false;
 }
 
 bool worldmodels_loaded(const std::string& name) {

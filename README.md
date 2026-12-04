@@ -5,25 +5,27 @@
 EventLab is a mod for the [FH2 Mod Platform](https://github.com/Trinculo54/fh2-mod-platform).
 
 > [!NOTE]
-> EventLab is a work in progress. Drivatars racing your routes is a first version, and custom models and pictures of props aren't in yet.
+> EventLab is a work in progress. Custom models (your own meshes) aren't in yet.
 
 ## The EventLab hub
 
-**Pause > COMMUNITY**: the FORZA HUB tile is now **EVENTLAB** (the PORSCHE tab's FORZA HUB tile is left as it is). It opens the hub:
+**Pause > COMMUNITY**: the FORZA HUB tile is now **EVENTLAB**, with a picture of its own (the PORSCHE tab's FORZA HUB tile is left as it is). It opens the hub:
 
 - **BLUEPRINTS**: start a new, empty FREE ROAM LAYOUT (the other kinds are coming later).
 - The hub: **MY EVENTS** (the big tile), **CREATE ROUTE** and **PREFABS**.
-- **MY EVENTS**: your saved events and layouts. Choosing one puts it in the world. If it has a route, you can race it (**Enter Event**, the game's own race) or **Edit event**; Back takes it away again. **X** deletes one (it asks first; its file and picture are deleted for good), **Y** renames its file (with the keyboard).
+- **MY EVENTS**: your saved events and layouts, in a row of tiles like the game's own (the chosen one on the second tile, lifted; the row slides as you move), each with its flyer and its event's name. Choosing one puts it in the world. If it has a route, you can race it (**Enter Event**, the game's own race) or **Edit Event**; Back takes it away again. **X** deletes one (it asks first; its file and picture are deleted for good), **Y** renames it (an event's name; a layout without a route, its file's), with the keyboard.
 - **CREATE ROUTE**: drive a route of your own (see below).
 - **PREFABS**: your prefabs and ones others have shared (put their files in the prefabs folder), in a grid with their pictures. Choose one and the Blueprint Builder starts holding it. **View** searches them by name or creator (it opens the keyboard), **Y** renames one. A prefab or layout you save records you as its creator (your gamertag as Azimuth signs you in, or `[EventLab] Creator` in EventLab.ini).
 
 ## The Blueprint Builder
 
-The Blueprint Builder is EventLab's editor, made to work like FH5's. Open it from CREATE ROUTE (**View**), or while driving with **F9** or **LB + RB + D-pad up**. The camera leaves the car and flies. The crosshair in the middle of the screen is where things go; a hand shows in it when it's over one of your objects. The top left says the mode (CREATION MODE or SELECTION MODE) and the camera, the top right your blueprint's OBJECTS budget and how many props are selected.
+The Blueprint Builder is EventLab's editor, made to work like FH5's. Open it from CREATE ROUTE (**View**), or while driving with **LB + RB + D-pad up**. The camera leaves the car and flies. The crosshair in the middle of the screen is where things go; a hand shows in it when it's over one of your objects. The top left says the mode (CREATION MODE or SELECTION MODE) and the camera, the top right your blueprint's OBJECTS budget and how many props are selected.
 
 **Cameras** (**L3**, or MORE OPTIONS): FREE CAM flies (left stick level, right stick look, RT / LT up and down). ORBIT CAM turns round a point on the ground: the left stick moves the point, the right stick turns round it, RT / LT bring the camera nearer or further.
 
-**Menu** opens the **library**: tabs between LB and RB (Ramps & Platforms, Shapes, Roads & Racing, Walls & Fences, Signs & Flags, Gameplay, Decoration, Lighting, Car Park, Vehicles, Industrial, Urban, Rural, Natural, Festival, My Prefabs, World Objects; FH2 has no Dinosaurs, Hot Wheels or HALO), a strip of objects (d-pad or left stick; hold to go faster), **A** takes the one in the frame.
+**Menu** opens the **library**, laid out like the game's own tile rows: tabs between LB and RB (Ramps & Platforms, Shapes, Roads & Racing, Walls & Fences, Signs & Flags, Gameplay, Decoration, Lighting, Car Park, Vehicles, Industrial, Urban, Rural, Natural, Festival, My Prefabs, World Objects; FH2 has no Dinosaurs, Hot Wheels or HALO), a row of objects with a picture of each (d-pad or left stick; hold to go faster), **A** takes the chosen one.
+
+Besides the game's breakable props, the tabs have about 430 of the map's own models: ramps, bridges and car-meet platforms, the festival's temporary road pieces, walls and barriers, stages and tents, and houses, shops and other buildings. The first time you pick one, it takes a few seconds to show while the game loads its model (from where it stands on the map); after that it's there at once.
 
 Holding an object:
 
@@ -38,7 +40,9 @@ Holding an object:
 | LB / RB | Roll |
 | R3 | Reset its turn and height |
 
-After you place something, **Y** clones it (the tip says so). Fences, walls, barriers and road pieces snap end to end to one of the same kind when you put them near it (attachment nodes).
+After you place something, **Y** clones it (the tip says so).
+
+**Snapping** (attachment nodes, on in MORE OPTIONS): fences, walls, barriers, gates, road pieces, bridges, ramps and platforms snap end to end to one of the same kind when you hold it near either end of it, in line and at the same height. To lay a row: place one, **Y** to clone it, move towards its end and place again.
 
 With nothing held (**CREATION MODE**): **A** edits the object under the crosshair (picks it up), **X** deletes it, **Y** clones it. **Y** over the game's own world (a festival hall, a ramp, a stage) copies that object; see World objects below. **R3** switches to **SELECTION MODE**: **A** adds the object under the crosshair to the selection, hold **A** for a sphere that grows (let go to add everything in it), **X** removes it, and **Y** saves the selection as a prefab (PHOTO, then its name with the keyboard). Edit, clone and delete act on the whole selection when the object under the crosshair is part of it.
 
@@ -46,20 +50,20 @@ With nothing held (**CREATION MODE**): **A** edits the object under the crosshai
 
 **B** leaves: SAVE AND EXIT saves your blueprint (MY EVENTS lists it) and takes its PHOTO, or EXIT WITHOUT SAVING. From a route, it asks RESUME ROUTE.
 
-Props stay where you put them: when you drive away and come back, they're back in place. Gameplay, roads-and-racing and natural props are knocked over by cars; the rest stand solid.
+Props stay where you put them: when you drive away and come back, they're back in place. Gameplay, roads-and-racing and natural props are knocked over by cars; the rest stand solid. Any object can be used anywhere on the map: one the game doesn't use near you has its model loaded first, a few seconds the first time.
 
 ## Creating a route
 
 Choose **CREATE ROUTE** in the hub: the menus close and you're back on the road. Drive. Where the car is when you start is the start line. The top right shows ROUTE LENGTH and the checkpoints.
 
-| Controller | Keyboard | Does |
-|---|---|---|
-| X | Insert | Place a checkpoint: the car stops and the camera pulls back; the gate starts four cars wide, centred on the car, its two red flares at its ends. The left stick slides it across, LT / RT make it narrower / wider (from a car's width to the road's; the camera pulls back as it widens), **A** confirms, **B** cancels |
-| Y | | The game's rewind: the route after where you rewind to is erased, and its checkpoints with it |
-| View | B | The Blueprint Builder |
-| Menu | Home | ROUTE OPTIONS |
+| Controller | Does |
+|---|---|
+| X | Place a checkpoint: the car stops and the camera pulls back; the gate starts four cars wide, centred on the car, its two red flares at its ends. The left stick slides it across, LT / RT make it narrower / wider (from a car's width to the road's; the camera pulls back as it widens), **A** confirms, **B** cancels |
+| Y | The game's rewind: the route after where you rewind to is erased, and its checkpoints with it |
+| View | The Blueprint Builder |
+| Menu | ROUTE OPTIONS |
 
-**ROUTE OPTIONS**: Place Finish Line (a sprint ends here), View Map, Blueprint Builder, Delete All Objects, Redraw Route (back to the start line), Quit (your changes go).
+**ROUTE OPTIONS**: Place Finish Line (a sprint ends here), View Map, Blueprint Builder, Delete All Objects, Redraw Route (back to the start line, over the loading screen), Quit (your changes go).
 
 When you leave the route creator (Quit, or done with the event page), what it put in the world goes with it: the props you placed, the gates' flags and flares. Your saved event is in MY EVENTS. A test drive brings you back to the event page when it's over. The Blueprint Builder's EXIT WITHOUT SAVING takes away what you placed too.
 
@@ -69,7 +73,9 @@ Then **SAVE ROUTE** shows your route's outline, its name and length: **A** names
 
 ### The event page
 
-**EVENTLAB** has your event's EDIT NAME, DESCRIPTION, CREATE/CHOOSE ROUTE (drive it again), EVENT SETTINGS (laps, Drivatars, time of day, weather), CUSTOM FLYER (a PHOTO for MY EVENTS), **TEST DRIVE** and **PUBLISH**, with your route's preview and the flyer (your name PRESENTS, the event's name). PUBLISH is locked until you finish a test drive; publishing puts the event's files in `fh2-mods\EventLab\published`, ready to share. MY EVENTS' **Edit event** opens the page for a saved event.
+Laps, Drivatars, time of day and weather are chosen in the game's own EVENT OPTIONS before each race, so the event page has no settings of its own.
+
+**EVENTLAB** has your event's EDIT NAME, DESCRIPTION, CREATE/CHOOSE ROUTE (the game's fast travel, over its loading screen, to your start line, and the route is drawn again as you drive), EDIT BLUEPRINT (the game's fast travel to the event's objects, then the Blueprint Builder on them; SAVE AND EXIT or EXIT WITHOUT SAVING brings you back), CUSTOM FLYER (a PHOTO for MY EVENTS), **TEST DRIVE** and **PUBLISH**, with your route's preview and the flyer (your name PRESENTS, the event's name). PUBLISH is locked until you finish a test drive; publishing puts the event's files in `fh2-mods\EventLab\published`, ready to share. MY EVENTS' **Edit Event** opens the page for a saved event.
 
 While you're creating (the Blueprint Builder or a route), the traffic and the free-roam Drivatars are taken away and none join the roads (they come back when you're done), so nothing knocks your props about or hits your car; Nitro System's NOS is off, and FH2 ANNA is hidden.
 
@@ -87,9 +93,9 @@ The event page's **TEST DRIVE** is the same game race with no Drivatars, you alo
 
 ## World objects as props
 
-In the Blueprint Builder, point the crosshair at something in the world (a festival hall, a stage, a grandstand) and press **Y**: EventLab copies it and you hold the copy; **A** puts it down wherever you like. Copied objects are in the library's WORLD OBJECTS tab as "World object <number>", and they're saved with your layouts and prefabs like any prop.
+Most of the map's useful models are in the library's tabs (see the Blueprint Builder). For anything else, point the crosshair at it in the world (a festival hall, a stage, a grandstand) and press **Y**: EventLab copies it and you hold the copy; **A** puts it down wherever you like. Copies you made this way are in the library's WORLD OBJECTS tab as "World object <number>". Either kind is saved with your layouts and prefabs like any prop.
 
-A copy collides like the original: you can drive into a copied hall, or up and over a copied structure. Many small festival pieces (towers, lamps, flags) have no collision of their own in the game, so their copies are decorations you drive through. Copies are drawn anywhere on the map, even far from where the original stands.
+A copy collides like the original: you can drive into a copied hall, or up and over a ramp. A library model's collision is made from its own mesh; one you copy is the game's collision where the original stands, and many small festival pieces (towers, lamps, flags) have none there, so their copies are decorations you drive through. Copies are drawn anywhere on the map, even far from where the original stands.
 
 ## Pictures
 
@@ -114,13 +120,14 @@ Everything is saved as small text files (JSON) in your Azimuth folder:
 - `fh2-mods\EventLab\layouts\`: your layouts and their routes (MY EVENTS).
 - `fh2-mods\EventLab\prefabs\`: your prefabs (PREFABS), with their pictures (`.swatchbin`).
 - `fh2-mods\EventLab\models\`: the world objects you've copied (their shapes). Share these with a layout or prefab that uses copies.
+- `fh2-mods\EventLab\worldmodels\` and `worldmodels.tsv`: the library's models and their shapes, and `fh2-mods\EventLab\props\`: the library's pictures. These come with EventLab; layouts that use them work for everyone who has it.
 
 To share a prefab, send its `.json` file (Discord, a website). To use one, put it in the `prefabs` folder. Props are saved by name, so they work for everyone.
 
 ## Installing
 
-1. Put `EventLab.dll` in the `fh2-mods` folder of your Azimuth folder (the one with `azimuth.exe`).
-2. EventLab needs the FH2 Mod Platform (`DWrite.dll` next to `azimuth.exe`), a version with the FORZA HUB tile for mods (made for EventLab, not yet in a platform release).
+1. Put `EventLab.dll` in the `fh2-mods` folder of your Azimuth folder (the one with `azimuth.exe`), and the `EventLab` folder (the library's pictures and models) beside it.
+2. EventLab needs FH2 Mod Platform 2.9.3 (API 12: the FORZA HUB tile, closing the menus, fast travel, tile pictures and canvas pictures; made for EventLab and offered to the platform, not yet in a platform release). It's `DWrite.dll` next to `azimuth.exe`.
 3. Optional: an FH2 ANNA with its `set_blocked` interface (version 7) hides ANNA while you create; older ones carry on as before.
 
 ## Settings
@@ -129,8 +136,6 @@ To share a prefab, send its `.json` file (Discord, a website). To use one, put i
 
 | Setting | Default | Does |
 |---|---|---|
-| `[Place] Prop` | `GEN_OBJ_TrafficCone_Medium` | The prop F7 puts ahead of the car (Shift+F7 takes the last one away) |
-| `[Place] Ahead` | `8` | How far ahead of the car, in metres |
 | `[Snap] Spacing` | `1.0` | Attachment nodes' spacing, times the prop's size |
 | `[Props] ResetRadius` | `80` | A knocked-over prop goes back to its place once you're this far away (metres) |
 | `[Props] Wake` | `0` | 1: props fall and settle as they're made (thin ones may topple) |
@@ -139,7 +144,7 @@ To share a prefab, send its `.json` file (Discord, a website). To use one, put i
 | `[Race] Solo` | `1` | 0: hide Enter Event |
 | `[EventLab] Trace` | `0` | 1: more detail in `platform.log` |
 
-The keyboard keys of the Blueprint Builder and route mode can also be changed on **Pause > Settings > MODS**.
+EventLab has no keyboard keys: everything is on the controller (keys acted even while typing in another window). Typing a name uses the keyboard box.
 
 ## Building
 
@@ -151,14 +156,23 @@ cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=fh2-mod-platform/cmake/mingw
 cmake --build build      # build/EventLab.dll
 ```
 
-`tools/deploy.sh` copies the build into the game's `fh2-mods`. `tools/test/` has the in-game tests (a virtual Xbox pad, ViGEmBus and vgamepad). `docs/design.md` has how it works, and what's known about the game.
+`tools/deploy.sh` copies the build into the game's `fh2-mods`, with the library's pictures and models from `assets/`. Those are made from the game's own files by `tools/prop_pictures` (with ForzaTech Studio's libraries; its README has the steps), and the hub's two pictures from yours by `tools/make_art.py`. `tools/test/` has the in-game tests (a virtual Xbox pad, ViGEmBus and vgamepad). `docs/design.md` has how it works, and what's known about the game.
 
 ## Credits
 
 - **Playground Games**: Forza Horizon 2, and EventLab in Forza Horizon 5.
 - **[FH2 Mod Platform](https://github.com/Trinculo54/fh2-mod-platform)**.
 - **WreckingBall**, **ANNA Drone Mode**, **FH2 Mouse & Keyboard** and **Extra Options**: what's known about the game's props, cameras and Drivatars.
+- **ForzaTech Studio**: reading the game's models and textures for the library's pictures.
 
 ## License
 
 [MIT](LICENSE).
+
+## AI Usage Disclosure
+
+EventLab was made with the help of AI: most of its code, its reverse engineering notes (`docs/`), the library's
+picture and model tools, and this README were written by Anthropic's Claude (Claude Code), working in the game and
+the codebase under the author's direction. The author set what to build, tested it in game, and reviewed and
+committed every change. The tile pictures in `assets/` are the author's; the library's object pictures are rendered
+from the game's own models.

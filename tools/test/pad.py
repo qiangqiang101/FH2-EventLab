@@ -48,6 +48,10 @@ def run(pad, vg, words):
         pad.update(); time.sleep(ms / 1000)
         pad.right_trigger_float(value_float=0.0); pad.left_joystick_float(x_value_float=0.0, y_value_float=0.0)
         pad.update()
+    elif cmd == "set":   # throttle, brake, steer: held until the next set (or reset), for the autopilot
+        t, b, st = float(words[1]), float(words[2]), float(words[3])
+        pad.right_trigger_float(value_float=t); pad.left_trigger_float(value_float=b)
+        pad.left_joystick_float(x_value_float=st, y_value_float=0.0); pad.update()
     elif cmd == "reset":
         pad.reset(); pad.update()
     else:

@@ -90,6 +90,7 @@ int d_get_route(void* options) {
 // A test drive's race has no Drivatars: the game options' getters of the Drivatar count (vfunc 0x17D8A50, +0x248) and
 // the car count (0x17D8A70, +0x228, one more) answer 0 and 1 while it's EventLab's (the fields alone weren't enough:
 // the grid still had 11).
+// An event's race (Enter Event) has what EVENT OPTIONS says: those are the player's to choose.
 using CountFn = uint32_t (*)(void* options);
 CountFn o_ai_count = nullptr, o_car_count = nullptr;
 uint32_t d_ai_count(void* o) { return g_test.load() && g_swapped.load() ? 0 : o_ai_count(o); }
@@ -212,20 +213,31 @@ std::string make_nt(const Route& r) {
     char name[64];
     const Gate& start = r.gates[0];
     const float y = start.yaw * 3.14159265f / 180.f, fx = std::sin(y), fz = std::cos(y), rx = std::cos(y), rz = -std::sin(y);
-    // the grid: two by two behind the start line, 8 m between rows
+    // the grid: two by two behind the start line, 8 m between rows. A circuit's start line is its finish (the last
+    // checkpoint), which the cars cross as the race starts, as on the stock circuits (their front row 12 to 34 m behind
+    // it; EventLab's 15 m). (Tested: with the grid past the line the game wanted the line crossed first, and called
+    // every checkpoint missed.) The AI line starts before the grid (where the .owt is made).
     for (int i = 0; i < kGridSlots; ++i) {
-        const float back = 6.f + 8.f * static_cast<float>(i / 2), across = (i % 2 ? -1.f : 1.f) * 2.5f;
+        const float row  = static_cast<float>(i / 2);
+        const float back = (r.type == kRouteCircuit ? 15.f : 6.f) + 8.f * row;
+        const float across = (i % 2 ? -1.f : 1.f) * 2.5f;
         const float p[3] = {start.pos[0] - fx * back + rx * across, start.pos[1] + 0.5f, start.pos[2] - fz * back + rz * across};
         std::snprintf(name, sizeof name, "start_location_%03d", i);
         locator(x, name, p, start.yaw);
     }
-    // the gates: waypoints and checkpoints (the start line too, as stock circuits have it)
+    // the checkpoints in the order the game's own routes have them (all 160 stock .nt files): the
+    // first checkpoint is the first gate after the start, never at the grid, and the last one is on finish_line. So a
+    // sprint's start line isn't a checkpoint (its last gate is the finish), and a circuit's comes last, as the line
+    // each lap ends on. (The start line written first left the game's lap count waiting for a gate it had already
+    // taken: after the first lap no checkpoint showed and the race couldn't be finished.)
     const size_t n = r.gates.size();
-    for (size_t i = 0; i < n; ++i) {
-        const Gate& g = r.gates[i];
+    std::vector<size_t> order;
+    for (size_t i = 1; i < n; ++i) order.push_back(i);
+    if (r.type == kRouteCircuit) order.push_back(0);
+    for (size_t k = 0; k < order.size(); ++k) {
+        const size_t i = k;   // the checkpoint's number
+        const Gate& g  = r.gates[order[k]];
         const float gy = g.yaw * 3.14159265f / 180.f, grx = std::cos(gy), grz = -std::sin(gy);
-        std::snprintf(name, sizeof name, "route_waypoint_%03zu", i);
-        locator(x, name, g.pos, g.yaw);
         std::snprintf(name, sizeof name, "route_checkpoint_%03zu", i);
         locator(x, name, g.pos, g.yaw);
         const float l[3] = {g.pos[0] - grx * g.half, g.pos[1], g.pos[2] - grz * g.half}, rr[3] = {g.pos[0] + grx * g.half, g.pos[1], g.pos[2] + grz * g.half};
@@ -233,6 +245,62 @@ std::string make_nt(const Route& r) {
         locator(x, name, l, g.yaw);
         std::snprintf(name, sizeof name, "route_checkpoint_%03zu_right", i);
         locator(x, name, rr, g.yaw);
+    }
+    // the waypoints: a circuit's are a loop from the start/finish line round to it again, as every stock circuit's
+    // (waypoint 000 and the last on finish_line; tested: with the first at the next gate, the game called the
+    // checkpoint missed as the race started); a sprint's are its gates after the start, as its checkpoints.
+    // Between the gates, a waypoint every 100 m along the line driven in route mode: the game takes a car far from the
+    // waypoints' path for going the wrong way and puts it back, so off the road (where the game has no road to go by)
+    // a curve between two far gates was "wrong way" (stock routes, on roads, have one every 250 m or so).
+    struct Way {
+        float pos[3];
+        float yaw;
+    };
+    std::vector<Way> way;
+    auto gate_way = [&](size_t i) { way.push_back({{r.gates[i].pos[0], r.gates[i].pos[1], r.gates[i].pos[2]}, r.gates[i].yaw}); };
+    const size_t lp = r.line.size() / 3;
+    if (lp < 30) {   // no line driven: the gates
+        if (r.type == kRouteCircuit) gate_way(0);
+        for (size_t i = 1; i < n; ++i) gate_way(i);
+        if (r.type == kRouteCircuit) gate_way(0);
+    } else {
+        auto at = [&](size_t k) { return &r.line[k * 3]; };
+        auto near_gate = [&](const float* q) {
+            for (size_t i = 0; i < n; ++i) {
+                const float dx = q[0] - r.gates[i].pos[0], dz = q[2] - r.gates[i].pos[2];
+                if (dx * dx + dz * dz < 40.f * 40.f) return true;
+            }
+            return false;
+        };
+        if (r.type == kRouteCircuit) gate_way(0);
+        size_t next_gate = 1;
+        float run = 0.f;
+        for (size_t k = 1; k < lp; ++k) {
+            const float* a = at(k - 1);
+            const float* b = at(k);
+            run += std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[2] - a[2]) * (b[2] - a[2]));
+            // a gate the line has reached (through it: within its half-width and 10 m): its own waypoint, in order
+            if (next_gate < n) {
+                const float gx = b[0] - r.gates[next_gate].pos[0], gz = b[2] - r.gates[next_gate].pos[2];
+                const float reach = r.gates[next_gate].half + 10.f;
+                if (gx * gx + gz * gz < reach * reach) {
+                    gate_way(next_gate++);
+                    run = 0.f;
+                    continue;
+                }
+            }
+            if (run >= 100.f && k + 1 < lp && !near_gate(b)) {
+                const float* c = at(k + 1);
+                way.push_back({{b[0], b[1], b[2]}, std::atan2(c[0] - b[0], c[2] - b[2]) * 180.f / 3.14159265f});
+                run = 0.f;
+            }
+        }
+        while (next_gate < n) gate_way(next_gate++);   // gates the line didn't come near (shouldn't happen)
+        if (r.type == kRouteCircuit) gate_way(0);
+    }
+    for (size_t k = 0; k < way.size(); ++k) {
+        std::snprintf(name, sizeof name, "route_waypoint_%03zu", k);
+        locator(x, name, way[k].pos, way[k].yaw);
     }
     const Gate& fin = r.type == kRouteCircuit ? r.gates[0] : r.gates[n - 1];
     locator(x, "finish_line", fin.pos, fin.yaw);
@@ -886,7 +954,21 @@ void gamerace_world_frame(const float player[3]) {
         logf("gamerace: no road line:\n%s", log.c_str());
         return;
     }
-    const std::vector<float> pts = resample(road);
+    std::vector<float> pts = resample(road);
+    // A circuit's line starts 150 m before its start/finish line, so the grid behind that line is at the lap's start,
+    // not its end: in all the stock circuits the finish is 35 m or more along the line, with the grid before it. With
+    // the line starting on the finish, the start's crossing counted as a lap and the laps after it went wrong.
+    if (r.type == kRouteCircuit && pts.size() / 3 > 200) {
+        const size_t n    = pts.size() / 3 - 1;   // the last point is the first again
+        const size_t lead = static_cast<size_t>(150.f / kSpacing);
+        std::vector<float> turned;
+        turned.reserve(n * 3);
+        for (size_t k = 0; k < n; ++k) {
+            const size_t i = (n - lead + k) % n;
+            turned.insert(turned.end(), pts.begin() + static_cast<std::ptrdiff_t>(i * 3), pts.begin() + static_cast<std::ptrdiff_t>(i * 3 + 3));
+        }
+        pts.swap(turned);
+    }
     const std::vector<uint8_t> owt = make_owt(pts, r.type == kRouteCircuit);
     const std::string nt           = make_nt(r);
     const bool a = g_api->set_file(g_mod, path("nt").c_str(), nt.data(), nt.size()) != 0;
@@ -936,9 +1018,9 @@ void gamerace_install() {
     FH2Hook* h = g_api->hook_function(g_mod, "the game options' route id (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x17D8B70),
                                       reinterpret_cast<void*>(&d_get_route), reinterpret_cast<void**>(&o_get_route));
     if (!h || !g_api->enable_hooks(g_mod, h)) logf("gamerace: the route id's getter isn't as expected; a full race may start on the race's own route");
-    FH2Hook* ai = g_api->hook_function(g_mod, "the game options' Drivatar count (test drives)", reinterpret_cast<void*>(g_base + 0x17D8A50),
+    FH2Hook* ai = g_api->hook_function(g_mod, "the game options' Drivatar count (EventLab's races)", reinterpret_cast<void*>(g_base + 0x17D8A50),
                                        reinterpret_cast<void*>(&d_ai_count), reinterpret_cast<void**>(&o_ai_count));
-    FH2Hook* cc = g_api->hook_function(g_mod, "the game options' car count (test drives)", reinterpret_cast<void*>(g_base + 0x17D8A70),
+    FH2Hook* cc = g_api->hook_function(g_mod, "the game options' car count (EventLab's races)", reinterpret_cast<void*>(g_base + 0x17D8A70),
                                        reinterpret_cast<void*>(&d_car_count), reinterpret_cast<void**>(&o_car_count));
     if (!ai || !cc || !g_api->enable_hooks(g_mod, ai) || !g_api->enable_hooks(g_mod, cc)) logf("gamerace: the Drivatar count's getters aren't as expected; test drives have Drivatars");
 }

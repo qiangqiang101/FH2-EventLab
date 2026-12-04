@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(eventlab VERSION 0.1.0 LANGUAGES C CXX)
+project(eventlab VERSION 0.1.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,9 +9,9 @@ endif()
 
 add_subdirectory(fh2-mod-platform)
 
-add_library(eventlab SHARED src/eventlab.cpp src/game.cpp src/diag.cpp src/layout.cpp src/world.cpp src/hub.cpp src/editor.cpp src/route.cpp src/drivatars.cpp src/smoke.cpp src/race.cpp src/ai.cpp src/gamerace.cpp src/worldmodels.cpp src/pictures.cpp src/keyboard.cpp src/canvas.cpp src/categories.cpp src/env.cpp)
+add_library(eventlab SHARED src/eventlab.cpp src/game.cpp src/diag.cpp src/layout.cpp src/world.cpp src/hub.cpp src/editor.cpp src/route.cpp src/drivatars.cpp src/smoke.cpp src/race.cpp src/ai.cpp src/gamerace.cpp src/worldmodels.cpp src/pictures.cpp src/keyboard.cpp src/canvas.cpp src/categories.cpp src/env.cpp src/art.cpp src/art.rc)
 target_include_directories(eventlab PRIVATE include)   # other mods' interfaces (NitroSystemControl.h, fh2anna.h)
-target_link_libraries(eventlab PRIVATE fh2mod_api shlwapi)
+target_link_libraries(eventlab PRIVATE fh2mod_api shlwapi windowscodecs ole32)
 target_compile_definitions(eventlab PRIVATE
     EVENTLAB_VERSION="${PROJECT_VERSION}" UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 set_target_properties(eventlab PROPERTIES OUTPUT_NAME EventLab PREFIX "")

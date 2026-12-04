@@ -61,18 +61,21 @@ constexpr float kCarHeight       = 0.45f;     // the car's middle above the grou
 constexpr float kCarWidth = 2.f;   // metres, about a car's width
 constexpr float kHalfDefault = 2.f * kCarWidth, kHalfMin = 1.5f, kHalfMax = 20.f;   // a gate's half width: 4 cars wide to start, at least a car's
 // XInput's bits
-constexpr uint16_t kUp = 0x1, kDown = 0x2, kLeft = 0x4, kRight = 0x8, kStart = 0x10, kView = 0x20, kA = 0x1000, kB = 0x2000, kX = 0x4000;
+constexpr uint16_t kUp = 0x1, kDown = 0x2, kStart = 0x10, kView = 0x20, kA = 0x1000, kB = 0x2000, kX = 0x4000;
 
 const FH2PadInterface* g_pad = nullptr;
 bool g_pad_latch             = false;   // version 2: latched layers
 
-enum class Mode { Off, Drive, Place, Save, Event, Settings };
+enum class Mode { Off, Drive, Place, Save, Event };
 std::atomic<bool> g_on{false};           // route mode (any of its screens)
 std::atomic<int> g_mode_shared{0};       // g_mode, for other threads (the pad layers)
+size_t layout_prop_count() {
+    std::scoped_lock lk{g_layout_mu};
+    return g_layout.size();
+}
 std::atomic<DWORD> g_start_until{0};     // the hub's CREATE ROUTE: start once driving
 std::atomic<DWORD> g_event_until{0};     // MY EVENTS' Edit Event: the event page once driving
 std::atomic<DWORD> g_rename_until{0};    // MY EVENTS' Rename race: the keyboard once driving
-std::atomic<uint32_t> g_keys{0};         // the keyboard's hotkeys pressed (FH2_PAD_ bits)
 
 // ---- the world update's own -----------------------------------------------------------------------------------
 Mode g_mode = Mode::Off;
@@ -84,7 +87,7 @@ bool g_have_last = false;
 Gate g_pend;                     // the checkpoint being placed (at the car)
 float g_slide = 0;               // its middle, metres right of the car
 float g_road_l = kHalfMax, g_road_r = kHalfMax;   // the road's edges, metres left and right of the car
-int g_ev_row = 0, g_set_row = 0;
+int g_ev_row = 0;
 bool g_shown = false;            // our layer's up
 bool g_held  = false;            // we hold the car (editor_hold_input)
 uint16_t g_pad_was = 0;
@@ -92,7 +95,6 @@ std::atomic<bool> g_testing{false};   // a test drive is on: the event page come
 DWORD g_save_at    = 0;          // SAVE ROUTE shows from then (the finish's picture is taken first)
 std::string layout_file();
 void event_frame(uint16_t press);
-void settings_frame(uint16_t press);
 void save_screen();
 
 struct XPad {
@@ -131,23 +133,6 @@ float stick(int16_t v) {
 }
 float trig(uint8_t v) { return v > 30 ? (v - 30) / 225.f : 0.f; }
 
-struct RouteKey {
-    const char* key;
-    const char* label;
-    uint32_t vk;
-    uint32_t bit;   // the FH2_PAD_ button it stands for
-};
-const RouteKey kKeys[] = {{"RouteCheckpoint", "Create route: place a checkpoint", VK_INSERT, FH2_PAD_X},
-                          {"RouteOptions", "Create route: Route Options", VK_HOME, FH2_PAD_START},
-                          {"RouteBuilder", "Create route: Blueprint Builder", 'B', FH2_PAD_BACK},
-                          {"RouteRaceQuit", "Racing a route: quit", VK_DELETE, FH2_PAD_DPAD_LEFT},
-                          {"RouteRaceRestart", "Racing a route: restart", VK_BACK, FH2_PAD_DPAD_DOWN}};
-void key_press(void* user, const char*) {
-    if (keyboard_is_open()) return;   // typing a name: those keys are letters and edits then
-    g_keys.fetch_or(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user)));
-}
-// FH2_PAD_ bits as XInput's (the same bits)
-uint16_t keys_as_xinput(uint32_t k) { return static_cast<uint16_t>(k & 0xF3FF); }
 
 Gate gate_at_car(const float pos[3], const float fwd[3]) {
     Gate g;
@@ -394,14 +379,38 @@ void finish_dialog() {
                         if (y == 0 && world_car_pose(pos, fwd)) finish(kRouteSprint, pos, fwd);
                     });
 }
-void redraw() {
+// The route drawn again from its start line, the car there (its name and description kept).
+void redraw_here() {
     const Gate s = g_r.gates[0];
-    world_teleport(s.pos);
     const float fwd[3] = {std::sin(s.yaw * 3.14159265f / 180.f), 0, std::cos(s.yaw * 3.14159265f / 180.f)};
     const float pos[3] = {s.pos[0], s.pos[1] + kCarHeight, s.pos[2]};
     const std::string title = g_r.title, desc = g_r.description;
     start_drive(pos, fwd);
     g_r.title = title, g_r.description = desc;
+}
+// Back to the start line with the game's own fast travel (its loading screen); route mode waits (off, the world kept)
+// and draws the route again from there once the car's down and the loading screen has gone (frame: g_travel_until):
+// back on during the fast travel, creating's hold on the free-roam Drivatars kept the game's ai_spawning_disable_and_wait
+// from ever finishing (tested: the loading screen stayed). Without it (an older platform):
+// put there at once, as before.
+std::atomic<DWORD> g_travel_until{0};
+DWORD g_travel_from = 0;   // when it was asked for: the HUD seen after that, the loading screen's gone
+float g_travel_to[3] = {};
+bool g_travel_blueprint = false;   // EDIT BLUEPRINT: the event page and the Blueprint Builder there, not the route drawn again
+float g_travel_near = 60.f;        // how near the car has to come down to count as there (the road nearest the point)
+void redraw() {
+    const Gate s = g_r.gates[0];
+    std::memcpy(g_travel_to, s.pos, sizeof g_travel_to);
+    g_travel_blueprint = false, g_travel_near = 60.f;
+    save_now("back to the start");
+    if (editor_fast_travel(s.pos)) {
+        stop("to the start line", true);
+        g_travel_until = GetTickCount() + 120 * 1000;
+        g_travel_from  = GetTickCount();
+        return;
+    }
+    world_teleport(s.pos);
+    redraw_here();
 }
 void discard() {
     Route saved;
@@ -421,9 +430,8 @@ void route_options() {
                     [](int c) {
                         switch (c) {
                             case 0: return finish_dialog();
-                            case 1:   // the game's map: its pause menu (route mode carries on when it closes)
-                                editor_press(0x10, 80);   // Menu
-                                return;
+                            case 1:   // the game's map, as its map button opens it (route mode carries on when it closes)
+                                return editor_open_map();
                             case 2: return editor_toggle();
                             case 3:
                                 return ui::dialog_open("DELETE ALL OBJECTS", "Are you sure you want to delete all of the objects placed in Blueprint Builder?",
@@ -459,7 +467,7 @@ const char* const kEvDesc[ui::kEvRows] = {
     "Change the name of your Event.",
     "Add a description of your Event.",
     "Drive your route again.",
-    "Change the weather conditions, time of day, and other settings.",
+    "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it.",
     "Take a photo for your Event's flyer: MY EVENTS shows it.",
     "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish.",
     "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share.",
@@ -467,14 +475,7 @@ const char* const kEvDesc[ui::kEvRows] = {
 void open_event() {
     set_mode(Mode::Event);
     g_ev_row = 0;
-    env_preview(g_r.tod, g_r.weather);
     logf("route: the event page");
-}
-
-std::string settings_summary() {
-    std::string s = g_r.type == kRouteCircuit ? std::to_string(g_r.laps) + " LAPS / " : "";
-    s += upper(env_tod_name(g_r.tod)) + " / " + upper(env_weather_name(g_r.weather));
-    return s;
 }
 
 void publish() {
@@ -508,14 +509,35 @@ void event_action(int row) {
         case 0: return ask(Ask::EventName, "EDIT NAME", "The game's race shows this name.", g_r.title);
         case 1: return ask(Ask::Description, "DESCRIPTION", "What your Event is about.", g_r.description);
         case 2:
-            return ui::dialog_open("CREATE/CHOOSE ROUTE", "Drive your route again? Its finish line goes, and you carry on from where you are.",
+            return ui::dialog_open("CREATE/CHOOSE ROUTE", "Drive your route again? You're taken to its start line, and the route is drawn again as you drive.",
                                    {"YES", "NO"}, [](int y) {
-                                       if (y == 0) env_restore(), reopen();
+                                       if (y == 0) env_restore(), redraw();
                                    });
-        case 3:
-            set_mode(Mode::Settings);
-            g_set_row = 0;
+        case 3: {   // the Blueprint Builder on the event's objects, taken there first (the game's fast travel, as CREATE/CHOOSE
+                    // ROUTE); this page again when it's left (editor.cpp's ask_exit)
+            save_now("edit blueprint");
+            float at[3] = {g_r.gates.empty() ? 0.f : g_r.gates[0].pos[0], g_r.gates.empty() ? 0.f : g_r.gates[0].pos[1],
+                           g_r.gates.empty() ? 0.f : g_r.gates[0].pos[2]};
+            {
+                std::scoped_lock lk{g_layout_mu};
+                if (!g_layout.empty()) {
+                    float sum[3] = {};
+                    for (const Prop& pr : g_layout)
+                        for (int k = 0; k < 3; ++k) sum[k] += pr.pos[k];
+                    for (int k = 0; k < 3; ++k) at[k] = sum[k] / static_cast<float>(g_layout.size());
+                }
+            }
+            float pos[3], fwd[3];
+            const bool here = world_car_pose(pos, fwd) && (pos[0] - at[0]) * (pos[0] - at[0]) + (pos[2] - at[2]) * (pos[2] - at[2]) < 150.f * 150.f;
+            if (here || g_r.gates.empty()) return editor_toggle();
+            std::memcpy(g_travel_to, at, sizeof g_travel_to);
+            g_travel_blueprint = true, g_travel_near = 250.f;   // objects may stand off the road: the road near them
+            if (!editor_fast_travel(at)) return editor_toggle();   // no fast travel (an older platform): where you are
+            stop("to the event's objects", true);
+            g_travel_until = GetTickCount() + 120 * 1000;
+            g_travel_from  = GetTickCount();
             return;
+        }
         case 4:
             save_now("flyer");
             return editor_take_photo(layout_file());   // PHOTO; the event page comes back after it
@@ -550,7 +572,7 @@ void event_frame(uint16_t press) {
     const std::string vals[ui::kEvRows] = {g_r.title.empty() ? default_title(g_r.type) : g_r.title,
                                            g_r.description.empty() ? "No description" : g_r.description,
                                            std::string(g_r.type == kRouteCircuit ? "Circuit, " : "Sprint, ") + km_text(g_r.length),
-                                           settings_summary(),
+                                           std::to_string(layout_prop_count()) + " objects",
                                            "Photo",
                                            g_r.tested ? "Completed" : "Not driven yet",
                                            g_r.published ? "Published" : g_r.tested ? "Ready" : "Locked"};
@@ -571,53 +593,6 @@ void event_frame(uint16_t press) {
     ui::outline(g_r.line, gxz);
     ui::outline_at(680, 220, 1.f / 3.f);
     ui::set_help({ui::hSelect, ui::hBack});
-}
-
-// EVENT SETTINGS: a list as MORE OPTIONS
-const char* const kSetLabels[ui::kListRows] = {"LAPS", "DRIVATARS", "TIME OF DAY", "WEATHER", "", "", ""};
-const char* const kSetDesc[4] = {"How many laps of your circuit the race is.", "How many Drivatars race your Event.",
-                                 "The time of day your Event is raced at.", "The weather your Event is raced in."};
-void settings_frame(uint16_t press) {
-    const int rows = 4;
-    if (press & kUp) g_set_row = (g_set_row + rows - 1) % rows;
-    if (press & kDown) g_set_row = (g_set_row + 1) % rows;
-    const int dir = (press & kRight) ? 1 : (press & kLeft) ? -1 : 0;
-    if (dir) {
-        switch (g_set_row) {
-            case 0:
-                if (g_r.type == kRouteCircuit) g_r.laps = std::clamp(g_r.laps + dir, 1, 50);
-                break;
-            case 1: g_r.drivatars = std::clamp(g_r.drivatars + dir, 0, 5); break;
-            case 2: g_r.tod = (g_r.tod + kTodChoices + dir) % kTodChoices; break;
-            case 3: g_r.weather = (g_r.weather + kWeatherChoices + dir) % kWeatherChoices; break;
-        }
-        env_preview(g_r.tod, g_r.weather);
-    }
-    if (press & (kB | kA)) {
-        save_now("event settings");
-        set_mode(Mode::Event);
-        return;
-    }
-    auto value = [](int r) -> std::string {
-        switch (r) {
-            case 0: return g_r.type == kRouteCircuit ? std::to_string(g_r.laps) : "SPRINT";
-            case 1: return std::to_string(g_r.drivatars);
-            case 2: return upper(env_tod_name(g_r.tod));
-            case 3: return upper(env_weather_name(g_r.weather));
-        }
-        return "";
-    };
-    ui::set_t(ui::tListTitle, "EVENT SETTINGS");
-    for (int i = 0; i < ui::kListRows; ++i) {
-        ui::set_t(ui::tListLab0 + i, kSetLabels[i]);
-        ui::set_t(ui::tListVal0 + i, i < rows ? value(i) : "");
-        ui::set_n(ui::nListRow0 + i, i < rows ? 1.f : 0.f);
-    }
-    ui::set_t(ui::tListDesc, kSetDesc[g_set_row]);
-    ui::rows_focus(ui::kGroupList, g_set_row);
-    ui::set_n(ui::nList, 1);
-    ui::set_b(ui::bList, true);
-    ui::set_help({ui::hBack});
 }
 
 // The road's edges either side of a gate's middle: from the car outwards across the road, 0.5 m at a time, until the
@@ -694,10 +669,37 @@ void frame(void*) {
     // the hub's and MY EVENTS' requests, once driving
     const bool can_start = g_mode == Mode::Off && editor_driving() && !editor_is_on();
     const bool builder   = editor_is_on() && !editor_view_only();   // the Blueprint Builder has the screen
+    // Without the HUD layer (left out this session) route mode's screens can't be seen, and its pad layers would take
+    // every button: the requests are dropped (the hub says so before it makes one)
+    if (can_start && (g_start_until.load() || g_event_until.load() || g_rename_until.load()) && !editor_screens_ok()) {
+        g_start_until = 0, g_event_until = 0, g_rename_until = 0;
+        logf("route: the HUD layer is off this session, so route mode can't show; not started");
+    }
     if (const DWORD until = g_start_until.load(); until && can_start) {
         g_start_until = 0;
         float pos[3], fwd[3];
         if (static_cast<int32_t>(until - now) > 0 && world_car_pose(pos, fwd)) start_drive(pos, fwd);
+    }
+    if (const DWORD until = g_travel_until.load(); until && g_mode == Mode::Off && editor_driving() && !editor_is_on()) {   // back at the start
+        float pos[3], fwd[3];
+        if (static_cast<int32_t>(until - now) < 0) {
+            g_travel_until = 0;
+            logf("route: the fast travel didn't come back to the start line; route mode stays off");
+        } else if (now - g_travel_from > 3000 && editor_hud_on_screen() && world_car_pose(pos, fwd)) {
+            const float ex = pos[0] - g_travel_to[0], ez = pos[2] - g_travel_to[2];
+            if (ex * ex + ez * ez < g_travel_near * g_travel_near && take_saved()) {
+                g_travel_until = 0;
+                if (g_travel_blueprint) {   // EDIT BLUEPRINT: the event page under the Blueprint Builder
+                    open_event();
+                    g_ev_row = 3;
+                    editor_toggle();
+                    logf("route: at the event's objects; the Blueprint Builder");
+                } else {
+                    redraw_here();
+                    logf("route: back at the start line; the route's drawn again from here");
+                }
+            }
+        }
     }
     if (const DWORD until = g_event_until.load(); until && can_start) {
         g_event_until = 0;
@@ -724,7 +726,7 @@ void frame(void*) {
         return;
     }
     const XPad p         = read_pad();
-    const uint16_t press = static_cast<uint16_t>((p.buttons & ~g_pad_was) | keys_as_xinput(g_keys.exchange(0)));
+    const uint16_t press = static_cast<uint16_t>(p.buttons & ~g_pad_was);   // the pad only: no keyboard keys (the user's choice)
     g_pad_was            = p.buttons;
     const bool typing    = g_kb.load() == 1;
     if (g_ask == Ask::Rename) {   // only the keyboard
@@ -734,7 +736,7 @@ void frame(void*) {
     }
     const bool menu = ui::dialog_is_open() || g_mode != Mode::Drive || typing;
     hold_car(menu);
-    layer(true, g_mode == Mode::Save || g_mode == Mode::Event || g_mode == Mode::Settings);
+    layer(true, g_mode == Mode::Save || g_mode == Mode::Event);
     ui::set_n(ui::nRoute, 0), ui::set_n(ui::nSave, 0), ui::set_n(ui::nEvent, 0), ui::set_n(ui::nList, 0), ui::set_n(ui::nOutline, 0);
     ui::set_b(ui::bPage, false), ui::set_b(ui::bList, false);   // what this frame draws turns them on
     ui::set_n(ui::nHelpX, 0);
@@ -747,7 +749,6 @@ void frame(void*) {
     if (ui::dialog_is_open()) {   // the screen under it stays, as FH5's
         if (g_mode == Mode::Drive || g_mode == Mode::Place) drive_hud();
         else if (g_mode == Mode::Event) event_frame(0);
-        else if (g_mode == Mode::Settings) settings_frame(0);
         else if (g_mode == Mode::Save) save_screen();
         ui::dialog_frame(press);
         ui::flush();
@@ -856,7 +857,6 @@ void frame(void*) {
             break;
         }
         case Mode::Event: event_frame(press); break;
-        case Mode::Settings: settings_frame(press); break;
         case Mode::Off: break;
     }
     ui::flush();
@@ -865,16 +865,6 @@ void frame(void*) {
 } // namespace
 
 void route_init() {
-    for (const RouteKey& k : kKeys) {
-        FH2Hotkey h{};
-        h.size     = sizeof h;
-        h.key      = k.key;
-        h.label    = k.label;
-        h.vk       = k.vk;
-        h.on_press = key_press;
-        h.user     = reinterpret_cast<void*>(static_cast<uintptr_t>(k.bit));
-        g_api->add_hotkey(g_mod, &h);
-    }
     g_pad = static_cast<const FH2PadInterface*>(g_api->get_interface(FH2_PAD_INTERFACE, 1));
     if (!g_pad) {
         logf("route: no pad layers (platform 2.9.0 or later); route mode's buttons also reach the game");
@@ -944,12 +934,11 @@ void route_pad_probe() {
     }, nullptr, 0, nullptr);
 }
 
-// A race's buttons (its d-pad and the keyboard's), newly pressed since the last call (the world update).
+// A race's buttons (its d-pad), newly pressed since the last call (the world update).
 uint32_t route_take_presses() {
     static uint16_t was = 0;
     const uint16_t pad  = read_pad().buttons;
-    const uint32_t keys = g_on.load() ? 0 : g_keys.exchange(0);
-    const uint32_t out  = ((pad & ~was) & kRaceButtons) | (keys & kRaceButtons);
+    const uint32_t out  = (pad & ~was) & kRaceButtons;
     was = pad;
     return out;
 }
@@ -964,6 +953,8 @@ void route_race_over() {
 
 void route_start_when_driving() { g_start_until = GetTickCount() + 5 * 60 * 1000; }
 bool route_is_on() { return g_on.load(); }
+bool route_on_event_page() { return g_on.load() && g_mode == Mode::Event; }
+
 
 std::atomic<bool> g_want_probe{false};
 void route_probe_surfaces() { g_want_probe = true; }

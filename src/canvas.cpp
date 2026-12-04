@@ -235,27 +235,43 @@ std::string tips() {
 // The library: tabs between LB and RB, a strip of tiles (the third is the chosen one, framed), the chosen object's
 // name in a tag over the strip's right end.
 std::string library() {
+    // laid out as FH2's own tile rows (the Design Editor's LAYER SELECT): one dark bar of tabs, the current one in the
+    // game's yellow (A_Color_AnthemYellow); a grey panel on the right with the chosen object's name and the count;
+    // light, see-through tiles, the chosen one (always the second) white, raised, with the orange bar under it
+    constexpr const char* kYellow = "#FFFFFF4B";
+    constexpr const char* kBar    = "#E6141414";
+    constexpr const char* kGrey   = "#B3505A63";
+    constexpr const char* kLight  = "#E6E6E2DA";
     std::string x = "<Canvas Opacity=\"" + N(nLib) + "\">";
-    x += "<StackPanel Orientation=\"Horizontal\" Canvas.Left=\"60\" Canvas.Top=\"700\">";
-    x += "<Grid Width=\"56\" Height=\"40\">" + box(kTile) + glyph("LBumper") + "</Grid>";
+    x += "<Grid Canvas.Left=\"60\" Canvas.Top=\"698\" Height=\"50\">" + box(kBar) + "<StackPanel Orientation=\"Horizontal\">";
+    x += "<Grid Width=\"64\">" + glyph("LBumper") + "</Grid>";
     for (int i = 0; i < 4; ++i) {
         const bool cur = i == 1;
-        x += "<Grid Width=\"236\" Height=\"40\" Margin=\"4,0,0,0\">" + box(cur ? kOrange : kTile) +
-             text("A_Style_FZTextBlock_HudSmall", cur ? kWhite : kDark, T(tTab0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") + "</Grid>";
+        x += "<Grid Width=\"230\">" + (cur ? box(kYellow) : std::string()) +
+             text("A_Style_FZTextBlock_HudMedium", cur ? kDark : kWhite, T(tTab0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") + "</Grid>";
     }
-    x += "<Grid Width=\"56\" Height=\"40\" Margin=\"4,0,0,0\">" + box(kTile) + glyph("RBumper") + "</Grid>";
-    x += "</StackPanel>";
-    x += "<Grid Canvas.Left=\"1440\" Canvas.Top=\"700\" Width=\"420\" Height=\"40\">" + box(kOrange) +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tTag), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"14,0,14,0\"") + "</Grid>";
-    // the strip's backing, the chosen tile's frame, the tiles
-    x += "<Grid Canvas.Left=\"40\" Canvas.Top=\"750\" Width=\"1840\" Height=\"190\">" + box(kStrip) + "</Grid>";
-    x += "<Grid Canvas.Left=\"" + num(60 + 2 * 226 - 6) + "\" Canvas.Top=\"754\" Width=\"222\" Height=\"182\">" + box(kOrange) + "</Grid>";
-    for (int i = 0; i < kTiles; ++i)
-        x += "<Grid Canvas.Left=\"" + num(60 + i * 226) + "\" Canvas.Top=\"760\" Width=\"210\" Height=\"170\">" + box(kTile) +
-             text("A_Style_FZTextBlock_HudSmall", kDark, T(tTile0 + i),
-                  "TextWrapping=\"Wrap\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"10\"") +
-             "</Grid>";
-    x += text("A_Style_FZTextBlock_HudSmall", kWhite, T(tLibCount), "Canvas.Left=\"60\" Canvas.Top=\"948\"");
+    x += "<Grid Width=\"64\">" + glyph("RBumper") + "</Grid></StackPanel></Grid>";
+    x += "<Grid Canvas.Left=\"1400\" Canvas.Top=\"698\" Width=\"460\" Height=\"50\">" + box(kGrey) +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tTag), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"18,0,120,0\" TextTrimming=\"CharacterEllipsis\"") +
+         text("A_Style_FZTextBlock_HudMedium", kWhite, T(tLibCount), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,18,0\"") + "</Grid>";
+    // the tiles: slot s at 60 + (s - 1) * 226, all moved together by nLibSlide as the row slides (the chosen one, slot 2,
+    // moves with them: its look is the tile's own, so it never sits apart from it); an empty slot is a faint tile
+    x += "<Canvas><Canvas.RenderTransform><TranslateTransform X=\"" + N(nLibSlide) + "\" /></Canvas.RenderTransform>";
+    for (int i = 0; i < kTiles; ++i) {
+        const bool end = i == 0 || i == kTiles - 1, cur = i == 2;
+        x += "<Grid Canvas.Left=\"" + num(60 + (i - 1) * 226) + "\" Canvas.Top=\"760\" Width=\"220\" Height=\"176\" RenderTransformOrigin=\"0.5,1\"" +
+             (end ? " Opacity=\"" + N(nLibEdge) + "\"" : std::string()) + ">" +
+             (cur ? "<Grid.RenderTransform><ScaleTransform ScaleX=\"1.06\" ScaleY=\"1.1\" /></Grid.RenderTransform>" : std::string()) +
+             "<Grid Opacity=\"" + N(nTileOp0 + i) + "\">" + box(cur ? kTile : kLight) +
+             "<Grid Opacity=\"" + N(nTilePic0 + i) + "\"><local:FZMaterial ImageSource=\"" + T(tTilePic0 + i) + "\" Margin=\"8,6,8,30\" />" +
+             text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
+                  "HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" Margin=\"8,0,8,6\"") + "</Grid>" +
+             text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
+                  "TextWrapping=\"Wrap\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"10\" Opacity=\"" + N(nTileName0 + i) + "\"") +
+             (cur ? "<Grid Height=\"8\" VerticalAlignment=\"Bottom\" Margin=\"0,0,0,-8\">" + box(kOrange) + "</Grid>" : std::string()) +
+             "</Grid></Grid>";
+    }
+    x += "</Canvas>";
     return x + "</Canvas>";
 }
 
@@ -296,14 +312,24 @@ std::string list() {
     x += "<Grid Height=\"130\" Margin=\"0,0,0,6\">" + box(kPanel) + "<Border Margin=\"20,14,20,14\">" +
          text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tListDesc), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\"") +
          "</Border></Grid>";
-    auto arrows = [](const char* c) {
-        return std::string("<Path Data=\"M 0 7 L 10 0 L 10 14 Z\" Fill=\"") + c + "\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,250,0\" />" +
-               "<Path Data=\"M 10 7 L 0 0 L 0 14 Z\" Fill=\"" + c + "\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,16,0\" />";
+    // the value's arrows, as FH2's option rows (EVENT OPTIONS): white on the chosen row, small and faint on the others.
+    // Shapes (Path, Ellipse) aren't drawn in the tilted screens, so each is the game's FZMaterial: a square turned 45
+    // degrees in a box half its width that cuts it off (ClipToBounds), leaving a triangle.
+    auto arrows = [](const char* c, bool focused) {
+        auto tri = [&](bool left, int right_margin) {
+            // left-pointing: the square's middle on the box's right edge; right-pointing: on its left edge
+            return std::string("<Grid Width=\"8\" Height=\"16\" ClipToBounds=\"True\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,") +
+                   std::to_string(right_margin) + ",0\"" + (focused ? "" : " Opacity=\"0.45\"") + ">" +
+                   "<local:FZMaterial Color=\"" + (focused ? kWhite : c) + "\" Width=\"11\" Height=\"11\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"" +
+                   (left ? "2" : "-6") + ",0,0,0\" RenderTransformOrigin=\"0.5,0.5\"><local:FZMaterial.RenderTransform><RotateTransform Angle=\"45\" />"
+                   "</local:FZMaterial.RenderTransform></local:FZMaterial></Grid>";
+        };
+        return tri(true, 252) + tri(false, 14);
     };
     x += "<StackPanel>";
     for (int i = 0; i < kListRows; ++i) {
         auto look = [&](const char* c) {
-            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListLab0 + i), "Margin=\"20,0,0,0\" VerticalAlignment=\"Center\"") + arrows(c) +
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListLab0 + i), "Margin=\"20,0,0,0\" VerticalAlignment=\"Center\"") + arrows(c, c == kWhite) +
                    "<Grid Width=\"220\" HorizontalAlignment=\"Right\" Margin=\"0,0,32,0\">" +
                    text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListVal0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") +
                    "</Grid>";
@@ -573,7 +599,7 @@ void toast_frame() {
     if (g_toast_until && static_cast<int32_t>(GetTickCount() - g_toast_until) >= 0) g_toast_until = 0, set_n(nToast, 0);
 }
 
-const char* const kEvLabels[kEvRows] = {"EDIT NAME", "DESCRIPTION", "CREATE/CHOOSE ROUTE", "EVENT SETTINGS", "CUSTOM FLYER", "TEST DRIVE", "PUBLISH"};
+const char* const kEvLabels[kEvRows] = {"EDIT NAME", "DESCRIPTION", "CREATE/CHOOSE ROUTE", "EDIT BLUEPRINT", "CUSTOM FLYER", "TEST DRIVE", "PUBLISH"};
 
 // The line fitted into the 1680 x 660 box (60 px of margin), north up: x east to the right, z north up. Its points are
 // thinned to kSegs segments, each a bar from one point to the next.

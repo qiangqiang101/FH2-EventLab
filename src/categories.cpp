@@ -3,6 +3,8 @@
 // FH2 has nothing for FH5's Dinosaurs, Horizon History, Hot Wheels or HALO, so those tabs don't show.
 #include "categories.hpp"
 
+#include "worldmodels.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -77,17 +79,26 @@ bool hidden(const std::string& n) { return any(n, {"proxy", " - Copy"}); }
 } // namespace
 
 std::vector<Category> library_categories(const std::vector<std::string>& props, const std::vector<std::string>& models,
+                                         const std::vector<std::pair<std::string, std::string>>& catalog,
                                          const std::vector<std::string>& prefabs) {
     std::vector<Category> cats(kCats);
     for (int i = 0; i < kCats; ++i) cats[static_cast<size_t>(i)].name = kNames[i];
     for (const std::string& p : props)
         if (!hidden(p)) cats[static_cast<size_t>(category_of(p))].items.push_back(p);
+    // the world's models (ramps, roads, buildings...) in the tab the catalog gives them
+    for (const auto& [name, tab] : catalog)
+        for (int i = 0; i < kCats; ++i)
+            if (tab == kNames[i]) cats[static_cast<size_t>(i)].items.push_back(name);
     for (Category& c : cats)
         std::sort(c.items.begin(), c.items.end(), [](const std::string& a, const std::string& b) { return library_name(a) < library_name(b); });
     Category mine{"MY PREFABS", {}};
     for (const std::string& f : prefabs) mine.items.push_back("prefab:" + f);
     cats.push_back(std::move(mine));
-    cats.push_back(Category{"WORLD OBJECTS", models});
+    // the ones copied in the world (L3) that aren't the catalog's
+    std::vector<std::string> own;
+    for (const std::string& m : models)
+        if (worldmodels_display(m).empty()) own.push_back(m);
+    cats.push_back(Category{"WORLD OBJECTS", own});
     cats.erase(std::remove_if(cats.begin(), cats.end(), [](const Category& c) { return c.items.empty(); }), cats.end());
     return cats;
 }
@@ -99,7 +110,10 @@ bool library_knockable(const std::string& prop) {
 
 std::string library_name(const std::string& n) {
     if (n.rfind("prefab:", 0) == 0) return n.substr(7);
-    if (n.rfind("model:", 0) == 0) return "World object " + n.substr(n.rfind(':') + 1);
+    if (n.rfind("model:", 0) == 0) {
+        const std::string d = worldmodels_display(n);
+        return d.empty() ? "World object " + n.substr(n.rfind(':') + 1) : d;
+    }
     std::string s = n;
     for (const char* pre : {"GEN_OBJ_", "FRA_OBJ_", "ITA_OBJ_", "GEN_VEG_", "FRA_VEG_", "ITA_VEG_", "FEST_OBJ_", "GEN_VEH_", "ITA_SF_", "FRA_SF_",
                             "GEN_SF_", "VEH_", "OBJ_", "VEG_", "GEN_", "ITA_", "FRA_"})

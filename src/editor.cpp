@@ -44,6 +44,7 @@
 #include "eventlab.hpp"
 #include "fh2mod_hud.h"
 #include "game.hpp"
+#include "art.hpp"
 #include "keyboard.hpp"
 #include "layout.hpp"
 #include "pictures.hpp"
@@ -463,6 +464,7 @@ constexpr const char* kPrefab = "prefab:";   // the library's prefabs are "prefa
 bool is_prefab(const std::string& item) { return item.rfind(kPrefab, 0) == 0; }
 
 std::atomic<bool> g_want_item{false};
+std::vector<Prop> g_event_props;   // the event's objects as EDIT BLUEPRINT opened (EXIT WITHOUT SAVING puts them back)
 std::mutex g_item_mu;
 std::string g_item_wanted;   // from the hub: the item the editor starts holding
 
@@ -474,7 +476,7 @@ void load_library() {
     std::sort(prefabs.begin(), prefabs.end());
     const std::string was = e.cats.empty() || e.cats[static_cast<size_t>(e.cat)].items.empty() ? std::string()
                                                                                                  : e.cats[static_cast<size_t>(e.cat)].items[static_cast<size_t>(e.item)];
-    e.cats = library_categories(props, worldmodels_names(), prefabs);
+    e.cats = library_categories(props, worldmodels_names(), worldmodels_catalog(), prefabs);
     e.cat = e.item = 0;
     for (size_t c = 0; c < e.cats.size(); ++c)
         for (size_t i = 0; i < e.cats[c].items.size(); ++i)
@@ -576,9 +578,24 @@ std::vector<GhostPart> held_parts_at(const Held& h, const float at[3]) {
 // end, in line with it. A prop's length is along its facing (+z at yaw 0); its bounding radius stands in for half
 // of it. The cursor's side of the prop picks the end; an end that's taken already goes on down the line.
 bool snappable(const std::string& n) {
-    for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Road", "Kerb", "Curb"})
-        if (n.find(k) != std::string::npos) return true;
+    // a world model by its library name ("Temporary Road"), a prop by its own
+    const std::string s = n.rfind("model:", 0) == 0 ? library_name(n) : n;
+    for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Road", "Kerb", "Curb", "Bridge",
+                          "Platform", "Ramp", "Gate", "Bollard"})
+        if (s.find(k) != std::string::npos) return true;
     return false;
+}
+// The piece's length along the line it makes: a world model's from its box (along its longer side, x or z, in its own
+// space), a prop's bounding radius along its facing. `along_x`: the line runs along the piece's own x (its right).
+float snap_half(const std::string& n, bool* along_x, float* off) {
+    float half[3], centre[3];
+    if (worldmodels_extent(n, half, centre)) {
+        *along_x = half[0] > half[2];
+        *off     = *along_x ? centre[0] : centre[2];
+        return *along_x ? half[0] : half[2];
+    }
+    *along_x = false, *off = 0;
+    return world_prop_radius(n);
 }
 bool attach(const std::string& name, float at[3], float* yaw) {
     const auto poses = world_poses();
@@ -592,11 +609,19 @@ bool attach(const std::string& name, float at[3], float* yaw) {
     }
     if (best < 0) return false;
     const PropPose* p = &poses[static_cast<size_t>(best)];
-    const float r = p->yaw * 3.14159265f / 180.f, fx = std::sin(r), fz = std::cos(r);
+    bool along_x = false;
+    float off = 0;
+    const float h = snap_half(name, &along_x, &off);   // same piece both ends: the same length
+    const float r = p->yaw * 3.14159265f / 180.f;
+    // the line's direction: the piece's facing, or its right for a piece longer across (rows as rot_matrix: yaw 0 faces +z)
+    const float fx = along_x ? std::cos(r) : std::sin(r), fz = along_x ? -std::sin(r) : std::cos(r);
     const float side = (at[0] - p->pos[0]) * fx + (at[2] - p->pos[2]) * fz >= 0 ? 1.f : -1.f;
-    const float spacing = 0.95f * static_cast<float>(ini_float("Snap", "Spacing", 1.0f));
+    // a world model's box is its mesh's, exact: end to end; a prop's radius is rounder than its length, so a little in
+    const bool exact    = name.rfind("model:", 0) == 0;
+    const float spacing = (exact ? 1.f : 0.95f) * static_cast<float>(ini_float("Snap", "Spacing", 1.0f));
+    (void)off;
     for (int step = 0; step < 100; ++step) {
-        const float d = (world_prop_radius(p->name) + r_new) * spacing;
+        const float d = (exact ? 2 * h : world_prop_radius(p->name) + r_new) * spacing;
         at[0] = p->pos[0] + fx * side * d, at[1] = p->pos[1], at[2] = p->pos[2] + fz * side * d;
         const PropPose* taken = nullptr;
         for (const PropPose& q : poses)
@@ -783,6 +808,10 @@ void begin(void* camera) {
     e.last_placed.clear();
     e.hud_key.clear();
     load_library();   // again each time: prefabs saved or dropped in since
+    if (route_on_event_page()) {   // EDIT BLUEPRINT: what to put back if it's left without saving
+        std::scoped_lock lk{g_layout_mu};
+        g_event_props = g_layout;
+    }
     if (g_want_item.exchange(false)) {   // the hub's PREFABS: held as it starts
         std::string item;
         {
@@ -842,6 +871,25 @@ void end() {
 
 // B with nothing held: leaving asks first.
 void ask_exit() {
+    if (route_on_event_page()) {   // EDIT BLUEPRINT: back to the event page
+        ui::dialog_open("EXIT BLUEPRINT BUILDER", "Do you want to save your Event's objects before you go back to it?",
+                        {"SAVE AND EXIT", "EXIT WITHOUT SAVING"}, [](int c) {
+                            if (c == 0) {
+                                std::string err, name;
+                                {
+                                    std::scoped_lock lk{g_layout_mu};
+                                    name = g_layout_name;
+                                    err  = layout_save(name);
+                                }
+                                if (!err.empty()) return ui::toast("The Event's objects couldn't be saved");
+                                logf("editor: the event's objects saved (%s)", name.c_str());
+                            } else {
+                                world_restore(g_event_props);
+                            }
+                            end();
+                        });
+        return;
+    }
     if (route_is_on()) {   // FH5: back to the route being driven
         ui::dialog_open("RESUME ROUTE", "Are you ready to continue creating your custom route?", {"YES", "NO"}, [](int c) {
             if (c == 0) end();
@@ -970,9 +1018,38 @@ void library_frame(uint16_t press, uint16_t held) {
         const int c = e.cat - 1 + i;
         ui::set_t(ui::tTab0 + i, c >= 0 && c < ncat ? e.cats[static_cast<size_t>(c)].name : "");
     }
+    // the row, as FH2's tile rows: the chosen item on the second tile (slot 2; slot 0 is off the left end), empty
+    // slots faint; a step slides the whole row a tile (from where it was, easing in over 0.25 s, quartic out)
+    static int was_item = -1, was_cat = -1;
+    static float slide_from = 0.f;
+    static DWORD slide_at = 0;
+    const DWORD t_now = GetTickCount();
+    auto slide_now = [&] {
+        const float t = std::min(1.f, static_cast<float>(t_now - slide_at) / 250.f);
+        return slide_from * std::pow(1.f - t, 4.f);
+    };
+    if (e.cat == was_cat && e.item != was_item && was_item >= 0)
+        slide_from = std::clamp(slide_now() + 226.f * static_cast<float>(e.item - was_item), -452.f, 452.f), slide_at = t_now;
+    else if (e.cat != was_cat)
+        slide_from = 0.f;
+    was_item = e.item, was_cat = e.cat;
+    const float slide = slide_now();
+    ui::set_n(ui::nLibSlide, std::round(slide * 2.f) / 2.f);
+    ui::set_n(ui::nLibEdge, std::fabs(slide) > 0.5f ? 1.f : 0.f);
     for (int i = 0; i < ui::kTiles; ++i) {
         const int k = e.item - 2 + i;
-        ui::set_t(ui::tTile0 + i, k >= 0 && k < n ? library_name(items[static_cast<size_t>(k)]) : "");
+        const bool have = k >= 0 && k < n;
+        {   // the game's text trimming draws a cut name below its tile: cut here instead, to what fits a tile
+            std::string nm = have ? library_name(items[static_cast<size_t>(k)]) : "";
+            if (nm.size() > 24) nm = nm.substr(0, 22) + "...";
+            ui::set_t(ui::tile_t(i), nm);
+        }
+        ui::set_n(ui::nTileOp0 + i, have ? 1.f : 0.35f);
+        // its picture (rendered from the prop's model: art.cpp), or its name alone
+        const std::string pic = have ? art_prop_picture(items[static_cast<size_t>(k)]) : "";
+        if (!pic.empty()) ui::set_t(ui::tTilePic0 + i, pic);
+        ui::set_n(ui::nTilePic0 + i, pic.empty() ? 0.f : 1.f);
+        ui::set_n(ui::nTileName0 + i, pic.empty() ? 1.f : 0.f);
     }
     std::string tag = library_name(items[static_cast<size_t>(e.item)]);
     for (char& ch : tag) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
@@ -1463,6 +1540,10 @@ void start() {
         logf("editor: only while driving in free roam (a menu or an event is in front)");
         return;
     }
+    if (!g_want_view.load() && !editor_screens_ok()) {   // its screens couldn't be seen, and it'd take every button
+        logf("editor: the HUD layer is off this session, so the Blueprint Builder can't show; not started");
+        return;
+    }
     void* d      = director();
     void* camera = active_camera(d);
     if (!d) {
@@ -1620,8 +1701,17 @@ void cursor_frame(void*) {
             }
         }
         const float down[3] = {0, -1, 0};
-        const float t       = ray_segment(world, pose.pos, down, -3, 60, skip);
-        g_floor = t > -3.5f && t >= -3 ? pose.pos[1] - t : -1e9f;
+        // the ground under the camera, from the camera down: a ray that started above it took a roof, a tent or a
+        // tower's next beam over the camera for the floor, and pushed the camera up it for good (the user saw it climb).
+        // Only with nothing under it (gone below the terrain) is the ground looked for from 50 m higher.
+        float t = ray_segment(world, pose.pos, down, 0, 60, skip);
+        float floor_y = t >= 0 ? pose.pos[1] - t : -1e9f;
+        if (t < 0) {
+            const float above[3] = {pose.pos[0], pose.pos[1] + 50.f, pose.pos[2]};
+            t = ray_segment(world, above, down, 0, 50, skip);
+            if (t >= 0) floor_y = above[1] - t;
+        }
+        g_floor = floor_y;
         if (g_orbit.load()) {   // the ground under the orbit camera's pivot
             const float top[3] = {static_cast<float>(g_pivot_query[0]), static_cast<float>(g_pivot_query[1]) + 40.f, static_cast<float>(g_pivot_query[2])};
             const float tg     = ray_segment(world, top, down, 0, 120, skip);
@@ -1686,7 +1776,7 @@ void editor_init_hud() {
     h.size      = sizeof h;
     h.key       = "Editor";
     h.label     = "EventLab Blueprint Builder on / off";
-    h.vk        = VK_F9;
+    h.vk        = 0;   // no keyboard key: the pad's chord only (the user's choice)
     h.pad_chord = FH2_PAD_LB | FH2_PAD_RB | FH2_PAD_DPAD_UP;
     h.on_press  = hotkey;
     g_api->add_hotkey(g_mod, &h);
@@ -1755,11 +1845,23 @@ const FH2HudInterface* editor_hud() { return g_hud_ok ? g_hud : nullptr; }
 void editor_hold_input(bool on) { g_hold = on; }
 
 bool editor_is_on() { return g_on.load() || g_want.load() != nullptr; }
+bool editor_hud_on_screen() { return g_hud_ok && g_hud && (g_hud->hud_status(g_mod) & FH2_HUD_ON_SCREEN) != 0; }
+bool editor_screens_ok() { return g_hud_ok && g_hud && (g_hud->hud_status(g_mod) & FH2_HUD_AVAILABLE) != 0; }
 bool editor_driving() { return g_driving.load(); }
 
 void editor_press(uint32_t xinput_bits, unsigned long ms) {
     g_press_bits  = xinput_bits;
     g_press_until = GetTickCount() + ms;
+}
+
+// API 12's open_map and fast_travel: the game's map and fast travel, through the platform (it owns their hook)
+bool api12(size_t end) { return g_api->api_version >= 12 && g_api->size >= end; }
+void editor_open_map() {
+    if (!api12(offsetof(FH2ModApi, open_map) + sizeof g_api->open_map) || !g_api->open_map || !g_api->open_map(g_mod))
+        logf("route: VIEW MAP: the platform can't open the map");
+}
+bool editor_fast_travel(const float at[3]) {
+    return api12(offsetof(FH2ModApi, fast_travel) + sizeof g_api->fast_travel) && g_api->fast_travel && g_api->fast_travel(g_mod, at);
 }
 
 void editor_start_when_driving() {

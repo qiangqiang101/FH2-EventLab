@@ -35,7 +35,7 @@ still has to be found, and the order to build it in. RVAs are offsets from the g
 - The hub page is then a **page of your own design** (`set_page_xaml`): the game's tile templates, the four tiles as
   `Button`s, slots and `on_button` for what A does. The big tile's picture needs a texture of our own, as a
   `.swatchbin` given to the game with `set_file`; FH2Neon already makes these (`FH2Neon/src/icon_data.h`, `tools/`).
-- The tile's icon (`Data_Bound/CU2/ForzaHub.png`) can be swapped for a flask the same way.
+- The tile's picture (2026-12-04): EventLab's own, from the user (a car in long grass); the hub's MY EVENTS tile has a second (a truck at the festival at night). Both square, 512 x 512, as their tiles are (`A_Double_Size_Tile`, `_TileX2`: nothing stretched), made by `tools/make_art.py` into `assets/`, carried in EventLab.dll (`src/art.rc`), decoded with WIC and written as textures at start (`src/art.cpp`); the EVENTLAB tile's set with the platform's `set_page_tile_icon` (API 12), its title white.
 
 ### Props (known, from WreckingBall)
 
@@ -139,7 +139,8 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
    the handlers `0xDBE2D0`/`0xDBF360` hooked; `tools/deploy.sh --platform` installs it, keeping the old
    `DWrite.dll` in `fh2-mods\EventLab\platform-backup`). Still to do: the tile's icon (it shows the Forza Hub
    logo; `Data_Bound/CU2/ForzaHub.png`), translations of the two new platform sentences.
-2. **Props and layouts — done.** F7 places the `[Place] Prop` ahead of the car, Shift+F7 takes the last away;
+2. **Props and layouts — done.** (The keyboard keys below were all taken out on 2026-12-04, at the user's request:
+   EventLab is controller only; `fh2mod EventLab place|undo` stay for testing.) F7 places the `[Place] Prop` ahead of the car, Shift+F7 takes the last away;
    `fh2mod EventLab place|undo|clear|save|load|list|layouts|catalog|status|survey`. Layouts are JSON in
    `fh2-mods\EventLab\layouts`. Props stay: spawned within 130 m, put back 80 m after they're knocked (`[Props]
    ResetRadius`). The catalog is the 763 names in `media\audio\AudioCollisionInfo.xml`, 261 of them on the mainland.
@@ -350,6 +351,18 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
        gives the title for the host's track (its event's `AnthemOnlineEvents.TrackId`, asked of the game's database),
        made with `MakeDisplayString` 0x323310(&out, utf8, -1). Tested: the race's menu says the name. Other name
        queries not hooked: 0x987030 (DisplayName, EnvironmentId, Ribbon) and 0xE877B0 (ShortDisplayName).
+     - **Circuits laid out as the stock ones (tested 2026-12-04, the user's AIRPORT circuit, 2 laps):** all 58 stock
+       circuits put the last checkpoint on `finish_line` and the first one further on; their waypoints are a loop
+       from `finish_line` round to it again; their grid is 12-34 m behind the line; and their `.owt` line starts well
+       before it (the finish is 35 m or more along). EventLab writes them so: checkpoints gates 1..n-1 then the start
+       line, waypoints start line..gates..start line, the grid 15 m back, the line turned to start 150 m before the
+       start line. Each part was needed: with the start line as checkpoint 000 the checkpoints stopped after lap 1;
+       with the line starting on the finish the start's crossing counted as a lap; with waypoint 000 at the next gate
+       the game called the checkpoint missed at GO and respawned the car. Sprints are unchanged (their start line is
+       no checkpoint; waypoints and checkpoints are the gates after it).
+     - **Waypoints every 100 m along the line driven** (with each gate's own, in order): the game takes a car far from
+       the waypoints' path as going the wrong way and respawns it, so off-road curves between far gates (920 m on the
+       AIRPORT circuit) respawned the player. 9 waypoints there became 35; half a lap off-road ran without a respawn.
      - Open: the laps default is route 251's; the first launch after installing may not see the pool's files yet
        (a second launch does); the intro card isn't checked.
 9. **Custom models** from mediaoverride.
@@ -407,7 +420,7 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
 - **One canvas for both** (`canvas.cpp`): the HUD layer's canvas carries every in-world screen: the Blueprint
   Builder's HUD (mode, camera tag, OBJECTS budget bar, Props Selected, the held object's card, (L3) CAMERA MODE, the
   crosshair ball with a hand over objects, the sphere selection's ring, the selection's markers), its library (tabs,
-  strip, the chosen object's yellow-tag name), MORE OPTIONS and EVENT SETTINGS (a list), the route creator's ROUTE
+  strip, the chosen object's yellow-tag name), MORE OPTIONS (a list), the route creator's ROUTE
   LENGTH and checkpoints, SAVE ROUTE (the route's outline on a blueprint grid, 64 segments), the event page
   (EVENTLAB: rows, ROUTE PREVIEW, the row's description, the flyer), dialogs in the look of FH2's
   `A_MessageBox.xaml`, and FH2's own help bar (`A_Style_ButtonBar` with the game's `ControllerButtonControl`s, one
@@ -443,7 +456,7 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
   surface changes (`editor_surface_at`: the collision triangle's word 0, its low 16 bits; 0x0008 on the festival's
   asphalt, 0x000C on a mountain road, the high 16 change per triangle) or steps over a metre. The
   help bar adds Move Checkpoint (left stick) and Narrow / Widen (LT / RT).
-- **CREATE ROUTE closes the menus (platform `close_menus`, EventLab's fork):** a HUD page can only leave by "back", so
+- **CREATE ROUTE closes the menus (platform `close_menus`, API 12 in 2.9.3):** a HUD page can only leave by "back", so
   the platform's page node in pause.xml sends back through `global.check_bool_sticky` on the game's own
   `CarMeetEnteredViaQuitShowdownForSolo` (a one-shot flag the flows set and clear straight away): set, it clears it and
   goes to `unpause_and_exit_to_hud` (where the pause menu's own B goes); unset, back to the pause menu. close_menus sets
@@ -479,6 +492,56 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
   9 degrees, drawn as a trapezoid, as FH2's menus are). A dialog that replaces another lets it go out first. The
   highlighted row is 50 forward in Z, as FH2's focused menu rows are. (The four HUD switches that were B27..B30 became
   numbers, so the help bar and the three screens fit the 32-bit mask.)
-- **Not as FH5:** the library's tiles show names (FH2 has no prop pictures, and the canvas takes none); no minimap
-  GPS line for the route (the game's minimap isn't drawn from data we can set); EVENT SETTINGS has what FH2's races
-  can use (no seasons, car themes or music); Hot Wheels, HALO and Dinosaurs don't exist in FH2.
+- **Not as FH5:** no minimap
+  GPS line for the route (the game's minimap isn't drawn from data we can set); no EVENT SETTINGS (the user's choice,
+  2026-12-04: the game's own EVENT OPTIONS, before every race, sets laps, Drivatars, time of day and weather); Hot Wheels, HALO and Dinosaurs don't exist in FH2.
+
+## Later on 2026-12-04
+
+- **The hub, as FH2's pages:** MY EVENTS is the game's carousel (`local:VirtualizingScrollPanel` with
+  `FocusItemIndex="1"`, as Shared_Carousel.xaml's `A_Style_Carousel6ItemList`): the chosen tile second, the row sliding,
+  faint empty tiles; the chosen tile grows to 1.12 over 0.3 s with its drop shadow (the carousel item's own
+  storyboards). Tiles show each event's flyer and its event name (the route's title; a layout without a route, its
+  file name). Names are platform page texts (API 11), so a rename (Y: RENAME EVENT for an event, its title; else the
+  file) changes them in place (`page_text_changed`). The EVENTLAB tile and MY EVENTS' big tile have the user's own
+  pictures (`assets/tile_*.png`, `src/art.cpp`: carried in the DLL, decoded with WIC, written as textures), the EVENTLAB
+  tile's through the platform's `set_page_tile_icon` (API 12).
+- **No faked presses anywhere:** delete's focus, PREFABS' search and the rename work from EventLab's own threads
+  (the platform applies `set_page_slot` / `focus_page_element` at the game's next tick, API 12); VIEW MAP is the
+  platform's `open_map`.
+- **Fast travel to the event:** CREATE/CHOOSE ROUTE and REDRAW ROUTE take the car to the start line, EDIT BLUEPRINT
+  (a new event page row, between CREATE/CHOOSE ROUTE and CUSTOM FLYER) to the middle of the event's objects, with the
+  game's own fast travel and loading screen (the platform's `fast_travel`: the module's destination set with its own
+  0x561F20, then free roam's map event through a sticky check to `fast_travel_to_position_no_cutscene`, then
+  `show_hud_and_continue`). Route mode waits off until the HUD is back and the car is there, then draws the route
+  again from the start line, or opens the Blueprint Builder. EDIT BLUEPRINT's SAVE AND EXIT / EXIT WITHOUT SAVING
+  come back to the event page (the objects as they were put back for the second).
+- **No EVENT SETTINGS:** the game's EVENT OPTIONS sets laps, Drivatars, time of day and weather before each race.
+  Enter Event uses them; TEST DRIVE still forces no Drivatars.
+- **Circuits as the stock ones:** see stage 8's note: checkpoints gates 1..n-1 then the start line, waypoints a loop
+  (one every 100 m along the line driven, so off-road curves aren't "wrong way"), the grid 15 m behind the line, the AI
+  line starting 150 m before it.
+- **The library's pictures:** every prop and library model rendered from the game's own files with ForzaTech
+  Studio's libraries (`tools/prop_pictures`): the track's 20 `GeoChunk*.minizip` have unnamed entries, so every
+  modelbin is indexed by the mesh names in it; `bin.zip`'s `AssetManifest.xml` maps a prop's `.max` to its meshes and a
+  model number (`anthemout.NNNNN.modelbin`) to them; textures are found by the GUID in their names and headers (the
+  biggest copy: the chunks hold small low-quality ones too). EventLab writes the PNGs as textures at start, and the
+  canvas binds a tile's picture to a text (the platform's canvas pictures, 2.9.3). The library looks like FH2's
+  Design Editor LAYER SELECT: one dark tab bar with the current tab yellow (`A_Color_AnthemYellow`), a grey panel with
+  the name and count, light tiles, the chosen one white with the orange bar, moving with the row.
+- **The map's models in the library:** about 430 of the manifest's models (LOD0 only; collision blocks, building
+  parts and pieces over 120 m or 30,000 triangles left out) in FH5's tabs (`worldmodels.tsv`), each with a shape made
+  from its render mesh (`fh2-mods\EventLab\worldmodels\542-N.json`, read when first used) and a placement (the
+  manifest's Instance Index) where an original stands.
+- **Any model loaded first:** a copy, held or placed, of a model that isn't loaded draws nothing, for good; and that's
+  true of the breakable props too (a barrel at the airport, where none is loaded, drew nothing at any height, its
+  physics there). So `spawn_one` waits: `worldmodels_model_ready` pins a loaded model, or loads it from the zone of the
+  nearest render placement that uses it (`tp+0xFB78`), as copies far from their originals already were.
+- **Snapping world models:** a library model snaps along its box's longer side (x or z in its own space), end to end
+  by its real length (two half-extents); props as before, by their radius along their facing. Roads, bridges, ramps,
+  platforms, gates and bollards snap too.
+- **The editor's camera floor:** measured from the camera down (it was from 3 m above it, which took a roof or the
+  next beam of a tower over the camera for the floor and pushed the camera up, again and again).
+- **A session without the HUD layer** (the platform leaves it out after a crash as the HUD page was written): the
+  hub says so and offers only Enter Event; route mode and the Blueprint Builder don't start (they'd be unseen and
+  take every button).

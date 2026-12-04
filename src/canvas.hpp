@@ -65,7 +65,13 @@ constexpr int row_n(int group, int row, int k) {
     for (int g = 0; g < group; ++g) base += 3 * kGroupRows[g];
     return base + 3 * row + k;
 }
-constexpr int kNumbers     = row_n(kGroups, 0, 0);   // 394
+// the library's strip, as FH2's tile rows (RECOMMENDED DESIGNS): the whole row slides a tile at each step
+constexpr int nLibSlide    = row_n(kGroups, 0, 0);   // 394: the tiles' offset in x, easing back to 0
+constexpr int nLibEdge     = nLibSlide + 1;          //   the two tiles off the ends shown (while sliding)
+constexpr int nTileOp0     = nLibSlide + 2;          //   each slot's opacity: an item, or an empty slot's faint tile
+constexpr int nTilePic0    = nTileOp0 + 10;          //   each slot's picture shown (1) or its name alone (0)
+constexpr int nTileName0   = nTilePic0 + 10;         //   each slot's name alone shown (the opposite)
+constexpr int kNumbers     = nTileName0 + 10;        // 426
 
 // Texts (T)
 constexpr int tMode        = 0;    // CREATION MODE / SELECTION MODE
@@ -74,8 +80,9 @@ constexpr int tObjPct      = 2;    // "2%"
 constexpr int tSel         = 3;    // "0/100"
 constexpr int tCard        = 4;    // the held object's name
 constexpr int tTab0        = 5;    // library tabs: previous, CURRENT, next, the one after (T5..T8)
-constexpr int tTile0       = 9;    // library tiles (T9..T16); the third is the chosen one
-constexpr int kTiles       = 8;
+constexpr int tTile0       = 9;    // library tiles' slots 0..7 (T9..T16); slots 8 and 9 are T75, T76 (tile_t)
+constexpr int kTiles       = 10;   // slot 0 off the left end, 1..8 on screen (the chosen one in 2, the second), 9 off
+                                   // the right end: the ends show while the row slides
 constexpr int tTag         = 17;   // the chosen object's name
 constexpr int tDlgTitle    = 18;
 constexpr int tDlgMsg      = 19;
@@ -96,7 +103,7 @@ constexpr int tLibCount    = 45;   // the library's "3 / 41"
 constexpr int tListLab0    = 46;   // the list's labels (T46..T52)
 constexpr int tListTitle   = 53;   // MORE OPTIONS, EVENT SETTINGS
 constexpr int tEvVal0      = 54;   // the event page's values (T54..T60)
-constexpr int kEvRows      = 7;
+constexpr int kEvRows      = 7;   // EDIT NAME .. PUBLISH (no EVENT SETTINGS: the game's EVENT OPTIONS has them)
 constexpr int tEvSelLab    = 61;   // the highlighted row's label and value
 constexpr int tEvSelVal    = 62;
 constexpr int tEvDesc      = 63;   // the highlighted row's description, under the route preview
@@ -105,7 +112,10 @@ constexpr int tFlyName     = 65;   //   the event's name
 constexpr int tFlyInfo     = 66;   //   "SPRINT  3.2 KM"
 constexpr int tFlyDesc     = 67;   //   its description
 constexpr int tEvLab0      = 68;   // the event page's row labels (T68..T74)
-constexpr int kTexts       = 75;
+constexpr int tTileMore    = 75;   // the library's slots 8 and 9 (T75, T76)
+constexpr int tTilePic0    = 77;   // the library's slots' pictures (texture paths; "" for none): T77..T86
+constexpr int kTexts       = 87;
+constexpr int tile_t(int slot) { return slot < 8 ? tTile0 + slot : tTileMore + (slot - 8); }
 
 // Switches (B): the help bar's items (their glyph and words are fixed; each shows when its switch is on), in the
 // bar's order, then the rest.

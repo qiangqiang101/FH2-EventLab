@@ -63,6 +63,9 @@ extern std::vector<Prop> g_gate_props; // the flags that mark the route's gates 
 // fh2-mods\EventLab\layouts\<name>.json. The caller holds g_layout_mu. Both return "" or the reason they failed.
 std::string layout_save(const std::string& name);
 std::string layout_load(const std::string& name, std::vector<Prop>* out, Route* route = nullptr);
+// A saved layout's event name (its route's title) changed in its file, the rest as it was (and in the loaded one, if
+// it's that one). Takes g_layout_mu itself. "" or why it failed.
+std::string layout_set_title(const std::string& name, const std::string& title);
 std::string layouts_dir();
 std::string eventlab_folder(const char* sub);   // fh2-mods\EventLab\<sub>, made if it isn't there
 std::vector<std::string> layout_files();

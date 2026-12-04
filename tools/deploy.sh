@@ -10,6 +10,8 @@ AZ="D:/Games/FH2/azimuth-windows"
 cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=fh2-mod-platform/cmake/mingw-w64-x86_64.cmake >/dev/null
 cmake --build build
 cp -v build/EventLab.dll "$AZ/fh2-mods/EventLab.dll"
+mkdir -p "$AZ/fh2-mods/EventLab/props" && cp assets/props/*.png "$AZ/fh2-mods/EventLab/props/"   # the props' pictures (tools/prop_pictures)
+mkdir -p "$AZ/fh2-mods/EventLab/worldmodels" && cp assets/worldmodels/*.json "$AZ/fh2-mods/EventLab/worldmodels/" && cp assets/worldmodels.tsv "$AZ/fh2-mods/EventLab/"   # the library's world models
 cmp -s build/EventLab.dll "$AZ/fh2-mods/EventLab.dll" || { echo "NOT INSTALLED: the game still has the old EventLab.dll (close the game and deploy again)"; exit 1; }
 if [ "$1" = "--platform" ]; then
     mkdir -p "$AZ/fh2-mods/EventLab/platform-backup"

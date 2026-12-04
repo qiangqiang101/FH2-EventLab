@@ -39,7 +39,7 @@ flow and words; EventLab's screens use FH2's own tiles, colours and fonts.
 - Middle: ROUTE PREVIEW, the map with the route; under it the focused row's description ("Change the name of your
   Event.", "Change the weather conditions, time of day, and other settings.", "Create advanced rules for your Event.").
 - Right: the flyer (an edit badge, "<GAMERTAG> PRESENTS", the car, the car theme's logo, the event name, the season).
-- EVENT SETTINGS (a list box like MORE OPTIONS): Racing Series (Street, Drag, ...), Drivatar Difficulty, Max Number of
+- EVENT SETTINGS (a list box like MORE OPTIONS; EventLab has none: FH2's EVENT OPTIONS before each race does it): Racing Series (Street, Drag, ...), Drivatar Difficulty, Max Number of
   Drivatars (11), Halo Sky, Season, Weather/Time of Day Mode, Weather, Time Progression (Rolling), Time of Day, Rewind
   (On), Locked Camera, Traffic (On), Keyword 1, Keyword 2, Performance Class (Any), CONFIRM.
 - CAR THEMES: tabs (Current Car, Car Type, Horizon Special, Decade) over a grid of theme logos; counts of eligible

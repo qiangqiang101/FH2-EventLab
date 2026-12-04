@@ -12,6 +12,7 @@ void route_race_over();           // a race ended (race.cpp): a test drive's eve
 void route_rename_when_driving(); // MY EVENTS' Rename race: name the loaded layout's race once driving (any thread)
 bool route_is_naming();           // the race is being named (the car takes no driving input) // CREATE ROUTE: starts once the game's driving again (any thread)
 bool route_is_on();
+bool route_on_event_page();      // the event page is up (the Blueprint Builder opened from its EDIT BLUEPRINT goes back to it)
 void route_pad_probe();          // testing: log the platform's reading of the controller for 3 s
 void route_world_frame();
 void route_probe_surfaces();     // testing: the ground's surfaces across the road, to the log        // each world update, on the game's thread (world.cpp)

@@ -7,6 +7,7 @@
 #include "env.hpp"
 #include "hub.hpp"
 #include "ai.hpp"
+#include "art.hpp"
 #include "gamerace.hpp"
 #include "race.hpp"
 #include "route.hpp"
@@ -70,7 +71,6 @@ void find_ini() {
     }
 }
 
-void place_key(void*, const char*) { world_place(ini_string("Place", "Prop", "GEN_OBJ_TrafficCone_Medium")); }
 void undo_key(void*, const char*) {
     std::vector<Prop> gone;
     std::scoped_lock lk{g_layout_mu};
@@ -261,26 +261,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
 
     gamerace_init();   // the full race's route files, there when the game starts
     pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
+    art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
+    art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
     hub_register();
     editor_init_hud();
     route_init();
-
-    // Placing from the car, until the editor (stage 3) has its own controls. Keyboard only.
-    FH2Hotkey place{};
-    place.size     = sizeof place;
-    place.key      = "Place";
-    place.label    = "Place a prop ahead of the car";
-    place.vk       = VK_F7;
-    place.on_press = place_key;
-    api->add_hotkey(g_mod, &place);
-    FH2Hotkey undo{};
-    undo.size      = sizeof undo;
-    undo.key       = "Undo";
-    undo.label     = "Take the last prop away";
-    undo.vk        = VK_F7;
-    undo.modifiers = FH2_KEY_SHIFT;
-    undo.on_press  = undo_key;
-    api->add_hotkey(g_mod, &undo);
 
     // Commands (fh2mod EventLab <command>): for testing, and for tools.
     api->add_command(g_mod, "place", "place [name]: a prop ahead of the car (default: [Place] Prop in EventLab.ini)", cmd_place, nullptr);
@@ -319,7 +304,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          route_rename_when_driving();
                          reply_text(reply, size, "naming starts while driving");
                      }, nullptr);
-    api->add_command(g_mod, "event", "event: the loaded layout's event page (as MY EVENTS' Edit event; opens while driving)",
+    api->add_command(g_mod, "event", "event: the loaded layout's event page (as MY EVENTS' Edit Event; opens while driving)",
                      [](void*, const char*, const char*, char* reply, size_t size) {
                          route_event_when_driving();
                          reply_text(reply, size, "the event page opens while driving");
