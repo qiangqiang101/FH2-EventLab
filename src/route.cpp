@@ -56,7 +56,7 @@ constexpr uint32_t kEditorButtons = FH2_PAD_START | FH2_PAD_A | FH2_PAD_B | FH2_
 constexpr uint32_t kRaceButtons = FH2_PAD_DPAD_DOWN | FH2_PAD_DPAD_LEFT;
 constexpr size_t kMaxCheckpoints = 250;
 constexpr float kMaxLength       = 64400.f;   // metres: ROUTE LENGTH's bar, as FH5's
-constexpr float kCircuitAfter    = 300.f;     // metres driven before the start line closes a circuit
+constexpr float kCircuitAfter    = 100.f;     // metres driven before the start line closes a circuit
 constexpr float kCarHeight       = 0.45f;     // the car's middle above the ground
 constexpr float kCarWidth = 2.f;   // metres, about a car's width
 constexpr float kHalfDefault = 2.f * kCarWidth, kHalfMin = 1.5f, kHalfMax = 20.f;   // a gate's half width: 4 cars wide to start, at least a car's
@@ -368,8 +368,28 @@ void start_drive(const float pos[3], const float fwd[3]) {
     logf("route: started at (%.1f, %.1f, %.1f)", pos[0], pos[1], pos[2]);
 }
 
+// CREATE ROUTE (and CREATE/CHOOSE ROUTE for an event with no route yet): route mode with no start line. Drive where
+// the route should start (the Blueprint Builder works meanwhile) and place it with X, as a checkpoint is placed; the
+// route's drawn from there. An event's name and description are kept.
+void start_free() {
+    const std::string title = g_r.title, desc = g_r.description;
+    g_r             = Route{};
+    g_r.title       = title, g_r.description = desc;
+    g_gate_at       = {};
+    g_len           = 0;
+    g_have_last     = false;
+    world_unload_after_race(false);   // it's being made: it stays
+    race_stop();
+    show_route();
+    set_mode(Mode::Drive);
+    g_on = true;
+    ui::toast("Drive to where your route starts and press X to place the start line", 5000);
+    logf("route: started, no start line yet");
+}
+
 // ---- ROUTE OPTIONS and its dialogs --------------------------------------------------------------------------
 void finish_dialog() {
+    if (g_r.gates.empty()) return ui::toast("Place the start line first (X)", 3000);
     if (g_r.gates.size() < 2 && g_len < 100) return ui::toast("Place a checkpoint or drive on a little first", 3000);
     ui::dialog_open("FINISH ROUTE",
                     "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added "
@@ -399,6 +419,7 @@ float g_travel_to[3] = {};
 bool g_travel_blueprint = false;   // EDIT BLUEPRINT: the event page and the Blueprint Builder there, not the route drawn again
 float g_travel_near = 60.f;        // how near the car has to come down to count as there (the road nearest the point)
 void redraw() {
+    if (g_r.gates.empty()) return ui::toast("There's no start line yet: drive there and press X", 3000);
     const Gate s = g_r.gates[0];
     std::memcpy(g_travel_to, s.pos, sizeof g_travel_to);
     g_travel_blueprint = false, g_travel_near = 60.f;
@@ -413,6 +434,32 @@ void redraw() {
     }
     world_teleport(s.pos);
     redraw_here();
+}
+// QUIT, saving the objects: a route not finished isn't saved, an event's own route (CREATE/CHOOSE ROUTE) stays as it was
+// saved, and a new one's objects become an event with no route yet (MY EVENTS: Edit Event draws its route later).
+void quit_saving() {
+    std::string name, err;
+    {
+        std::scoped_lock lk{g_layout_mu};
+        if (g_route.type == kRouteNone) g_route.title = g_r.title, g_route.description = g_r.description;
+        name = g_layout_name;
+        if (name.empty() || name == "untitled") {
+            SYSTEMTIME t;
+            GetLocalTime(&t);
+            char b[64];
+            std::snprintf(b, sizeof b, "route-%04d%02d%02d-%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+            name = b;
+        }
+        err = layout_save(name);
+        if (err.empty()) g_layout_name = name;
+    }
+    if (!err.empty()) {
+        logf("route: couldn't save the objects (%s)", err.c_str());
+        return ui::toast("The objects couldn't be saved");
+    }
+    logf("route: quit, the objects saved (%s)", name.c_str());
+    world_set_route(Route{});
+    stop("quit, objects saved");
 }
 void discard() {
     Route saved;
@@ -446,9 +493,11 @@ void route_options() {
                                                            if (y == 0) redraw();
                                                        });
                             case 5:
-                                return ui::dialog_open("DISCARD ROUTE", "Are you sure you want to quit? You'll lose your changes to this Route.",
-                                                       {"YES", "NO"}, [](int y) {
-                                                           if (y == 0) discard();
+                                return ui::dialog_open("QUIT", "Do you want to save your objects before you quit? A route that isn't finished isn't saved: "
+                                                       "MY EVENTS keeps the objects, and Edit Event there draws the route later.",
+                                                       {"SAVE AND QUIT", "QUIT WITHOUT SAVING", "CANCEL"}, [](int y) {
+                                                           if (y == 0) quit_saving();
+                                                           else if (y == 1) discard();
                                                        });
                         }
                     });
@@ -511,6 +560,11 @@ void event_action(int row) {
         case 0: return ask(Ask::EventName, "EDIT NAME", "The game's race shows this name.", g_r.title);
         case 1: return ask(Ask::Description, "DESCRIPTION", "What your Event is about.", g_r.description);
         case 2:
+            if (g_r.type == kRouteNone || g_r.gates.empty())
+                return ui::dialog_open("CREATE/CHOOSE ROUTE", "Create your route? Drive to where it starts and place its start line.", {"YES", "NO"},
+                                       [](int y) {
+                                           if (y == 0) env_restore(), start_free();
+                                       });
             return ui::dialog_open("CREATE/CHOOSE ROUTE", "Drive your route again? You're taken to its start line, and the route is drawn again as you drive.",
                                    {"YES", "NO"}, [](int y) {
                                        if (y == 0) env_restore(), redraw();
@@ -544,6 +598,8 @@ void event_action(int row) {
             save_now("flyer");
             return editor_take_photo(layout_file());   // PHOTO; the event page comes back after it
         case 5: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
+            if (g_r.type == kRouteNone)
+                return ui::dialog_open("TEST DRIVE", "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).", {"OK"}, [](int) {}, false);
             if (!gamerace_available())
                 return ui::dialog_open("TEST DRIVE", "The test drive is the game's own race, which needs Extra Options with its Show All Events on.", {"OK"},
                                        [](int) {}, false);
@@ -573,7 +629,8 @@ void event_frame(uint16_t press) {
     }
     const std::string vals[ui::kEvRows] = {g_r.title.empty() ? default_title(g_r.type) : g_r.title,
                                            g_r.description.empty() ? "No description" : g_r.description,
-                                           std::string(g_r.type == kRouteCircuit ? "Circuit, " : "Sprint, ") + km_text(g_r.length),
+                                           g_r.type == kRouteNone ? std::string("No route yet")
+                                                                  : std::string(g_r.type == kRouteCircuit ? "Circuit, " : "Sprint, ") + km_text(g_r.length),
                                            std::to_string(layout_prop_count()) + " objects",
                                            "Photo",
                                            g_r.tested ? "Completed" : "Not driven yet",
@@ -586,7 +643,8 @@ void event_frame(uint16_t press) {
     ui::set_n(ui::nEvPub, g_r.published ? 1.f : 0.f);
     ui::set_t(ui::tFlyBy, upper(creator_name()) + " PRESENTS");
     ui::set_t(ui::tFlyName, g_r.title.empty() ? default_title(g_r.type) : g_r.title);
-    ui::set_t(ui::tFlyInfo, std::string(g_r.type == kRouteCircuit ? "CIRCUIT  " : "SPRINT  ") + km_text(g_r.length));
+    ui::set_t(ui::tFlyInfo, g_r.type == kRouteNone ? std::string("NO ROUTE YET")
+                                                   : std::string(g_r.type == kRouteCircuit ? "CIRCUIT  " : "SPRINT  ") + km_text(g_r.length));
     ui::set_t(ui::tFlyDesc, g_r.description);
     ui::set_n(ui::nEvent, 1);
     ui::set_b(ui::bPage, true);
@@ -655,9 +713,9 @@ void drive_hud() {
 }
 
 // a saved route, taken up again (MY EVENTS' Edit Event and Rename race)
-bool take_saved() {
+bool take_saved(bool no_route_ok = false) {
     std::scoped_lock lk{g_layout_mu};
-    if (g_route.type == kRouteNone) return false;
+    if (g_route.type == kRouteNone && !(no_route_ok && !g_layout_name.empty() && g_layout_name != "untitled")) return false;
     g_r   = g_route;
     g_len = g_r.length;
     g_gate_at.assign(g_r.gates.size(), 0);
@@ -680,7 +738,7 @@ void frame(void*) {
     if (const DWORD until = g_start_until.load(); until && can_start) {
         g_start_until = 0;
         float pos[3], fwd[3];
-        if (static_cast<int32_t>(until - now) > 0 && world_car_pose(pos, fwd)) start_drive(pos, fwd);
+        if (static_cast<int32_t>(until - now) > 0 && world_car_pose(pos, fwd)) g_r = Route{}, start_free();
     }
     if (const DWORD until = g_travel_until.load(); until && g_mode == Mode::Off && editor_driving() && !editor_is_on()) {   // back at the start
         float pos[3], fwd[3];
@@ -705,7 +763,7 @@ void frame(void*) {
     }
     if (const DWORD until = g_event_until.load(); until && can_start) {
         g_event_until = 0;
-        if (static_cast<int32_t>(until - now) > 0 && take_saved()) open_event();
+        if (static_cast<int32_t>(until - now) > 0 && take_saved(true)) open_event();
     }
     if (const DWORD until = g_rename_until.load(); until && can_start) {
         g_rename_until = 0;
@@ -761,7 +819,7 @@ void frame(void*) {
     switch (g_mode) {
         case Mode::Drive: {
             if (!have_car) break;
-            if (g_have_last) {
+            if (g_have_last && !g_r.gates.empty()) {
                 const float dx = pos[0] - g_last[0], dy = pos[1] - g_last[1], dz = pos[2] - g_last[2], d = std::sqrt(dx * dx + dy * dy + dz * dz);
                 if (d > 8.f) {
                     rewound(pos);   // a rewind (or a jump): what's ahead of here is erased
@@ -769,6 +827,16 @@ void frame(void*) {
                     // the line driven, every 2 m (the game's race's AI track, and the route's length)
                     auto& line = g_r.line;
                     if (line.empty()) line.insert(line.end(), {g_r.gates[0].pos[0], g_r.gates[0].pos[1], g_r.gates[0].pos[2]});
+                    // reversing: the line backed over is taken away (not a part of the route there and back again)
+                    if (dx * fwd[0] + dz * fwd[2] < 0)
+                        while (line.size() / 3 > 1 + (g_gate_at.empty() ? 0 : g_gate_at.back())) {
+                            const float* q = &line[line.size() - 6];
+                            const float* e = &line[line.size() - 3];
+                            const float cx = pos[0] - q[0], cz = pos[2] - q[2], sx = e[0] - q[0], sz = e[2] - q[2];
+                            if (cx * cx + cz * cz >= sx * sx + sz * sz) break;   // not back past its last point yet
+                            g_len -= std::sqrt(sx * sx + sz * sz);
+                            line.resize(line.size() - 3);
+                        }
                     const float* lp = &line[line.size() - 3];
                     const float lx = pos[0] - lp[0], lz = pos[2] - lp[2];
                     if (lx * lx + lz * lz >= 2.f * 2.f) {
@@ -776,9 +844,17 @@ void frame(void*) {
                         g_len += std::sqrt(lx * lx + lz * lz);
                     }
                     // back across the start line: a circuit
-                    if (g_r.gates.size() >= 3 && g_len > kCircuitAfter && crossed(g_r.gates[0], g_last, pos)) {
-                        logf("route: crossed the start line: a circuit");
-                        finish(kRouteCircuit, pos, fwd);
+                    // (one checkpoint at least: a lap that went through the start line with none, and on round
+                    // again to its checkpoints, crossed its own finish mid-lap, and the race called it a missed
+                    // checkpoint and put the car back, again and again)
+                    if (g_len > kCircuitAfter && crossed(g_r.gates[0], g_last, pos)) {
+                        if (g_r.gates.size() >= 2) {
+                            logf("route: crossed the start line: a circuit");
+                            finish(kRouteCircuit, pos, fwd);
+                        } else {
+                            ui::toast("Place a checkpoint (X) before you come back to the start line: a circuit needs one", 5000);
+                            logf("route: crossed the start line with no checkpoint: not a circuit yet");
+                        }
                     }
                 }
             }
@@ -786,7 +862,7 @@ void frame(void*) {
             g_have_last = true;
             if (g_mode != Mode::Drive) break;
             if (press & kX) {
-                if (g_r.gates.size() - 1 >= kMaxCheckpoints) {
+                if (!g_r.gates.empty() && g_r.gates.size() - 1 >= kMaxCheckpoints) {
                     ui::toast("That's the most checkpoints a route can have");
                 } else {
                     g_pend = gate_at_car(pos, fwd);
@@ -803,7 +879,8 @@ void frame(void*) {
             }
             drive_hud();
             ui::set_n(ui::nHelpX, 330);   // right of the game's minimap
-            ui::set_help({ui::hCheckpoint, ui::hRewind, ui::hBuilder, ui::hRouteOptions});
+            if (g_r.gates.empty()) ui::set_help({ui::hStartLine, ui::hBuilder, ui::hRouteOptions});
+            else ui::set_help({ui::hCheckpoint, ui::hRewind, ui::hBuilder, ui::hRouteOptions});
             break;
         }
         case Mode::Place: {
@@ -820,12 +897,15 @@ void frame(void*) {
             editor_view(true, g.pos, y, std::fabs(g_slide) + g.half);   // the camera pulled back (further as it widens), looking at it (FH5's)
             if (press & (kA | kB)) world_ghosts({}), smoke_preview(nullptr, nullptr), editor_view(false, nullptr, 0);
             if (press & kA) {
+                const bool start = g_r.gates.empty();   // the start line: the route's drawn from here
+                if (start) g_r.line.clear(), g_len = 0;
                 g_r.gates.push_back(g);
-                g_gate_at.push_back(g_r.line.size() / 3);
+                g_gate_at.push_back(start ? 0 : g_r.line.size() / 3);
                 show_route();
                 set_mode(Mode::Drive);
                 g_have_last = false;
-                logf("route: checkpoint %zu", g_r.gates.size() - 1);
+                if (start) logf("route: start line at (%.1f, %.1f, %.1f)", g.pos[0], g.pos[1], g.pos[2]);
+                else logf("route: checkpoint %zu", g_r.gates.size() - 1);
                 break;
             }
             if (press & kB) {

@@ -50,11 +50,11 @@ With nothing held (**CREATION MODE**): **A** edits the object under the crosshai
 
 **B** leaves: SAVE AND EXIT saves your blueprint (MY EVENTS lists it) and takes its PHOTO, or EXIT WITHOUT SAVING. From a route, it asks RESUME ROUTE.
 
-Props stay where you put them: when you drive away and come back, they're back in place. Gameplay, roads-and-racing and natural props are knocked over by cars; the rest stand solid. Any object can be used anywhere on the map: one the game doesn't use near you has its model loaded first, a few seconds the first time.
+Props stay where you put them: when you drive away and come back, they're back in place. Props are smashable (cars knock them over and break them) or solid: MORE OPTIONS' **SMASHABLE OBJECTS** sets which new ones from the library are, and **X** while holding an object changes it for that one (its card says which). Parts of the world (roads, ramps, buildings) are never smashable. Any object can be used anywhere on the map: one the game doesn't use near you has its model loaded first, a few seconds the first time.
 
 ## Creating a route
 
-Choose **CREATE ROUTE** in the hub: the menus close and you're back on the road. Drive. Where the car is when you start is the start line. The top right shows ROUTE LENGTH and the checkpoints.
+Choose **CREATE ROUTE** in the hub: the menus close and you're back on the road. There's no start line yet: drive to where your route should start (the Blueprint Builder works meanwhile) and press **X** to place the start line, as a checkpoint is placed (left stick slides it, the triggers narrow or widen it, A confirms). Then drive. The top right shows ROUTE LENGTH and the checkpoints.
 
 | Controller | Does |
 |---|---|
@@ -63,7 +63,7 @@ Choose **CREATE ROUTE** in the hub: the menus close and you're back on the road.
 | View | The Blueprint Builder |
 | Menu | ROUTE OPTIONS |
 
-**ROUTE OPTIONS**: Place Finish Line (a sprint ends here), View Map, Blueprint Builder, Delete All Objects, Redraw Route (back to the start line, over the loading screen), Quit (your changes go).
+**ROUTE OPTIONS**: Place Finish Line (a sprint ends here), View Map, Blueprint Builder, Delete All Objects, Redraw Route (back to the start line, over the loading screen), Quit (**SAVE AND QUIT** keeps your objects even without a finished route: MY EVENTS lists them, and its Edit Event draws the route later; **QUIT WITHOUT SAVING** drops your changes).
 
 When you leave the route creator (Quit, or done with the event page), what it put in the world goes with it: the props you placed, the gates' flags and flares. Your saved event is in MY EVENTS. A test drive brings you back to the event page when it's over. The Blueprint Builder's EXIT WITHOUT SAVING takes away what you placed too.
 

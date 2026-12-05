@@ -117,10 +117,13 @@ foreach (var prop in rows.GroupBy(r => r[0])) {
     }
     if (tris.Count == 0) { Console.WriteLine($"{prop.Key}: no geometry"); continue; }
     // FT_SHAPES=1: the collision shape EventLab reads (fh2-mods\EventLab\models\<track>-<model>.json: the triangles in the
-    // model's own space, an axis-aligned box round them; the surface the festival's asphalt's, 8), not a picture
+    // model's own space, an axis-aligned box round them; the surface the festival's asphalt's, 8), not a picture. A
+    // library prop's (not model_<track>_<number>) is fh2-mods\EventLab\propshapes\<prop>.json, track and model 0: a
+    // solid prop collides through it, with no physics of its own.
     if (Environment.GetEnvironmentVariable("FT_SHAPES") == "1") {
         var mm = Regex.Match(prop.Key, @"^model_(\d+)_(\d+)$");
-        if (!mm.Success) continue;
+        string trk = mm.Success ? mm.Groups[1].Value : "0", mdl = mm.Success ? mm.Groups[2].Value : "0";
+        string file = mm.Success ? $"{trk}-{mdl}.json" : prop.Key + ".json";
         var sb = new StringBuilder();
         var lo = new Vector3(float.MaxValue); var hi = new Vector3(float.MinValue);
         var vs = new List<Vector3>(); var ts = new List<int>();
@@ -136,7 +139,7 @@ foreach (var prop in rows.GroupBy(r => r[0])) {
         string F(float x) => x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
         const string nl = "\n";
         sb.Append("{" + nl + "  \"format\": \"EventLab world model\"," + nl + "  \"version\": 1," + nl);
-        sb.Append($"  \"track\": {mm.Groups[1].Value}," + nl + $"  \"model\": {mm.Groups[2].Value}," + nl);
+        sb.Append($"  \"track\": {trk}," + nl + $"  \"model\": {mdl}," + nl);
         sb.Append("  \"source\": \"render mesh (tools/prop_pictures)\"," + nl + "  \"axis\": [1, 0, 0, 0, 1, 0, 0, 0, 1]," + nl);
         sb.Append($"  \"centre\": [{F(c.X)}, {F(c.Y)}, {F(c.Z)}]," + nl + $"  \"half\": [{F(hf.X)}, {F(hf.Y)}, {F(hf.Z)}]," + nl + "  \"verts\": [");
         sb.Append(string.Join(", ", vs.Select(v => $"{F(v.X)}, {F(v.Y)}, {F(v.Z)}")));
@@ -144,7 +147,7 @@ foreach (var prop in rows.GroupBy(r => r[0])) {
         var tl = new List<string>();
         for (int k = 0; k < ts.Count; k += 3) tl.Add($"{ts[k]}, {ts[k + 1]}, {ts[k + 2]}, 8");
         sb.Append(string.Join(", ", tl)).Append("]" + nl + "}" + nl);
-        File.WriteAllText(Path.Combine(args[2], $"{mm.Groups[1].Value}-{mm.Groups[2].Value}.json"), sb.ToString());
+        File.WriteAllText(Path.Combine(args[2], file), sb.ToString());
         Console.WriteLine($"{prop.Key}: shape {vs.Count} verts, {ts.Count / 3} tris, {F(hf.X * 2)} x {F(hf.Y * 2)} x {F(hf.Z * 2)} m");
         done.Add(prop.Key);
         continue;

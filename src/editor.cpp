@@ -266,6 +266,9 @@ struct Fly {
     uint16_t buttons = 0;
 } g_fly;
 
+// the camera's heading in degrees, as a prop's yaw (0 faces +z): what's taken from the library starts facing the view's way
+float view_yaw_deg() { return wrap360(g_fly.yaw * 57.2957795f); }
+
 std::atomic<float> g_pivot_ground{-1e9f};   // ORBIT CAM: the ground under the pivot (the world's thread)
 std::atomic<bool> g_orbit{false};
 double g_pivot_query[3] = {};               // the pivot, for the world's thread (racy, only a hint)
@@ -302,6 +305,7 @@ struct Edit {
     // MORE OPTIONS
     int opt_row = 0;
     bool step_rot = false, nodes = true;
+    bool smash_new = true;   // MORE OPTIONS' SMASHABLE OBJECTS: what a new object from the library is
     int step = 15, speed = 1, tod = 0, weather = 0;
     // selection mode: A held makes a sphere
     DWORD a_down_at = 0;
@@ -490,6 +494,27 @@ bool find_item(const std::string& name, int* cat, int* item) {
 }
 
 // ---- holding ------------------------------------------------------------------------------------------------
+// Smashable: a prop with physics that cars knock over and break; not, it stays put (a heavy body). A world model has
+// no physics either way: cars only collide with it.
+bool is_world_model(const std::string& n) { return n.rfind("model:", 0) == 0; }
+std::string smash_text(const Held& h) {
+    int on = 0, off = 0;
+    for (const auto& p : h.parts)
+        if (!is_world_model(p.name)) (p.solid ? off : on)++;
+    if (!on && !off) return "CAN'T BE SMASHED";
+    return std::string("SMASHABLE: ") + (on && off ? "SOME" : on ? "ON" : "OFF") + "  (X)";
+}
+// X while holding: all of it smashable, or (all smashable already) none of it
+void toggle_smash(Held& h) {
+    bool any_solid = false, any = false;
+    for (const auto& p : h.parts)
+        if (!is_world_model(p.name)) any = true, any_solid = any_solid || p.solid;
+    if (!any) return ui::toast("This object is part of the world: it can't be smashed");
+    for (auto& p : h.parts)
+        if (!is_world_model(p.name)) p.solid = !any_solid;
+    ui::toast(any_solid ? "Smashable: On" : "Smashable: Off");
+}
+
 std::string card_for(const Held& h) {
     if (h.parts.size() == 1) return library_name(h.parts[0].name);
     return h.label.empty() ? std::to_string(h.parts.size()) + " objects" : h.label;
@@ -521,9 +546,10 @@ bool hold_item(const std::string& item) {
     } else {
         Part q;
         q.name  = item;
-        q.solid = !library_knockable(item);
+        q.solid = !g_edit.smash_new;
         h.parts.push_back(q);
     }
+    h.turn[0]   = view_yaw_deg();   // as FH5: facing the way the camera looks (then turning with it)
     g_edit.held = std::move(h);
     return true;
 }
@@ -1031,6 +1057,8 @@ const char* const kOptDesc[ui::kListRows] = {
     "disable the automatic snapping behaviour.",
     "Select a time of day to preview within the Blueprint Builder.",
     "Select a weather to preview within the Blueprint Builder.",
+    "Choose whether the objects you add from the Blueprint Builder Library can be knocked over and smashed by cars. Press X while "
+    "holding an object to change it for that object. Parts of the world (roads, ramps, buildings) can't be smashed.",
 };
 std::string opt_value(int row) {
     const Edit& e = g_edit;
@@ -1050,6 +1078,7 @@ std::string opt_value(int row) {
             for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             return s;
         }
+        case 7: return e.smash_new ? "ON" : "OFF";
     }
     return "";
 }
@@ -1070,6 +1099,7 @@ void options_change(int row, int dir) {
             e.weather = (e.weather + kWeatherChoices + dir) % kWeatherChoices;
             env_preview(e.tod, e.weather);
             break;
+        case 7: e.smash_new = !e.smash_new; break;
     }
 }
 void options_frame(uint16_t press) {
@@ -1080,11 +1110,11 @@ void options_frame(uint16_t press) {
     if (press & (kB | kView)) e.screen = Screen::World;
     ui::set_n(ui::nList, e.screen == Screen::Options ? 1.f : 0.f);
     ui::set_b(ui::bList, e.screen == Screen::Options);
-    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::tListVal0 + i, opt_value(i));
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::list_val_t(i), opt_value(i));
     static const char* const kLabels[ui::kListRows] = {"STEP ROTATION", "STEP AMOUNT (DEGREES)", "CAMERA MODE", "CAMERA SPEED", "ATTACHMENT NODES",
-                                                       "TIME OF DAY", "WEATHER"};
+                                                       "TIME OF DAY", "WEATHER", "SMASHABLE OBJECTS"};
     ui::set_t(ui::tListTitle, "MORE OPTIONS");
-    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::tListLab0 + i, kLabels[i]), ui::set_n(ui::nListRow0 + i, 1);
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::list_lab_t(i), kLabels[i]), ui::set_n(ui::list_row_n(i), 1);
     ui::set_t(ui::tListDesc, kOptDesc[e.opt_row]);
     ui::rows_focus(ui::kGroupList, e.opt_row);
     ui::set_help({ui::hBack});
@@ -1174,7 +1204,7 @@ void library_frame(uint16_t press, uint16_t held) {
     ui::set_t(ui::tTag, tag);
     ui::set_t(ui::tLibCount, std::to_string(e.item + 1) + " / " + std::to_string(n));
     ui::set_n(ui::nLib, e.screen == Screen::Library ? 1.f : 0.f);
-    ui::set_help({ui::hSelectObject, ui::hBack});
+    ui::set_help({ui::hSelect, ui::hBack});
 }
 
 // ---- the world: what the buttons do ---------------------------------------------------------------------------
@@ -1226,8 +1256,12 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
         };
         turn(0, kLeft, kRight);
         if (single) turn(1, kDown, kUp), turn(2, kLB, kRB);
-        if (press & kR3) h.turn[0] = h.turn[1] = h.turn[2] = 0, h.height = 0;
+        if (press & kR3) {   // straight: one object facing the view's way, a group as it was
+            h.turn[0] = single ? wrap360(view_yaw_deg() - h.parts[0].rot[0]) : 0.f;
+            h.turn[1] = h.turn[2] = 0, h.height = 0;
+        }
         if (press & kA) place_held(cur);
+        else if (press & kX) toggle_smash(e.held);
         else if (press & kB) drop_held();
         else if (press & kStart) e.screen = Screen::Library;
         return;
@@ -1413,7 +1447,7 @@ void draw(const Pose& pose) {
     ui::set_t(ui::tObjPct, std::to_string(static_cast<int>(std::lround(share * 100))) + "%");
     ui::set_t(ui::tSel, std::to_string(e.sel.size()) + "/" + std::to_string(kMaxSelected));
     ui::set_n(ui::nCard, e.held.on ? 1.f : 0.f);
-    if (e.held.on) ui::set_t(ui::tCard, card_for(e.held));
+    if (e.held.on) ui::set_t(ui::tCard, card_for(e.held)), ui::set_t(ui::tCardSmash, smash_text(e.held));
     const bool hover = cur.hover >= 0 && !e.held.on;
     ui::set_shown(ui::nHand, ui::nNoHand, hover);
     {   // its name under the crosshair, so it's clear which one A, X or Y takes
@@ -1658,6 +1692,8 @@ void frame(void* camera, float dt) {
     f.pitch_rate += (ry * kPitchRate * std::sqrt(spd) - f.pitch_rate) * look;
     f.yaw   = wrap(f.yaw + f.yaw_rate * dt);
     f.pitch = clampf(f.pitch + f.pitch_rate * dt, -kMaxPitch, kMaxPitch);
+    // as FH5: what's held turns with the camera, so it keeps its heading to the view (yaw 0 faces +z, as the camera's)
+    if (e.held.on && !photo && !modal) e.held.turn[0] = wrap360(e.held.turn[0] + f.yaw_rate * dt * 57.2957795f);
     const float sy = std::sin(f.yaw), cy = std::cos(f.yaw), sp = std::sin(f.pitch), cp = std::cos(f.pitch);
     const float fwd[3] = {cp * sy, sp, cp * cy}, right[3] = {cy, 0, -sy}, up[3] = {-sp * sy, cp, -sp * cy};
     const float mf = modal ? 0 : axis(p.ly), mr = modal ? 0 : axis(p.lx);

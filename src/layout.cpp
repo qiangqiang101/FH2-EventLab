@@ -264,10 +264,11 @@ std::string save_props(const std::string& dir, const char* format, const std::st
     if (!f) return "can't write " + tmp;
     std::fprintf(f, "{\n  \"format\": \"%s\",\n  \"version\": 1,\n  \"name\": \"%s\",\n  \"creator\": \"%s\",\n", format, json_escape(name).c_str(),
                  json_escape(creator_name()).c_str());
-    if (route && route->type != kRouteNone) {
+    // a route; or an event with none yet (objects placed, the route not drawn): its name and description, type "none"
+    if (route && (route->type != kRouteNone || !route->title.empty() || !route->description.empty())) {
         std::fprintf(f, "  \"route\": {\"type\": \"%s\", \"title\": \"%s\", \"description\": \"%s\", \"length\": %.1f, \"laps\": %d, \"best\": %.3f, "
                         "\"tod\": %d, \"weather\": %d, \"drivatars\": %d, \"tested\": %d, \"published\": %d, \"gates\": [",
-                     route->type == kRouteCircuit ? "circuit" : "sprint", json_escape(route->title).c_str(), json_escape(route->description).c_str(),
+                     route->type == kRouteCircuit ? "circuit" : route->type == kRouteSprint ? "sprint" : "none", json_escape(route->title).c_str(), json_escape(route->description).c_str(),
                      route->length, route->laps, route->best, route->tod, route->weather, route->drivatars, route->tested ? 1 : 0,
                      route->published ? 1 : 0);
         for (size_t i = 0; i < route->gates.size(); ++i) {

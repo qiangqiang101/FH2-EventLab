@@ -103,7 +103,7 @@ struct Item {
 };
 const Item kItems[kHelpItems] = {
     {hPlace, {"A", nullptr}, "Place Object"},
-    {hSelectObject, {"A", nullptr}, "Select Object"},
+    {hStartLine, {"X", nullptr}, "Place Start Line"},
     {hBack, {"B", nullptr}, "Back"},
     {hLibrary, {"Start", nullptr}, "Blueprint Builder Library"},
     {hMoreOptions, {"Back", nullptr}, "More Options"},
@@ -171,7 +171,8 @@ std::string builder_top() {
          "</Grid>";
     // the held object's card
     x += "<Grid Height=\"150\" Width=\"190\" HorizontalAlignment=\"Right\" Margin=\"0,10,0,0\" Opacity=\"" + N(nCard) + "\">" + box(kStrip) +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCard), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"12\"") +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCard), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"12,12,12,30\"") +
+         text("A_Style_FZTextBlock_HudSmall", "#FFFFFF4B", T(tCardSmash), "TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" Margin=\"6,0,6,8\"") +
          "</Grid></StackPanel>";
     // bottom left, over the help bar: (L3) CAMERA MODE, a toggle
     x += "<Grid Canvas.Left=\"74\" Canvas.Top=\"930\" Width=\"330\" Height=\"52\" Opacity=\"" + N(nCamMode) + "\">" + box(kStrip) +
@@ -372,12 +373,12 @@ std::string list() {
     x += "<StackPanel>";
     for (int i = 0; i < kListRows; ++i) {
         auto look = [&](const char* c) {
-            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListLab0 + i), "Margin=\"20,0,0,0\" VerticalAlignment=\"Center\"") + arrows(c, c == kWhite) +
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(list_lab_t(i)), "Margin=\"20,0,0,0\" VerticalAlignment=\"Center\"") + arrows(c, c == kWhite) +
                    "<Grid Width=\"220\" HorizontalAlignment=\"Right\" Margin=\"0,0,32,0\">" +
-                   text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tListVal0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") +
+                   text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(list_val_t(i)), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") +
                    "</Grid>";
         };
-        x += row(kGroupList, i, "Height=\"44\" Margin=\"0,0,0,3\" Opacity=\"" + N(nListRow0 + i) + "\"", look(kDark), look(kWhite));
+        x += row(kGroupList, i, "Height=\"44\" Margin=\"0,0,0,3\" Opacity=\"" + N(list_row_n(i)) + "\"", look(kDark), look(kWhite));
     }
     x += "</StackPanel></StackPanel>";
     return x;

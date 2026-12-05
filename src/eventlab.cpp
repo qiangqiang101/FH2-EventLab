@@ -349,6 +349,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     api->add_command(g_mod, "gamerace", "gamerace [off]: experiment: the loaded layout's route written as stock race 201's (its start at 5920 -5942)",
                      [](void*, const char*, const char* args, char* reply, size_t size) {
                          if (trim(args) == "status") return reply_text(reply, size, gamerace_status());
+                         if (trim(args) == "tracker") return reply_text(reply, size, gamerace_tracker());
                          if (int id = 0; std::sscanf(args, "id %d", &id) == 1) {
                              gamerace_use_route(id);
                              return reply_text(reply, size, "the next full race is served as route " + std::to_string(id));

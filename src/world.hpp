@@ -63,6 +63,7 @@ float world_prop_radius(const std::string& name);
 std::vector<Prop> world_props(const std::vector<int>& which); // copies of those props (name, place, turn)
 std::vector<CatalogItem> world_catalog();   // this map's props (empty until the world has run)
 std::string world_status();
+uint32_t world_since_jump();                   // ms since the player last jumped (fast travel, a race's start), or since the start
 void world_player(float out[3]);             // where the player was at the last world update (any thread)
 unsigned char* world_mgr();                  // CWorldCollObjMan, once the world has run (any thread)
 

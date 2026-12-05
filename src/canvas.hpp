@@ -54,12 +54,13 @@ constexpr int nHand        = 62, nNoHand = 63;      // the crosshair's hand (an 
 constexpr int nCard        = 64;                    // the held object's card
 constexpr int nOrbit       = 65, nNoOrbit = 66;     // ORBIT CAM: the camera tag orange, the toggle on
 constexpr int nSelect      = 67, nNoSelect = 68;    // selection mode: the crosshair's ball green
+constexpr int nListRow7    = 69;                    // the list's 8th row's opacity (N55..N61 are the first 7)
 constexpr int nSeg0        = 72;   // the outline: segments of 4 numbers (x, y, length, angle) in its box
 constexpr int kSegs        = 64;
 // focusable rows, as FH2's menu tiles: each has 3 numbers (its focus colour shown, the unfocused look shown, its scale)
 constexpr int nRows0       = nSeg0 + 4 * kSegs;   // 328
 enum RowGroup { kGroupDlg, kGroupList, kGroupEv, kGroups };
-constexpr int kGroupRows[kGroups] = {8, 7, 7};
+constexpr int kGroupRows[kGroups] = {8, 8, 7};
 constexpr int row_n(int group, int row, int k) {
     int base = nRows0;
     for (int g = 0; g < group; ++g) base += 3 * kGroupRows[g];
@@ -80,12 +81,13 @@ constexpr int nHoverBox0   = nHover + 1;             //   orange corners round i
 constexpr int nSelHi       = nHoverBox0 + 4;         // 451: the outlines shown
 constexpr int kHiTris      = 20;                     // triangles: 6 numbers (turn, width, height, turn, x, y)
 constexpr int kHiEdgesA    = 34;                     // bars: 4 numbers (x, y, length, angle), in the segments' slots
-constexpr int kHiEdgesB    = 15;                     //   and after nSelHi
+constexpr int kHiEdgesB    = 14;                     //   and after nSelHi
 constexpr int kHiEdges     = kHiEdgesA + kHiEdgesB;
 constexpr int hi_tri_n(int t) { return nSeg0 + 6 * t; }
 constexpr int hi_edge_n(int e) { return e < kHiEdgesA ? nSeg0 + 6 * kHiTris + 4 * e : nSelHi + 1 + 4 * (e - kHiEdgesA); }
 static_assert(hi_edge_n(kHiEdgesA - 1) + 4 <= nRows0, "the outlines' slots past the route outline's");
-constexpr int kNumbers     = nSelHi + 1 + 4 * kHiEdgesB;   // 512 (the most a canvas has)
+constexpr int kNumbers     = nSelHi + 1 + 4 * kHiEdgesB;   // 511 (512 the most a canvas has)
+static_assert(kNumbers <= 512, "a canvas has at most 512 numbers");
 constexpr float kTilePicScale = 0.9f;                // an atlas cell (192 x 152) shown at 173 x 137
 
 // Texts (T)
@@ -105,7 +107,7 @@ constexpr int tDlgRow0     = 20;   // T20..T27
 constexpr int tDlgSel      = 28;   // the highlighted row's text (white, on the highlight)
 constexpr int tListDesc    = 29;   // MORE OPTIONS: the row's description
 constexpr int tListVal0    = 30;   // its values (T30..T36)
-constexpr int kListRows    = 7;
+constexpr int kListRows    = 8;    // the 8th's value and label are T88, T89 (list_val_t, list_lab_t)
 constexpr int tListSelLab  = 37;   // the highlighted row's label and value
 constexpr int tListSelVal  = 38;
 constexpr int tRouteLen    = 39;   // "0.3/64.4 km"
@@ -130,14 +132,20 @@ constexpr int tEvLab0      = 68;   // the event page's row labels (T68..T74)
 constexpr int tTileMore    = 75;   // the library's slots 8 and 9 (T75, T76)
 constexpr int tTilePic0    = 77;   // the library's slots' pictures (texture paths; "" for none): T77..T86
 constexpr int tHover       = 87;   // the object under the crosshair's name
-constexpr int kTexts       = 88;
+constexpr int tListVal7    = 88;   // the list's 8th row's value and label
+constexpr int tListLab7    = 89;
+constexpr int tCardSmash   = 90;   // the held object's card: "SMASHABLE: ON (X)"
+constexpr int kTexts       = 91;
+constexpr int list_val_t(int i) { return i < 7 ? tListVal0 + i : tListVal7; }
+constexpr int list_lab_t(int i) { return i < 7 ? tListLab0 + i : tListLab7; }
+constexpr int list_row_n(int i) { return i < 7 ? nListRow0 + i : nListRow7; }
 constexpr int tile_t(int slot) { return slot < 8 ? tTile0 + slot : tTileMore + (slot - 8); }
 
 // Switches (B): the help bar's items (their glyph and words are fixed; each shows when its switch is on), in the
 // bar's order, then the rest.
 enum Help : int {
     hPlace,          // A  Place Object
-    hSelectObject,   // A  Select Object        (the library)
+    hStartLine,      // X  Place Start Line     (route mode, before the start line is down)
     hBack,           // B  Back
     hLibrary,        // Menu  Blueprint Builder Library
     hMoreOptions,    // View  More Options

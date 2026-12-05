@@ -27,6 +27,7 @@
 
 #include "editor.hpp"
 #include "eventlab.hpp"
+#include "gamerace.hpp"
 #include "game.hpp"
 #include "layout.hpp"
 #include "world.hpp"
@@ -135,15 +136,173 @@ struct ZoneLoad {
     DWORD since = 0;
     bool pin    = true;  // kept loaded once it's in (a test's check only looks)
     int given   = -1;    // the zone to load it from, known (model_zones.tsv), not looked up from `at`
+    bool tried_direct = false;   // loaded on its own first (direct_load); from its zone only if that can't be
 };
 std::mutex g_zl_mu;
 std::vector<ZoneLoad> g_zl;
-std::vector<int> g_zl_asked;   // models asked for this session (once each)
+std::vector<int> g_zl_asked;   // models asked for (once, unless their zone didn't load)
+std::map<int, int> g_zl_tries; // models whose zone didn't load: asked for again, 3 times at most
 bool pin_model(uint8_t* tp, int model);
 bool model_ready(uint8_t* tp, int model) {
     uint8_t* res = peek_or<uint8_t*>(peek_or<uint8_t*>(tp, 0xF618, nullptr), model * 8, nullptr);
     return res && peek_or<uint8_t*>(res, 8, nullptr) && reinterpret_cast<bool (*)(uint8_t*)>(g_base + 0x138D2B0)(res);
 }
+// ---- loading a model for good, with no zone (as the track's own load does it) --------------------------------
+// CTrackPresentation vf127 (0x13387B0, as a track loads) loads the models it keeps for good, one by one: the same,
+// for one model, works at any time and anywhere on the track, with no zone and nothing to unload (so a teleport or a
+// race's start can't catch it half done). Its steps, for model m (its resource res = (tp+0xF618)[m]):
+//   e = 0x1330940(tp, m | 0x4000000): the package it's in (one of 256; -1: none, and vf127 doesn't check)
+//   src = 0x1333410(tp, &m, &k, &name, e, &e, 4): its package's archive (tp+0xAB70+e*8) and its file's entry in it,
+//     k (-1 first), or, for a model with +0x10 set, its file's name (an MSVC std::string)
+//   res->vf2(tp+0xA960, 0, tp+(e+0xE37)*16, src, name, k, 0, info, &m, 0x5FFFF, tp->vf139(), &zero, 7, 6), with
+//     info = *(tp+0xFBA8) + m*0x90 (vf2 does nothing if res+8, where it keeps info, is set: asked for already)
+//   res+0x11 = 1 (kept for good: the streamer's unload skips it)
+//   the model queued for the renderer once: a 16-byte entry {0, 1, ..., m at +8} on the deque at tp+0xF698 (map +8,
+//     its size +0x10, first +0x18, count +0x20; one entry a block, grown by 0x353F00(deque, 1)), with m's bit
+//     (0x80 >> (m & 7)) in the bitset at *(tp+0xF738) set
+//   each of its textures (info +0x50..+0x58, low 24 bits) not asked for (tex = (tp+0xF790)[t], tex+8 == 0): tex+8 = 1,
+//     its name (8 hex digits of *(*(tp+0xFB60) + t*0x38)) put into the path 0x13213D0(&paths, tp+0xAAB0) made (the
+//     second one if tex+0xA), and tex->vf5(tp+0xFCA4, 0, 0, tex+0xA ? tp+0xAB08 : tp+0xAB00, path, e, e, &t, mip,
+//     mip, tp, &zero, 4, 3), mip = tex+9 (one less if *(tp+8)+0x2778 and it's over 2); tex+0xB = 0
+// Run where the streamer runs (after the view update, d_tp_update, on its thread), inside call_guarded.
+struct MsString {   // MSVC's std::string
+    union {
+        char buf[16];
+        char* ptr;
+    };
+    size_t size = 0, cap = 15;
+    MsString() { buf[0] = 0; }
+    const char* c_str() const { return cap >= 16 ? ptr : buf; }
+};
+struct DirectLoad {
+    uint8_t* tp;
+    int model;
+    int result = 0;   // 1 asked for, -1 can't be (no package, or not a model here)
+};
+void direct_load(void* a) {
+    auto* dl     = static_cast<DirectLoad*>(a);
+    uint8_t* tp  = dl->tp;
+    const int m  = dl->model;
+    dl->result   = -1;
+    uint8_t* tbl = peek_or<uint8_t*>(tp, 0xF618, nullptr);
+    uint8_t* end = peek_or<uint8_t*>(tp, 0xF620, nullptr);
+    if (!tbl || m < 0 || static_cast<size_t>(m) >= static_cast<size_t>(end - tbl) / 8) return;
+    uint8_t* res   = peek_or<uint8_t*>(tbl, static_cast<std::ptrdiff_t>(m) * 8, nullptr);
+    uint8_t* infos = peek_or<uint8_t*>(tp, 0xFBA8, nullptr);
+    if (!res || !infos) return;
+    if (peek_or<uint8_t*>(res, 8, nullptr)) {   // asked for already (the streamer has it): kept once it's in
+        dl->result = 1;
+        return;
+    }
+    const int e = reinterpret_cast<int (*)(uint8_t*, int)>(g_base + 0x1330940)(tp, m | 0x4000000);
+    if (e < 0 || e >= 256) {
+        logf("wm: world model %d is in none of the track's packages: it can't be loaded on its own", m);
+        return;
+    }
+    MsString name;
+    int mm = m, k = -1, ee = e;
+    void* src = reinterpret_cast<void* (*)(uint8_t*, int*, int*, MsString*, int, int*, int)>(g_base + 0x1333410)(tp, &mm, &k, &name, e, &ee, 4);
+    uint8_t* info = infos + static_cast<std::ptrdiff_t>(m) * 0x90;
+    void** tvt    = *reinterpret_cast<void***>(tp);
+    void* q       = reinterpret_cast<void* (*)(uint8_t*)>(tvt[0x458 / 8])(tp);
+    uint64_t zero = 0;
+    int mi        = m;
+    using LoadFn  = void (*)(uint8_t*, uint8_t*, uint64_t, uint8_t*, void*, const char*, int, uint64_t, uint8_t*, int*, int, void*, uint64_t*,
+                            uint64_t, uint64_t);
+    void** rvt = *reinterpret_cast<void***>(res);
+    // as the streamer passes them (sub_141357880 +0x5E1..): the file's entry in its package, k (vf127's -1 left a
+    // model with no name of its own with nothing to load: its resource failed, state 6); its two last bytes 7 and 6,
+    // or 0x2F and 0x2F when tp+0xAAD0 is set; no batch (r8 0: the request goes on its own, as vf127's)
+    const bool alt = peek_or<uint8_t>(tp, 0xAAD0, 0) != 0;
+    reinterpret_cast<LoadFn>(rvt[2])(res, tp + 0xA960, 0, tp + (static_cast<std::ptrdiff_t>(e) + 0xE37) * 16, src, name.c_str(), k, 0, info, &mi,
+                                     0x5FFFF, q, &zero, alt ? 0x2F : 7, alt ? 0x2F : 6);
+    const bool long_name = name.cap >= 16;
+    if (long_name) reinterpret_cast<void (*)(void*)>(g_base + 0x31C7B0)(name.ptr);
+    poke<uint8_t>(res, 0x11, 1);
+    // queued for the renderer, once
+    if (uint8_t* bits = peek_or<uint8_t*>(tp, 0xF738, nullptr)) {
+        const uint8_t mask = static_cast<uint8_t>(0x80u >> (m & 7));
+        if (!(bits[m >> 3] & mask)) {
+            uint8_t* dq = tp + 0xF698;
+            auto& map   = *reinterpret_cast<uint8_t***>(dq + 8);
+            auto& msize = *reinterpret_cast<size_t*>(dq + 0x10);
+            auto& first = *reinterpret_cast<size_t*>(dq + 0x18);
+            auto& count = *reinterpret_cast<size_t*>(dq + 0x20);
+            if (msize <= count + 1) reinterpret_cast<void (*)(uint8_t*, size_t)>(g_base + 0x353F00)(dq, 1);
+            const size_t mask_i = msize - 1;
+            first &= mask_i;
+            const size_t at = (first + count) & mask_i;
+            if (!map[at]) map[at] = static_cast<uint8_t*>(reinterpret_cast<void* (*)(size_t)>(g_base + 0x3229C0)(0x10));
+            if (map[at]) {
+                uint8_t entry[16] = {};
+                entry[1]          = 1;
+                std::memcpy(entry + 8, &m, 4);
+                std::memcpy(map[at], entry, 16);
+                ++count;
+                bits[m >> 3] |= mask;
+            }
+        }
+    }
+    // its textures
+    uint32_t* tb    = peek_or<uint32_t*>(info, 0x50, nullptr);
+    uint32_t* te    = peek_or<uint32_t*>(info, 0x58, nullptr);
+    uint8_t* texs   = peek_or<uint8_t*>(tp, 0xF790, nullptr);
+    uint8_t* hashes = peek_or<uint8_t*>(tp, 0xFB60, nullptr);
+    int asked       = 0;
+    if (tb && te && texs && hashes && te > tb && te - tb < 256) {
+        alignas(16) uint8_t paths[0x400] = {};   // two cursors, then two 0x104-byte paths
+        reinterpret_cast<void (*)(uint8_t*, uint8_t*)>(g_base + 0x13213D0)(paths, tp + 0xAAB0);
+        const bool lower = peek_or<uint8_t>(peek_or<uint8_t*>(tp, 8, nullptr), 0x2778, 0) != 0;
+        static const char hexd[] = "0123456789abcdef";
+        for (uint32_t* t = tb; t < te; ++t) {
+            int ti       = static_cast<int>(*t & 0xFFFFFF);
+            uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(ti) * 8, nullptr);
+            if (!tex || peek_or<uint8_t>(tex, 8, 1)) continue;
+            poke<uint8_t>(tex, 8, 1);
+            const int which  = peek_or<uint8_t>(tex, 0xA, 0) ? 1 : 0;
+            const uint32_t h = peek_or<uint32_t>(hashes, static_cast<std::ptrdiff_t>(ti) * 0x38, 0);
+            char* hex        = *reinterpret_cast<char**>(paths + which * 8);
+            if (!hex) continue;
+            for (int j = 0; j < 8; ++j) hex[j] = hexd[(h >> (28 - 4 * j)) & 0xF];
+            uint8_t mip = peek_or<uint8_t>(tex, 9, 0);
+            if (lower && mip > 2) --mip;
+            uint64_t tz = 0;
+            using TexFn = void (*)(uint8_t*, uint8_t*, uint64_t, uint64_t, uint8_t*, uint8_t*, int, int, int*, uint64_t, uint64_t, uint8_t*,
+                                   uint64_t*, uint64_t, uint64_t);
+            void** xvt = *reinterpret_cast<void***>(tex);
+            reinterpret_cast<TexFn>(xvt[0x28 / 8])(tex, tp + 0xFCA4, 0, 0, tp + (which ? 0xAB08 : 0xAB00), paths + 0x10 + which * 0x104, e, e, &ti,
+                                                   mip, mip, tp, &tz, 4, 3);
+            poke<uint8_t>(tex, 0xB, 0);
+            ++asked;
+        }
+    }
+    logf("wm: world model %d asked for on its own (package %d, %d textures asked for)", m, e, asked);
+    dl->result = 1;
+}
+
+// (testing) a resource's name and source, as the loader's "Failed to load <name> (<source>)" has them: its vtable
+// +0xC0(res, &string) and +0xB8(res)->vf0(&string), each giving back the string's address
+struct ResNames {
+    uint8_t* r;
+    std::string name, source;
+};
+void res_names(void* a) {
+    auto* rn  = static_cast<ResNames*>(a);
+    void** vt = *reinterpret_cast<void***>(rn->r);
+    MsString n;
+    auto* got = reinterpret_cast<MsString* (*)(uint8_t*, MsString*)>(vt[0xC0 / 8])(rn->r, &n);
+    if (got) rn->name = got->c_str();
+    if (n.cap >= 16) reinterpret_cast<void (*)(void*)>(g_base + 0x31C7B0)(n.ptr);
+    uint8_t* src = reinterpret_cast<uint8_t* (*)(uint8_t*)>(vt[0xB8 / 8])(rn->r);
+    if (src) {
+        MsString t;
+        void** svt = *reinterpret_cast<void***>(src);
+        auto* g2   = reinterpret_cast<MsString* (*)(uint8_t*, MsString*)>(svt[0])(src, &t);
+        if (g2) rn->source = g2->c_str();
+        if (t.cap >= 16) reinterpret_cast<void (*)(void*)>(g_base + 0x31C7B0)(t.ptr);
+    }
+}
+
 void zone_step(void* a) {
     uint8_t* tp = static_cast<uint8_t*>(a);
     std::scoped_lock lk{g_zl_mu};
@@ -152,7 +311,18 @@ void zone_step(void* a) {
     for (auto it = g_zl.begin(); it != g_zl.end();) {
         ZoneLoad& z = *it;
         bool done   = false;
-        if (z.state == 0 && active < 3) {
+        // A zone's only asked for once the world's settled: one taken in while the game was loading somewhere else
+        // (a fast travel, a race's start) never loaded, and the game later crashed unloading it (game+0x137BB6C, the
+        // zone's data not there). Not while a race on an EventLab route is set up or run, either.
+        const bool settled = world_since_jump() > 8000 && !gamerace_armed();
+        // First on its own, as the track's own load does it (no zone): kept for good once it's in.
+        if (z.state == 0 && !z.tried_direct) {
+            z.tried_direct = true;
+            DirectLoad dl{tp, z.model};
+            if (!call_guarded(direct_load, &dl)) logf("wm: world model %d: loading it on its own faulted", z.model);
+            if (dl.result > 0) z.state = 1, z.since = now, z.zone = -1;
+        }
+        if (z.state == 0 && active < 3 && settled) {
             void* pvs = peek_or<void*>(tp, 0xF7E0, nullptr);
             z.zone    = z.given >= 0 ? z.given : pvs ? reinterpret_cast<int (*)(void*, float, float)>(g_base + 0x1889D20)(pvs, z.at[0], z.at[2]) : -1;
             if (z.zone < 0) {
@@ -169,15 +339,32 @@ void zone_step(void* a) {
             if (z.pin) pin_model(tp, z.model);
             done = true;
         }
+        // Not in after a minute: the zone's taken away (the game's unload of a zone that never loaded is guarded,
+        // d_unload_zone) and the model asked for again later, three times at most.
         if (z.state >= 1 && !done && now - z.since > 60000) {
             logf("wm: world model %d didn't load (zone %d)", z.model, z.zone);
             done = true;
+            if (++g_zl_tries[z.model] < 3) g_zl_asked.erase(std::remove(g_zl_asked.begin(), g_zl_asked.end(), z.model), g_zl_asked.end());
         }
         if (done && z.zone >= 0 && z.state >= 1) reinterpret_cast<void (*)(uint8_t*, int)>(g_base + 0x132F580)(tp, z.zone);
         if (z.state >= 1 && !done) ++active;
         it = done ? g_zl.erase(it) : it + 1;
     }
 }
+// The game's unload of a zone (TrackPresentation11 vf81, 0x137BB40(tp, zone), from the list of zones no longer
+// needed at tp+0x28, 0x1341090) reads the zone's data at (tp+0x10)[zone] without a check. A zone asked for that never
+// loaded (EventLab's, asked for while the game was loading elsewhere; a race's start then moved the view) has none:
+// the game crashed there (reading +0x98). Its unload is skipped (nothing of it was loaded); if it loads later, it's
+// unloaded as any other once it's no longer needed.
+using UnloadZoneFn = void (*)(uint8_t* tp, int zone);
+UnloadZoneFn o_unload_zone = nullptr;
+void d_unload_zone(uint8_t* tp, int zone) {
+    uint8_t* zones = peek_or<uint8_t*>(tp, 0x10, nullptr);
+    if (zones && zone >= 0 && peek_or<uint8_t*>(zones, static_cast<std::ptrdiff_t>(zone) * 8, nullptr)) return o_unload_zone(tp, zone);
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1) < 20) logf("wm: zone %d was to be unloaded but never loaded: skipped (the game crashed there)", zone);
+}
+
 using TpUpdateFn = void (*)(uint8_t*, void*, void*, void*);
 TpUpdateFn o_tp_update = nullptr;
 void d_tp_update(uint8_t* tp, void* a, void* b, void* c) {
@@ -500,7 +687,8 @@ void rebuild_if_changed() {
         }
     if (sig == g_built_sig) return;
     g_built_sig = sig;
-    auto b = std::make_shared<Built>();
+    auto b      = std::make_shared<Built>();
+    size_t thin = 0;   // thin panels' edges left out
     for (const Prop& p : copies) {
         int track = 0, model = -1;
         if (!parse_name(p.name, &track, &model)) continue;
@@ -520,6 +708,22 @@ void rebuild_if_changed() {
         }
         c.t0 = b->recs.size();
         for (size_t i = 0; i < sh->tri.size(); i += 4) {
+            // A thin panel's edges (a ramp plank is 11 cm thick), standing on their side and under 20 cm tall in the
+            // model's own space, are left out: the shape is the drawn mesh's, and where pieces lie side by side or end to
+            // end the edge of one is flush with the other's top, and the wheels caught on it (a bump on a flat surface).
+            {
+                const float* ma = &sh->v[sh->tri[i] * 3];
+                const float* mb = &sh->v[sh->tri[i + 1] * 3];
+                const float* mc = &sh->v[sh->tri[i + 2] * 3];
+                const float mu[3] = {mb[0] - ma[0], mb[1] - ma[1], mb[2] - ma[2]}, mv[3] = {mc[0] - ma[0], mc[1] - ma[1], mc[2] - ma[2]};
+                const float mn[3] = {mu[1] * mv[2] - mu[2] * mv[1], mu[2] * mv[0] - mu[0] * mv[2], mu[0] * mv[1] - mu[1] * mv[0]};
+                const float ml    = std::sqrt(dot3(mn, mn));
+                const float tall  = std::max({ma[1], mb[1], mc[1]}) - std::min({ma[1], mb[1], mc[1]});
+                if (ml > 1e-8f && std::fabs(mn[1] / ml) < 0.5f && tall < 0.2f) {
+                    ++thin;
+                    continue;
+                }
+            }
             Rec r{};
             r.w[0] = sh->tri[i + 3];
             r.w[1] = sh->tri[i], r.w[2] = sh->tri[i + 1], r.w[3] = sh->tri[i + 2];
@@ -542,7 +746,7 @@ void rebuild_if_changed() {
     }
     const size_t n = b->recs.size(), nc = b->copies.size();
     std::atomic_store(&g_built, std::shared_ptr<const Built>(std::move(b)));
-    logf("wm: %zu world model copies collide (%zu triangles)", nc, n);
+    logf("wm: %zu world model copies collide (%zu triangles; %zu thin edges left out)", nc, n, thin);
 }
 
 // ---- picking the world model at a point, and copying its shape --------------------------------------------
@@ -780,6 +984,13 @@ bool worldmodels_install() {
     FH2Hook* u = g_api->hook_function(g_mod, "the track's view update (EventLab's world models)", reinterpret_cast<void*>(g_base + 0x1359CD0),
                                       reinterpret_cast<void*>(&d_tp_update), reinterpret_cast<void**>(&o_tp_update));
     if (!u || !g_api->enable_hooks(g_mod, u)) logf("wm: the streaming update can't be hooked; copies far from their originals are drawn only once seen");
+    // TrackPresentation11's vtable (0x2EC30C0), slot 81: the zone unload
+    void** slot = reinterpret_cast<void**>(g_base + 0x2EC30C0 + 81 * 8);
+    if (*slot != reinterpret_cast<void*>(g_base + 0x137BB40)) logf("wm: the zone unload's slot isn't the game's (%p): left alone", *slot);
+    else if (FH2Hook* z = g_api->hook_pointer(g_mod, "a zone's unload (EventLab: one never loaded is skipped)", slot, reinterpret_cast<void*>(&d_unload_zone),
+                                               reinterpret_cast<void**>(&o_unload_zone));
+             !z || !g_api->enable_hooks(g_mod, z))
+        logf("wm: the zone unload can't be hooked");
     return ok;
 }
 
@@ -981,6 +1192,29 @@ std::string worldmodels_command(const std::string& args) {
         float at[3] = {}, yaw = 0;
         if (std::sscanf(args.c_str() + 4, "%63s %f %f %f %f", name, &at[0], &at[1], &at[2], &yaw) < 4) return "wm put <name> x y z [yaw]";
         return log + (world_place_at(name, at, yaw) ? "; put down" : "; couldn't put it down");
+    }
+    if (args.rfind("res ", 0) == 0) {   // wm res <model>: its resource's state (testing the load on its own)
+        const int m  = std::atoi(args.c_str() + 4);
+        uint8_t* res = peek_or<uint8_t*>(peek_or<uint8_t*>(tp, 0xF618, nullptr), static_cast<std::ptrdiff_t>(m) * 8, nullptr);
+        if (!res) return log + "; no such model";
+        uint8_t* r1 = peek_or<uint8_t*>(res, 0x50, nullptr);
+        uint8_t* r2 = peek_or<uint8_t*>(res, 0x90, nullptr);
+        std::snprintf(b, sizeof b, "\nmodel %d res %p: +8 %p +10 %u +11 %u +12 %u +22 %u; +50 %p (state %u %u) +90 %p (state %u %u); ready %d", m,
+                      static_cast<void*>(res), static_cast<void*>(peek_or<uint8_t*>(res, 8, nullptr)), peek_or<uint8_t>(res, 0x10, 0), peek_or<uint8_t>(res, 0x11, 0),
+                      peek_or<uint16_t>(res, 0x12, 0), peek_or<uint8_t>(res, 0x22, 0), static_cast<void*>(r1), peek_or<uint8_t>(r1, 0x34, 255),
+                      peek_or<uint8_t>(r1, 0x35, 255), static_cast<void*>(r2), peek_or<uint8_t>(r2, 0x34, 255), peek_or<uint8_t>(r2, 0x35, 255),
+                      model_ready(tp, m) ? 1 : 0);
+        log += b;
+        for (uint8_t* rr : {r1, r2}) {
+            if (!rr) continue;
+            ResNames rn{rr, {}, {}};
+            const bool ok = call_guarded(res_names, &rn);
+            log += "\n  " + (ok ? rn.name + " (" + rn.source + ")" : std::string("(its names faulted)"));
+        }
+        uint8_t* bits = peek_or<uint8_t*>(tp, 0xF738, nullptr);
+        std::snprintf(b, sizeof b, "\nqueued bit %d; deque count %zu", bits ? (bits[m >> 3] & (0x80 >> (m & 7))) != 0 : -1, peek_or<size_t>(tp, 0xF698 + 0x20, 0));
+        log += b;
+        return log;
     }
     if (args.rfind("objs", 0) == 0) {   // wm objs [metres]: the world's collidable objects near the player (testing)
         const float rad = args.size() > 5 ? static_cast<float>(std::atof(args.c_str() + 5)) : 25.f;

@@ -60,6 +60,8 @@ constexpr int kSpawnsPerFrame = 4;
 
 WorldUpdateFn o_world_update = nullptr;
 MakeDynamicFn o_make_dynamic = nullptr;
+using MakeBodyFn = uint64_t (*)(uint8_t* obj, void* world, void* def, int type);
+MakeBodyFn o_make_body = nullptr;
 std::atomic<uint8_t*> g_mgr{nullptr};
 std::atomic<bool> g_spawn_off{false};
 
@@ -170,9 +172,22 @@ int catalog_def(const std::string& name) {
 // definition standing in (the catalog's first), drawn with the world model, and has no physics: it collides through
 // the triangles worldmodels.cpp adds to the world's collision queries.
 int world_model_of(const std::string& name) { return worldmodels_model_of(name); }
+// The stand-in is the map's smallest prop (its bounding radius): the copy's body (fixed, d_make_body: it's drawn
+// where its body is) has the stand-in's shape, so the car could run into it on the copy; the catalog's first, used
+// before, made invisible walls.
 int standin_def() {
     std::scoped_lock lk{g_cat_mu};
-    return g_catalog.empty() ? -1 : g_catalog.front().def;
+    if (g_catalog.empty()) return -1;
+    static const CatalogItem* told = nullptr;
+    const CatalogItem* best        = &g_catalog.front();
+    for (const CatalogItem& c : g_catalog)
+        if (c.radius > 0.001f && (best->radius <= 0.001f || c.radius < best->radius)) best = &c;
+    if (told != best) {
+        told = best;
+        logf("props: world model copies stand in for %s (radius %.2f m; the catalog's first, %s, %.2f m)", best->name.c_str(), best->radius,
+             g_catalog.front().name.c_str(), g_catalog.front().radius);
+    }
+    return best->def;
 }
 
 // ---- spawning -----------------------------------------------------------------------------------------------
@@ -201,7 +216,23 @@ bool alive(uint8_t* mgr, const Prop& p) {
     return dx * dx + dz * dz < 200.f * 200.f; // a slot reused for some other piece of the same kind
 }
 
+// Ours that mustn't move (world model copies, the held object): the body the game gives them is made fixed
+// (d_make_body). Taken off the list as they go (fade), so a slot's object reused for one of the game's pieces is left
+// as the game makes it.
+std::atomic<uint8_t*> g_bodiless[2048];
+std::atomic<unsigned> g_bodiless_next{0};
+bool is_bodiless(const uint8_t* obj) {
+    for (auto& o : g_bodiless)
+        if (o.load(std::memory_order_relaxed) == obj) return true;
+    return false;
+}
+void not_bodiless(const uint8_t* obj) {
+    for (auto& o : g_bodiless)
+        if (o.load(std::memory_order_relaxed) == obj) o.store(nullptr);
+}
+
 void fade(uint8_t* mgr, const Prop& p) {
+    not_bodiless(p.obj);
     if (alive(mgr, p)) poke<uint16_t>(p.obj, off::kObjFade, 0x3800); // 0.5 s, as a half float; the game then frees it
 }
 
@@ -264,6 +295,10 @@ void spawn_one(void* a) {
     reinterpret_cast<BindModelFn>(g_base + rva::kBindModel)(mgr, slot, obj, model, m);
     *reinterpret_cast<uint32_t*>(obj + off::kObjDefId) = id;
     if (sc->ghost || wmodel >= 0) {   // no physics: only drawn (a world model collides by its triangles)
+        // ours too: if the game ever makes it loose (MakeDynamic), it's left alone; and its body's made fixed
+        // (d_make_body: given its stand-in's small body as a loose piece, a world model's copy was knocked about)
+        g_ours[g_ours_next.fetch_add(1) % 512].store(obj);
+        g_bodiless[g_bodiless_next.fetch_add(1) % 2048].store(obj);
         p.obj = obj, p.slot = slot, p.id = id;
         sc->ok = true;
         return;
@@ -429,6 +464,17 @@ void keep_layout(uint8_t* mgr) {
         const float dx = p.pos[0] - g_player[0], dz = p.pos[2] - g_player[2];
         const float d2 = dx * dx + dz * dz;
         if (alive(mgr, p)) {
+            // a world model's copy: its body's "touches nothing" field kept set (d_make_body sets it as the body's made;
+            // kept in case the game sets it back: not seen yet in a long drive about the ramps)
+            if (k < g_layout.size() && is_bodiless(p.obj))
+                if (uint8_t* body = peek_or<uint8_t*>(p.obj, off::kObjBody, nullptr)) {
+                    int* skip = reinterpret_cast<int*>(body - 0x20);
+                    if (*skip != 1) {
+                        static int told = 0;
+                        if (told++ < 30) logf("props: %s's body touched things again (field %d): set back", p.name.c_str(), *skip);
+                        *skip = 1;
+                    }
+                }
             float at[3] = {};
             peek(p.obj, off::kObjPos, &at);
             std::memcpy(p.now, at, sizeof at);
@@ -443,6 +489,17 @@ void keep_layout(uint8_t* mgr) {
             }
             // knocked over or pushed away, and the player has gone: put it back
             const float mx = at[0] - p.rest[0], my = at[1] - p.rest[1], mz = at[2] - p.rest[2];
+            // a world model's copy has no physics (d_make_body): if anything ever moves one, the trace says what it had
+            if (mx * mx + my * my + mz * mz > 0.3f * 0.3f && world_model_of(p.name) >= 0) {
+                static std::vector<uint8_t*> told;
+                if (std::find(told.begin(), told.end(), p.obj) == told.end() && told.size() < 40) {
+                    told.push_back(p.obj);
+                    tracef("wm-move: %s slot %d moved %.1f m: body %p, state %d, +10 %p, def %08X, player %.0f m away", p.name.c_str(), p.slot,
+                         std::sqrt(mx * mx + my * my + mz * mz), static_cast<void*>(peek_or<uint8_t*>(p.obj, off::kObjBody, nullptr)),
+                         peek_or<int32_t>(p.obj, off::kObjState, -1), static_cast<void*>(peek_or<uint8_t*>(p.obj, 0x10, nullptr)),
+                         peek_or<uint32_t>(p.obj, off::kObjDefId, 0), std::sqrt(d2));
+                }
+            }
             if (mx * mx + my * my + mz * mz > 0.5f * 0.5f && d2 > g_reset_radius * g_reset_radius && now - p.spawned_at > 10000) {
                 tracef("%s was knocked %.1f m; putting it back", p.name.c_str(), std::sqrt(mx * mx + my * my + mz * mz));
                 fade(mgr, p);
@@ -496,6 +553,7 @@ Prop g_ghosts[kMaxGhosts];   // the game thread's
 DWORD g_ghost_at = 0;
 
 void ghost_gone(uint8_t* mgr, Prop& g) {
+    not_bodiless(g.obj);
     if (g.obj && slot_obj(mgr, g.slot) == g.obj) poke<uint16_t>(g.obj, off::kObjFade, 0x1C00);   // 0.004 s: gone at once
     g.obj = nullptr;
     g.name.clear();
@@ -535,9 +593,14 @@ void ghost_frame(uint8_t* mgr) {
     if (made) g_ghost_at = now;
 }
 
+std::atomic<DWORD> g_jump_at{0};   // when the player last jumped (fast travel, a race's start): the world's loading
+
 void frame(void* a) {
     uint8_t* mgr = static_cast<uint8_t*>(a);
+    const float was[3] = {g_player[0], g_player[1], g_player[2]};
     if (!peek(mgr, off::kMgrPlayerPos, &g_player)) return;
+    const float jx = g_player[0] - was[0], jz = g_player[2] - was[2];
+    if (jx * jx + jz * jz > 60.f * 60.f) g_jump_at = GetTickCount();
     if (uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr)) refresh_catalog(table);
     if (g_want_survey.exchange(false)) survey(mgr);
     check_frame(mgr);
@@ -579,6 +642,27 @@ void d_world_update(uint8_t* mgr, float a, float b) {
 // MakeDynamic: a standing object that's been hit starts moving. Ours are loose pieces, which never come here; if
 // one ever does, the game would hide a placed model by a meaningless index (it crashed the game that way), so
 // it's left as it is.
+// A loose piece's body: CWorldCollObj vf28 (0x369940, vtable 0x2C6A208 slot 28: obj, the physics world, its
+// definition, 6 or 0xA). CWorldCollObjMan::Update (0x384F33) gives one to each loose piece without one within its range
+// of the player, every frame, and takes it away again out of range; AddPhysics (0x369E80) only jumps here. A world
+// model's copy (and the held object) collides by its triangles: given its stand-in's small body as a loose piece, it
+// moved with it (pieces placed into each other pushed apart; the car knocked them over). With no body at all it wasn't
+// drawn (a loose piece is drawn where its body is). So it gets its body, made fixed as the game makes a standing
+// object's (vf28's case for states 0, 1 and 4: body vtable +0x80 with 1; a loose piece's is 0, then woken, +0x130).
+uint64_t d_make_body(uint8_t* obj, void* world, void* def, int type) {
+    const uint64_t r = o_make_body(obj, world, def, type);
+    if (is_bodiless(obj))
+        if (void* body = *reinterpret_cast<void**>(obj + off::kObjBody)) {
+            void** vt = *reinterpret_cast<void***>(body);
+            reinterpret_cast<void (*)(void*, int)>(vt[0x80 / 8])(body, 1);
+            // and it touches nothing: the stand-in's shape stood up through the copy (a runway light in the middle of
+            // a ramp plank: the car stopped dead on it). Its +0x20-before field (CCollObj vf9, 0x12C6FB0) is 1: the
+            // contact handler (0x12B4E00) skips any pair with such a body (tested: a car drives over it).
+            *reinterpret_cast<int*>(static_cast<uint8_t*>(body) - 0x20) = 1;
+        }
+    return r;
+}
+
 void d_make_dynamic(uint8_t* mgr, uint8_t* obj) {
     if (!is_ours(obj)) return o_make_dynamic(mgr, obj);
     tracef("MakeDynamic for one of ours (%p): left alone", obj);
@@ -606,6 +690,14 @@ bool world_install() {
         logf("props: couldn't hook MakeDynamic; no props this session");
         g_api->disable_hooks(g_mod, h);
         return false;
+    }
+    void** body_slot = reinterpret_cast<void**>(g_base + 0x2C6A208 + 28 * 8);   // CWorldCollObj's vtable, slot 28
+    if (*body_slot != reinterpret_cast<void*>(g_base + 0x369940)) {
+        logf("props: a loose piece's body slot isn't the game's (%p): world model copies may be knocked about", *body_slot);
+    } else if (FH2Hook* mb = g_api->hook_pointer(g_mod, "CWorldCollObj: a loose piece's body (EventLab: none for a world model's copy)", body_slot,
+                                                 reinterpret_cast<void*>(d_make_body), reinterpret_cast<void**>(&o_make_body));
+               !mb || !g_api->enable_hooks(g_mod, mb)) {
+        logf("props: couldn't hook a loose piece's body; world model copies may be knocked about");
     }
     diag_install(on_fault, [] { return !editor_driving(); });
     logf("props: ready");
@@ -1091,6 +1183,7 @@ std::string world_status() {
 }
 
 // where the player was at the last world update (any thread; a copy)
+uint32_t world_since_jump() { return GetTickCount() - g_jump_at.load(); }
 void world_player(float out[3]) { std::memcpy(out, g_player, sizeof g_player); }
 
 // the world's collidable objects' manager (CWorldCollObjMan), once the world has run; any thread

@@ -1013,7 +1013,33 @@ int on_button(void*, const char* key, int button) {
             r = g_route;
         }
         if (r.type == kRouteNone || r.gates.size() < 2) {
-            message("MY EVENTS", g_events[i].name + " is in the world now.");
+            // objects and no route yet (QUIT, SAVE AND QUIT in route mode): Edit Event, whose CREATE/CHOOSE ROUTE draws it;
+            // or the objects left in the world, as a blueprint
+            if (!editor_screens_ok()) {
+                message("MY EVENTS", g_events[i].name + " is in the world now.");
+                return FH2_PAGE_HANDLED_SELECT;
+            }
+            static const char* no_route[] = {"Edit Event", "Keep in the World"};
+            static std::string text;
+            text = (r.title.empty() ? g_events[i].name : r.title + " (" + g_events[i].name + ")") +
+                   ": its objects, no route yet. Edit Event: the event page; CREATE/CHOOSE ROUTE there draws its route. Keep in the World: "
+                   "the objects stay where they are, to drive around.";
+            FH2MessageBox box{};
+            box.size         = sizeof box;
+            box.key          = "NoRoute";
+            box.title        = "MY EVENTS";
+            box.message      = text.c_str();
+            box.choices      = no_route;
+            box.choice_count = 2;
+            box.on_choose    = +[](void*, const char*, uint32_t choice) {
+                if (choice == FH2_BOX_BACK) return world_unload_all();
+                if (choice == 0) {
+                    gamerace_request(false);
+                    route_event_when_driving();
+                }
+                if (can_close_menus()) g_api->close_menus(g_mod);
+            };
+            g_api->show_message_box(g_mod, &box);
             return FH2_PAGE_HANDLED_SELECT;
         }
         // the game's own race (solo, never a championship's), and the event page; Back takes the layout away again

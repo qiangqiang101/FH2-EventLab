@@ -11,6 +11,7 @@
 // The files go into the platform's override layer (set_file), not the game's own folders; the database isn't
 // touched. Stock race 201 (track 1003, route 4999: 11 Drivatars, its start at (5920, -5942)) is the one taken over.
 #include "gamerace.hpp"
+#include "intro.hpp"
 
 #include "ai.hpp"
 #include "eventlab.hpp"
@@ -21,6 +22,7 @@
 #include "route.hpp"
 #include "smoke.hpp"
 
+#include <map>
 #include <windows.h>
 #include <tlhelp32.h>
 
@@ -208,6 +210,39 @@ void locator(std::string& x, const std::string& name, const float pos[3], float 
     x += b;
 }
 
+// The gates the race's checkpoints are, in its order (indexes in r.gates; a circuit's last is its start/finish,
+// gate 0): see make_nt.
+std::vector<size_t> checkpoint_order(const Route& r, bool log) {
+    const size_t lp       = r.line.size() / 3;
+    const bool along_line = r.type == kRouteCircuit && lp >= 30;
+    const size_t n        = r.gates.size();
+    std::vector<size_t> order;
+    // A circuit's checkpoint on the grid's stretch before the finish is left out: the cars line up past it, and the
+    // game called it missed and put the car back on the grid, again and again (a checkpoint 20 m before the line).
+    const float grid_span = 15.f + 8.f * static_cast<float>(kGridSlots / 2 - 1) + 10.f;
+    auto to_finish = [&](const Gate& g) {   // metres along the line from the gate to the finish
+        size_t best = 0;
+        float bd    = 1e30f;
+        for (size_t k = 0; k < lp; ++k) {
+            const float dx = r.line[k * 3] - g.pos[0], dz = r.line[k * 3 + 2] - g.pos[2];
+            if (dx * dx + dz * dz < bd) bd = dx * dx + dz * dz, best = k;
+        }
+        float run = 0.f;
+        for (size_t k = best + 1; k < lp; ++k)
+            run += std::hypot(r.line[k * 3] - r.line[(k - 1) * 3], r.line[k * 3 + 2] - r.line[(k - 1) * 3 + 2]);
+        return run;
+    };
+    for (size_t i = 1; i < n; ++i) {
+        if (along_line && n > 2 && to_finish(r.gates[i]) < grid_span && !(order.empty() && i == n - 1)) {
+            if (log) logf("gamerace: checkpoint %zu is %.0f m before the finish, on the grid: left out of the race", i, to_finish(r.gates[i]));
+            continue;
+        }
+        order.push_back(i);
+    }
+    if (r.type == kRouteCircuit) order.push_back(0);
+    return order;
+}
+
 std::string make_nt(const Route& r) {
     std::string x = "\t<TrackLocators>\r\n";
     char name[64];
@@ -217,23 +252,45 @@ std::string make_nt(const Route& r) {
     // checkpoint), which the cars cross as the race starts, as on the stock circuits (their front row 12 to 34 m behind
     // it; EventLab's 15 m). (Tested: with the grid past the line the game wanted the line crossed first, and called
     // every checkpoint missed.) The AI line starts before the grid (where the .owt is made).
+    // A circuit driven in route mode: the grid goes back along the line the lap comes in on (straight back, the back
+    // rows of a lap that turns in were up to 28 m off it).
+    const size_t lp       = r.line.size() / 3;
+    const bool along_line = r.type == kRouteCircuit && lp >= 30;
+    auto back_along = [&](float back, float out[3], float* yaw) {   // `back` metres before the line's end (the finish)
+        for (size_t k = lp - 1; k > 0; --k) {
+            const float* b = &r.line[k * 3];
+            const float* a = &r.line[(k - 1) * 3];
+            const float sx = b[0] - a[0], sz = b[2] - a[2], len = std::sqrt(sx * sx + sz * sz);
+            if (len > 1e-3f && back <= len) {
+                const float t = 1.f - back / len;
+                for (int j = 0; j < 3; ++j) out[j] = a[j] + (b[j] - a[j]) * t;
+                *yaw = std::atan2(sx, sz) * 180.f / 3.14159265f;
+                return true;
+            }
+            back -= len;
+        }
+        return false;
+    };
     for (int i = 0; i < kGridSlots; ++i) {
         const float row  = static_cast<float>(i / 2);
         const float back = (r.type == kRouteCircuit ? 15.f : 6.f) + 8.f * row;
         const float across = (i % 2 ? -1.f : 1.f) * 2.5f;
-        const float p[3] = {start.pos[0] - fx * back + rx * across, start.pos[1] + 0.5f, start.pos[2] - fz * back + rz * across};
+        float p[3] = {start.pos[0] - fx * back + rx * across, start.pos[1] + 0.5f, start.pos[2] - fz * back + rz * across};
+        float yaw  = start.yaw;
+        if (float on[3]; along_line && back_along(back, on, &yaw)) {
+            const float wy = yaw * 3.14159265f / 180.f;
+            p[0] = on[0] + std::cos(wy) * across, p[1] = on[1] + 0.5f, p[2] = on[2] - std::sin(wy) * across;
+        }
         std::snprintf(name, sizeof name, "start_location_%03d", i);
-        locator(x, name, p, start.yaw);
+        locator(x, name, p, yaw);
     }
     // the checkpoints in the order the game's own routes have them (all 160 stock .nt files): the
     // first checkpoint is the first gate after the start, never at the grid, and the last one is on finish_line. So a
     // sprint's start line isn't a checkpoint (its last gate is the finish), and a circuit's comes last, as the line
     // each lap ends on. (The start line written first left the game's lap count waiting for a gate it had already
     // taken: after the first lap no checkpoint showed and the race couldn't be finished.)
-    const size_t n = r.gates.size();
-    std::vector<size_t> order;
-    for (size_t i = 1; i < n; ++i) order.push_back(i);
-    if (r.type == kRouteCircuit) order.push_back(0);
+    const size_t n                  = r.gates.size();
+    const std::vector<size_t> order = checkpoint_order(r, true);
     for (size_t k = 0; k < order.size(); ++k) {
         const size_t i = k;   // the checkpoint's number
         const Gate& g  = r.gates[order[k]];
@@ -258,7 +315,6 @@ std::string make_nt(const Route& r) {
     };
     std::vector<Way> way;
     auto gate_way = [&](size_t i) { way.push_back({{r.gates[i].pos[0], r.gates[i].pos[1], r.gates[i].pos[2]}, r.gates[i].yaw}); };
-    const size_t lp = r.line.size() / 3;
     if (lp < 30) {   // no line driven: the gates
         if (r.type == kRouteCircuit) gate_way(0);
         for (size_t i = 1; i < n; ++i) gate_way(i);
@@ -348,6 +404,8 @@ void gamerace_init() {
         const std::vector<uint8_t> o = make_owt(std::vector<float>(line, line + 6), false);
         keep(owt, std::string(o.begin(), o.end()));
     }
+    const int ids[kPoolSize] = {kPoolFirst, kPoolFirst + 1, kPoolFirst + 2, kPoolFirst + 3};
+    intro_init(ids, kPoolSize);
 }   // testing: the id the next full race's files are served as
 
 // Starting the race from EventLab, with no race of the game's needed: as Storm Island's heats start from free roam
@@ -531,6 +589,157 @@ uintptr_t d_make_entity(void* world, Shared* out, const void* templ, void* name_
         if (!call_guarded([](void* e) { ready_start_point(static_cast<uint8_t*>(e)); }, out->p)) logf("gamerace: readying the start point crashed");
     }
     return r;
+}
+
+// The missed-checkpoint reset (the game's "Hand of God"): EntityModel::CarCheckpointMissedHoGComponent's update
+// (vf3, 0x47F280) asks 0x47AEE0(component) whether the car has missed a checkpoint; while it says so a timer (+0x168)
+// runs down, and at 0 the car's put back (0x2A71A0(car)). 0x47BA20 asks it too. In a race on an EventLab route it
+// says no: the race's progress there was found to lose the car (ramps, jumps, a route off the roads), and the car,
+// going the right way, was put back again and again. The gates still count only when they're driven through.
+using MissedFn = bool (*)(uint8_t* component);
+MissedFn o_missed = nullptr;
+bool d_missed(uint8_t* component) {
+    if (g_armed.load()) return false;
+    return o_missed(component);
+}
+
+// ---- Lap progress along EventLab's own line ------------------------------------------------------------------
+// The game's race measures each car's way round (what counts its checkpoints and laps, and places the cars) along a
+// road route: ForzaCar vf65 (0x28CB80, vtable 0x2C5CB80 slot 65), from Car::Update (0xF7B3A0), gives the car's place
+// as a fraction of the lap on the road route of its RouteBindings (Car +0x4F70: a Navigation::Routing::Route, planned
+// on the road map through the race's waypoints); the car's lap tracker (Car +0x4F40, updated by 0x13E4460) takes it,
+// and has its checkpoints' fractions on that route ([+0, +8): floats 0, each checkpoint's, 1). (Cross-country races
+// are no different: their routes are on the game's road map.) Where EventLab's line leaves the roads, or turns back on
+// itself, the road route goes elsewhere: TESTAAA's laps were never counted. In a race on EventLab's route, every car's
+// fraction is its place along EventLab's line, and the checkpoints' fractions theirs on it; the game's race does the
+// rest (checkpoints, laps, finish, places) as ever.
+struct LapLine {
+    std::vector<float> p;     // x, y, z every 2 m: a circuit's from the start/finish round to it again
+    std::vector<float> s;     // metres along to each point
+    float len    = 0;
+    bool circuit = false;
+    std::vector<float> cps;   // the checkpoints' fractions in the race's order (the finish's, 1, not among them)
+};
+std::mutex g_lap_mu;
+LapLine g_lap;
+std::map<uint8_t*, float> g_lap_at;   // each car's metres along, the last time
+std::atomic<int> g_lap_told{0};
+
+// The nearest place on the line to q (metres along it); with `from`, only within 60 m back and 200 m on from there
+// (so a lap that comes back past itself is never taken for its other side); with `fwd` (the car's way), only where the
+// line goes that way (TESTAAA's grid's back rows are 5 m from where the lap comes back the other way).
+float lap_nearest(const LapLine& L, const float q[3], const float* from, const float* fwd, float* dist) {
+    float best_d = 1e30f, best_s = 0.f;
+    const size_t n = L.p.size() / 3;
+    for (size_t i = 0; i + 1 < n; ++i) {
+        const float seg = L.s[i + 1] - L.s[i];
+        if (seg < 1e-4f) continue;
+        if (from) {
+            float ds = (L.s[i] + L.s[i + 1]) * 0.5f - *from;
+            if (L.circuit) {
+                if (ds > L.len * 0.5f) ds -= L.len;
+                else if (ds < -L.len * 0.5f) ds += L.len;
+            }
+            if (ds < -60.f || ds > 200.f) continue;
+        }
+        const float* a    = &L.p[i * 3];
+        const float* b    = &L.p[i * 3 + 3];
+        const float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, aq[3] = {q[0] - a[0], q[1] - a[1], q[2] - a[2]};
+        if (fwd && ab[0] * fwd[0] + ab[2] * fwd[2] < 0.f) continue;
+        float t = (aq[0] * ab[0] + aq[1] * ab[1] + aq[2] * ab[2]) / (ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]);
+        t       = std::clamp(t, 0.f, 1.f);
+        const float d[3] = {aq[0] - ab[0] * t, aq[1] - ab[1] * t, aq[2] - ab[2] * t};
+        const float d2   = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (d2 < best_d) best_d = d2, best_s = L.s[i] + seg * t;
+    }
+    *dist = std::sqrt(best_d);
+    return best_s;
+}
+
+void lap_line_set(const Route& r, const std::vector<float>& road) {
+    LapLine L;
+    L.circuit      = r.type == kRouteCircuit;
+    L.p            = resample(road);
+    const size_t n = L.p.size() / 3;
+    L.s.assign(n, 0.f);
+    for (size_t i = 1; i < n; ++i) {
+        const float* a = &L.p[(i - 1) * 3];
+        const float* b = &L.p[i * 3];
+        L.s[i] = L.s[i - 1] + std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
+    }
+    L.len = n ? L.s[n - 1] : 0.f;
+    // the checkpoints' places (not the last, the finish), each on from the one before (on a lap that comes back past
+    // a gate, its own side)
+    std::string log;
+    float at                        = 0.f;
+    const std::vector<size_t> order = checkpoint_order(r, false);
+    for (size_t k = 0; k + 1 < order.size(); ++k) {
+        const Gate& g = r.gates[order[k]];
+        float best = at, bd = 1e30f;
+        for (size_t i = 0; i < n; ++i) {
+            if (L.s[i] < at) continue;
+            const float* q = &L.p[i * 3];
+            const float dd = (q[0] - g.pos[0]) * (q[0] - g.pos[0]) + (q[2] - g.pos[2]) * (q[2] - g.pos[2]);
+            if (dd < bd) bd = dd, best = L.s[i];
+        }
+        at = best;
+        L.cps.push_back(L.len > 0 ? best / L.len : 0.f);
+        char b[64];
+        std::snprintf(b, sizeof b, " %.3f (%.0f m off)", L.cps.back(), std::sqrt(bd));
+        log += b;
+    }
+    logf("gamerace: lap line %.0f m, %s; checkpoints at%s", L.len, L.circuit ? "a circuit" : "a sprint", log.empty() ? " none" : log.c_str());
+    std::scoped_lock lk{g_lap_mu};
+    g_lap = std::move(L);
+    g_lap_at.clear();
+    g_lap_told = 0;
+}
+
+// Whether the car is one of the running race's (its participants: game+0x365A808, +0x70 .. +0x78; a participant's
+// Car at +0x18).
+bool race_car(uint8_t* car) {
+    uint8_t* list   = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x365A808), 0, nullptr);
+    uint8_t** first = peek_or<uint8_t**>(list, 0x70, nullptr);
+    uint8_t** last  = peek_or<uint8_t**>(list, 0x78, nullptr);
+    for (uint8_t** q = first; q && q < last && q - first < 64; ++q)
+        if (peek_or<uint8_t*>(peek_or<uint8_t*>(q, 0, nullptr), 0x18, nullptr) == car) return true;
+    return false;
+}
+
+using CarRouteFn = float (*)(uint8_t* car, void* trackable);
+CarRouteFn o_car_route = nullptr;
+float d_car_route(uint8_t* car, void* trackable) {
+    const float game = o_car_route(car, trackable);
+    if (!g_armed.load() || !g_swapped.load() || !race_car(car)) return game;
+    float q[3], fwd[3];
+    uint8_t* body = peek_or<uint8_t*>(car, 0x4C08, nullptr);
+    if (!body || !peek(body - 0x3A0, 0x10, &q) || !peek(body - 0x3A0, 0x40, &fwd)) return game;
+    std::scoped_lock lk{g_lap_mu};
+    const LapLine& L = g_lap;
+    if (L.len < 10.f) return game;
+    float dist = 0.f, s = 0.f;
+    auto it = g_lap_at.find(car);
+    if (it != g_lap_at.end()) s = lap_nearest(L, q, &it->second, nullptr, &dist);
+    if (it == g_lap_at.end() || dist > 40.f) {   // new, or put somewhere else: the nearest going the car's way
+        s = lap_nearest(L, q, nullptr, fwd, &dist);
+        if (dist > 1e10f) s = lap_nearest(L, q, nullptr, nullptr, &dist);
+    }
+    g_lap_at[car] = s;
+    // the checkpoints' fractions in the car's lap tracker (as many as the race has, with 0 and 1 round them)
+    if (uint8_t* t = peek_or<uint8_t*>(car, 0x4F40, nullptr)) {
+        uint8_t* cb = peek_or<uint8_t*>(t, 0, nullptr);
+        uint8_t* ce = peek_or<uint8_t*>(t, 8, nullptr);
+        if (cb && ce && (ce - cb) / 4 == static_cast<std::ptrdiff_t>(L.cps.size()) + 2) {
+            for (size_t k = 0; k < L.cps.size(); ++k) {
+                const auto off = static_cast<std::ptrdiff_t>(4 * (k + 1));
+                if (peek_or<float>(cb, off, -1.f) != L.cps[k]) poke<float>(cb, off, L.cps[k]);
+            }
+        } else if (cb && ce && g_lap_told.exchange(1) == 0) {
+            logf("gamerace: a lap tracker has %lld checkpoints, not %zu: its own left", static_cast<long long>((ce - cb) / 4), L.cps.size() + 2);
+        }
+    }
+    const float f = s / L.len;
+    return L.circuit ? (f >= 1.f ? 0.f : f) : std::clamp(f, 0.f, 1.f);
 }
 
 using StickyFn = void (*)(uint8_t*);
@@ -862,6 +1071,15 @@ void go_frame() {
     StartCall c{free_roam_r2r(), g_extra_options};
     if (!c.r2r) {
         logf("gamerace: free roam's race-to-race switch isn't there (not in offline free roam?); start a race from a championship");
+        std::scoped_lock lk{g_r2r_mu};   // the ones there are, and their flows (to see why)
+        logf("gamerace: %zu race-to-race components made", g_r2r.size());
+        for (uint8_t* rc : g_r2r) {
+            const size_t size = peek_or<size_t>(rc, 0xF8, 0), cap = peek_or<size_t>(rc, 0x100, 0);
+            char flow[128] = {};
+            const void* text = cap >= 16 ? peek_or<void*>(rc, 0xE8, nullptr) : static_cast<const void*>(rc + 0xE8);
+            if (size && size < 120 && text) copy_safe(flow, text, size);
+            logf("gamerace:   %p flow (%zu) \"%s\"", static_cast<void*>(rc), size, flow);
+        }
         return;
     }
     if (!call_guarded(start_call, &c)) logf("gamerace: starting the race crashed");
@@ -874,6 +1092,37 @@ void gamerace_request(bool on) {
     if (!started) started = true, CreateThread(nullptr, 0, watch_thread, nullptr, 0, nullptr);
     g_want = on ? 1 : 2;
 }
+
+// The player's route tracker (Car +0x4F40), for "gamerace tracker": its checkpoint distances (the race's progress
+// at each, in laps: [+0, +8), 4 bytes each), next index (+0x80), progress (+0x70 last, +0x78 now) and flags (+0x8E
+// lap, +0x8F finished, +0x90 gate)
+std::string g_tracker_dump;
+void tracker_dump_call(void*) {
+    using LocalPlayerFn = void* (*)(void*, int);
+    using PlayerCarFn   = void (*)(void*, uint8_t**);
+    g_tracker_dump = "no car";
+    void* pm = peek_or<void*>(reinterpret_cast<void*>(g_base + 0x34ABA60), 0, nullptr);
+    void* pl = pm ? reinterpret_cast<LocalPlayerFn>(g_base + 0x21E0C0)(pm, 0) : nullptr;
+    uint8_t* car = nullptr;
+    if (pl) reinterpret_cast<PlayerCarFn>(g_base + 0x2DA060)(pl, &car);
+    if (!car) return;
+    uint8_t* t = peek_or<uint8_t*>(car, 0x4F40, nullptr);
+    char b[1200];
+    int n = std::snprintf(b, sizeof b, "tracker %p:", static_cast<void*>(t));
+    if (t) {
+        uint8_t* cb = peek_or<uint8_t*>(t, 0, nullptr);
+        uint8_t* ce = peek_or<uint8_t*>(t, 8, nullptr);
+        n += std::snprintf(b + n, sizeof b - n, " %lld checkpoints [", cb && ce ? static_cast<long long>((ce - cb) / 4) : -1LL);
+        for (uint8_t* c = cb; c && c < ce && c - cb < 4 * 60 && n < 1000; c += 4) n += std::snprintf(b + n, sizeof b - n, " %.3f", peek_or<float>(c, 0, -1));
+        std::snprintf(b + n, sizeof b - n, " ] next %d progress %.3f %.3f flags %d %d %d", peek_or<int>(t, 0x80, -1), peek_or<double>(t, 0x70, 0),
+                      peek_or<double>(t, 0x78, 0), peek_or<uint8_t>(t, 0x8E, 9), peek_or<uint8_t>(t, 0x8F, 9), peek_or<uint8_t>(t, 0x90, 9));
+    }
+    g_tracker_dump = b;
+    void** vt     = peek_or<void**>(car, 0, nullptr);
+    void* release = peek_or<void*>(vt, 0x18, nullptr);
+    if (release) reinterpret_cast<void (*)(uint8_t*)>(release)(car);
+}
+std::string gamerace_tracker() { return call_guarded(tracker_dump_call, nullptr) ? g_tracker_dump : "faulted"; }
 
 std::string gamerace_status() {
     uint8_t* o = options();
@@ -957,10 +1206,11 @@ void gamerace_world_frame(const float player[3]) {
     std::vector<float> pts = resample(road);
     // A circuit's line starts 150 m before its start/finish line, so the grid behind that line is at the lap's start,
     // not its end: in all the stock circuits the finish is 35 m or more along the line, with the grid before it. With
-    // the line starting on the finish, the start's crossing counted as a lap and the laps after it went wrong.
-    if (r.type == kRouteCircuit && pts.size() / 3 > 200) {
+    // the line starting on the finish, the start's crossing counted as a lap and the laps after it went wrong. A short
+    // circuit's starts a third of a lap before it (under 400 m it was left starting on the finish: always lap 1).
+    if (r.type == kRouteCircuit && pts.size() / 3 > 30) {
         const size_t n    = pts.size() / 3 - 1;   // the last point is the first again
-        const size_t lead = static_cast<size_t>(150.f / kSpacing);
+        const size_t lead = std::min(static_cast<size_t>(150.f / kSpacing), n / 3);
         std::vector<float> turned;
         turned.reserve(n * 3);
         for (size_t k = 0; k < n; ++k) {
@@ -969,6 +1219,7 @@ void gamerace_world_frame(const float player[3]) {
         }
         pts.swap(turned);
     }
+    lap_line_set(r, road);
     const std::vector<uint8_t> owt = make_owt(pts, r.type == kRouteCircuit);
     const std::string nt           = make_nt(r);
     const bool a = g_api->set_file(g_mod, path("nt").c_str(), nt.data(), nt.size()) != 0;
@@ -998,6 +1249,17 @@ void gamerace_install() {
                                        reinterpret_cast<void*>(&d_rp_update), reinterpret_cast<void**>(&o_rp_update));
     if (!rc || !rd || !ru || !g_api->enable_hooks(g_mod, rc) || !g_api->enable_hooks(g_mod, rd) || !g_api->enable_hooks(g_mod, ru))
         g_extra_options = false;
+    FH2Hook* ms = g_api->hook_function(g_mod, "a missed checkpoint (none in EventLab's races)", reinterpret_cast<void*>(g_base + 0x47AEE0),
+                                       reinterpret_cast<void*>(&d_missed), reinterpret_cast<void**>(&o_missed));
+    if (!ms || !g_api->enable_hooks(g_mod, ms)) logf("gamerace: the missed checkpoint check can't be hooked; EventLab's races put the car back as the game's do");
+    void** route_slot = reinterpret_cast<void**>(g_base + 0x2C5CB80 + 65 * 8);   // ForzaCar's vtable, slot 65
+    if (*route_slot != reinterpret_cast<void*>(g_base + 0x28CB80)) {
+        logf("gamerace: a car's place on its route isn't the game's (%p): EventLab's races go by the roads", *route_slot);
+    } else if (FH2Hook* cr = g_api->hook_pointer(g_mod, "ForzaCar: its place round the race's route (EventLab's: along its own line)",
+                                                 route_slot, reinterpret_cast<void*>(d_car_route), reinterpret_cast<void**>(&o_car_route));
+               !cr || !g_api->enable_hooks(g_mod, cr)) {
+        logf("gamerace: a car's place on its route can't be hooked; EventLab's races go by the roads");
+    }
     FH2Hook* mk = g_api->hook_function(g_mod, "an entity made (EventLab's solo race start point)", reinterpret_cast<void*>(g_base + 0x1904610),
                                        reinterpret_cast<void*>(&d_make_entity), reinterpret_cast<void**>(&o_make_entity));
     if (!mk || !g_api->enable_hooks(g_mod, mk)) logf("gamerace: entity making can't be hooked; the solo race's start point won't start");
@@ -1026,5 +1288,6 @@ void gamerace_install() {
 }
 
 bool gamerace_available() { return g_extra_options; }
+bool gamerace_armed() { return g_armed.load(); }
 
 } // namespace el
