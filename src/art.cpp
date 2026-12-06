@@ -9,6 +9,7 @@
 #include "layout.hpp"
 #include "categories.hpp"
 #include "pictures.hpp"
+#include "packs.hpp"
 
 #include <windows.h>
 #include <wincodec.h>
@@ -122,6 +123,9 @@ DWORD WINAPI props_thread(LPVOID) {
         files.push_back({name, fd.cFileName});
     } while (FindNextFileA(h, &fd));
     FindClose(h);
+    // the add-on pieces' pictures, in their packs (packs.cpp): a full path
+    for (const PackPiece& p : packs_pieces())
+        if (!p.picture.empty()) files.push_back({"model:542:" + std::to_string(p.slot), p.picture});
     // the library's order: by tab, then name
     std::sort(files.begin(), files.end(), [](const auto& a, const auto& b) {
         const int ta = library_tab_index(a.first), tb = library_tab_index(b.first);
@@ -136,7 +140,7 @@ DWORD WINAPI props_thread(LPVOID) {
             const auto& [name, file] = files[a * per + k];
             std::vector<uint8_t> rgba;
             UINT w = 0, ht = 0;
-            if (!read_png(dir + "\\" + file, &rgba, &w, &ht) || w != static_cast<UINT>(kCellW) || ht != static_cast<UINT>(kCellH)) {
+            if (!read_png(file.find(':') != std::string::npos ? file : dir + "\\" + file, &rgba, &w, &ht) || w != static_cast<UINT>(kCellW) || ht != static_cast<UINT>(kCellH)) {
                 ++bad;
                 continue;
             }

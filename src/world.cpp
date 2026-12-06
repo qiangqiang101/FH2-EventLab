@@ -32,6 +32,7 @@
 #include <cstring>
 #include <algorithm>
 #include <deque>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -254,6 +255,7 @@ struct SpawnCall {
 };
 
 // Makes p's object. Runs inside call_guarded.
+float g_player[3] = {};   // the player's car (the manager's, each world update)
 void spawn_one(void* a) {
     auto* sc       = static_cast<SpawnCall*>(a);
     uint8_t* mgr   = sc->mgr;
@@ -289,8 +291,17 @@ void spawn_one(void* a) {
     default_key(key);
     std::memcpy(obj + off::kObjKey, key, 16);
     *reinterpret_cast<int32_t*>(obj + off::kObjState) = 5;
-    std::memcpy(obj + off::kObjBrokeX, &p.pos[0], 4);
-    std::memcpy(obj + off::kObjBrokeZ, &p.pos[2], 4);
+    // The point the game fades a loose piece from (~150 m from where it "broke", to the car): its own spot, or, if
+    // that's over 100 m from the car, 100 m from the car toward it. Set as it's made: left at its spot until the next
+    // world frame moved it, a copy further off (in CREATION MODE, or held) was gone by then, made again 2 s later,
+    // gone again: it blinked.
+    {
+        float bx = p.pos[0], bz = p.pos[2];
+        const float dx = p.pos[0] - g_player[0], dz = p.pos[2] - g_player[2], d = std::hypot(dx, dz);
+        if (d > 100.f) bx = p.pos[0] - dx * (d - 100.f) / d, bz = p.pos[2] - dz * (d - 100.f) / d;
+        std::memcpy(obj + off::kObjBrokeX, &bx, 4);
+        std::memcpy(obj + off::kObjBrokeZ, &bz, 4);
+    }
     alignas(16) float m[16] = {rot[0], rot[1], rot[2], 0, rot[4], rot[5], rot[6], 0, rot[8], rot[9], rot[10], 0, pos[0], pos[1], pos[2], 1};
     reinterpret_cast<BindModelFn>(g_base + rva::kBindModel)(mgr, slot, obj, model, m);
     *reinterpret_cast<uint32_t*>(obj + off::kObjDefId) = id;
@@ -410,7 +421,50 @@ void car_pose_call(void* a) {
 
 // ---- each frame ---------------------------------------------------------------------------------------------
 std::atomic<int> g_spawned_total{0};
-float g_player[3] = {};
+float g_car_body[3] = {};   // (testing) the car body's position, each world update
+// how far from the car (to their middles) the world model copies kept on are: the layout's, the editor's held ones
+std::atomic<float> g_need_layout{0}, g_need_ghosts{0};
+// (testing) the car body's last 20 s (each world update), for finding where it fell through something: "trail"; a drop
+// of over 2 m in half a second is logged as it happens, with the copies under it
+struct TrailPt {
+    DWORD t;
+    float p[3];
+};
+std::mutex g_trail_mu;
+std::deque<TrailPt> g_trail;
+DWORD g_drop_told = 0;
+void trail_frame() {
+    const DWORD now = GetTickCount();
+    std::scoped_lock lk{g_trail_mu};
+    g_trail.push_back({now, {g_car_body[0], g_car_body[1], g_car_body[2]}});
+    while (!g_trail.empty() && now - g_trail.front().t > 20000) g_trail.pop_front();
+    for (auto it = g_trail.rbegin(); it != g_trail.rend(); ++it) {
+        if (now - it->t > 500) {
+            const float drop = it->p[1] - g_car_body[1];
+            const float side = std::hypot(it->p[0] - g_car_body[0], it->p[2] - g_car_body[2]);
+            if (drop > 2.f && now - g_drop_told > 1500) {
+                g_drop_told = now;
+                std::string close_by;
+                {
+                    std::scoped_lock lk2{g_layout_mu};
+                    for (size_t i = 0; i < g_layout.size(); ++i) {
+                        const Prop& q = g_layout[i];
+                        const float d = std::hypot(q.pos[0] - it->p[0], q.pos[2] - it->p[2]);
+                        if (d < 10.f && close_by.size() < 400) {
+                            char b[120];
+                            std::snprintf(b, sizeof b, " #%zu %s (%.1f, %.1f, %.1f) rot %.1f %.1f %.1f;", i, q.name.c_str(), q.pos[0], q.pos[1], q.pos[2],
+                                          q.rot[0], q.rot[1], q.rot[2]);
+                            close_by += b;
+                        }
+                    }
+                }
+                logf("drop: the car fell %.1f m in 0.5 s (%.1f m sideways) from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f); copies within 10 m:%s",
+                     drop, side, it->p[0], it->p[1], it->p[2], g_car_body[0], g_car_body[1], g_car_body[2], close_by.empty() ? " none" : close_by.c_str());
+            }
+            break;
+        }
+    }
+}
 
 void place_requests() {
     std::deque<std::string> want;
@@ -446,6 +500,31 @@ void place_requests() {
     diag_arm(60000);
 }
 
+constexpr size_t kMaxGhostsForLimit = 24;   // the editor's held copies (kMaxGhosts, below)
+// The loose pieces' body limit. CWorldCollObjMan keeps at most +0x268 (64) loose pieces with physics bodies: each
+// Update (0x3851D3 -> 0x376F00) the ones over it lose theirs, those out of view first, then the furthest. World model
+// copies are loose pieces to it, and a copy is drawn where its body is: with more than 64 (a layout of 76), some had
+// none (not drawn) and some were left with a body that had been let go of and made again for another (drawn where
+// that one was). The limit is the game's 64 and EventLab's copies on top, set each frame (the game's back when there
+// are none).
+int g_body_limit = -1;   // the game's own
+void keep_body_limit(uint8_t* mgr) {
+    const int now = peek_or<int32_t>(mgr, 0x268, -1);
+    if (g_body_limit < 0) {
+        if (now < 1 || now > 100000) return;
+        g_body_limit = now;
+    }
+    int copies = 0;
+    for (const Prop& p : g_layout)
+        if (world_model_of(p.name) >= 0) ++copies;
+    const int want = g_body_limit + copies + static_cast<int>(kMaxGhostsForLimit);
+    if (now != want) {
+        poke<int32_t>(mgr, 0x268, want);
+        static int told = 0;
+        if (told++ < 5) logf("props: the loose pieces' body limit %d (the game's %d, EventLab's %d copies and held ones)", want, g_body_limit, copies);
+    }
+}
+
 void keep_layout(uint8_t* mgr) {
     std::vector<Prop> retire;
     {
@@ -456,13 +535,51 @@ void keep_layout(uint8_t* mgr) {
 
     std::unique_lock lk{g_layout_mu, std::try_to_lock};
     if (!lk.owns_lock()) return; // a command has it: next frame
+    keep_body_limit(mgr);
     int budget = kSpawnsPerFrame;
     const DWORD now = GetTickCount();
+    float cam[3]        = {};
+    const bool have_cam = editor_camera(cam);
+    float need_on       = 0;   // how far from the car a kept copy's middle is (d_world_update keeps it on)
     // the layout's props, then the flags marking its route's gates
     for (size_t k = 0; k < g_layout.size() + g_gate_props.size(); ++k) {
         Prop& p = k < g_layout.size() ? g_layout[k] : g_gate_props[k - g_layout.size()];
         const float dx = p.pos[0] - g_player[0], dz = p.pos[2] - g_player[2];
-        const float d2 = dx * dx + dz * dz;
+        float d2 = dx * dx + dz * dz;
+        // A world model's copy is as near as its nearest edge (the user's rule): the distance from the car, or from the
+        // editor's camera while it flies, to its edge, not its middle (a 450 m loop's middle is far from the player on
+        // its end; a piece in front of the editor's camera can be far from the car). It's made within the spawn radius
+        // of that, and kept on while it is: the point the game fades a loose piece from (~150 m from where it "broke",
+        // measured to the car) is kept 100 m from the car toward it, and the distance the world update switches loose
+        // objects off at (car to middle, mgr+0x4E0) is raised to take it in (need_on, d_world_update).
+        // In CREATION MODE (the user's rule), no prop is hidden: every one of the layout's is made and kept, however
+        // far from the car: its fade point kept 100 m from the car toward it, and the switch-off distance taking it in.
+        if (k < g_layout.size() && have_cam) {
+            const float d = std::sqrt(d2);
+            if (p.obj && alive(mgr, p) && d > 100.f) {
+                const float s = (d - 100.f) / d;
+                const float bx = p.pos[0] - dx * s, bz = p.pos[2] - dz * s;
+                std::memcpy(p.obj + off::kObjBrokeX, &bx, 4);
+                std::memcpy(p.obj + off::kObjBrokeZ, &bz, 4);
+            }
+            need_on = std::max(need_on, d);
+            d2      = 0;
+        } else if (k < g_layout.size() && world_model_of(p.name) >= 0) {
+            const float rad  = worldmodels_radius(p.name);
+            const float d    = std::sqrt(d2);
+            float edge       = std::max(0.f, d - rad);
+            if (have_cam) edge = std::min(edge, std::max(0.f, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]) - rad));
+            if (edge < kSpawnRadius) {
+                if (p.obj && alive(mgr, p) && d > 100.f) {
+                    const float s = (d - 100.f) / d;
+                    const float bx = p.pos[0] - dx * s, bz = p.pos[2] - dz * s;
+                    std::memcpy(p.obj + off::kObjBrokeX, &bx, 4);
+                    std::memcpy(p.obj + off::kObjBrokeZ, &bz, 4);
+                }
+                need_on = std::max(need_on, d);
+            }
+            d2 = edge * edge;
+        }
         if (alive(mgr, p)) {
             // a world model's copy: its body's "touches nothing" field kept set (d_make_body sets it as the body's made;
             // kept in case the game sets it back: not seen yet in a long drive about the ramps)
@@ -523,6 +640,7 @@ void keep_layout(uint8_t* mgr) {
             tracef("couldn't spawn %s (no free slot or unknown here); trying again in 5 s", p.name.c_str());
         }
     }
+    g_need_layout.store(need_on, std::memory_order_relaxed);
 }
 
 void survey(void* a) {
@@ -536,9 +654,39 @@ void survey(void* a) {
         if (!o) continue;
         ++used;
         if (is_ours(o)) ++ours;
-        if (peek_or<int32_t>(o, off::kObjState, 0) == 5) ++loose;
+        if (peek_or<int32_t>(o, off::kObjState, 0) == 5) {
+            ++loose;
+            if (!is_ours(o)) {   // (testing) whose
+                static int told = 0;
+                float at[3] = {};
+                peek(o, off::kObjPos, &at);
+                if (told++ < 12)
+                    logf("survey: a loose piece not ours: slot %zu def %08X at (%.1f, %.1f, %.1f), fade %04X, body %p", i, peek_or<uint32_t>(o, off::kObjDefId, 0),
+                         at[0], at[1], at[2], peek_or<uint16_t>(o, off::kObjFade, 0), static_cast<void*>(peek_or<uint8_t*>(o, off::kObjBody, nullptr)));
+            }
+        }
     }
-    logf("survey: %d of %zu slots in use, %d loose pieces, %d of them EventLab's", used, n, loose, ours);
+    logf("survey: %d of %zu slots in use, %d loose pieces, %d of them EventLab's; the manager's body limit (+0x268) %d", used, n, loose, ours,
+         peek_or<int32_t>(mgr, 0x268, -1));
+    // (testing) the layout's world model copies' bodies: none, or one another copy has too
+    std::unique_lock lk{g_layout_mu, std::try_to_lock};
+    if (!lk.owns_lock()) return;
+    std::map<uint8_t*, int> uses;
+    int copies = 0, no_body = 0, moved = 0;
+    for (const Prop& p : g_layout) {
+        if (!p.obj || world_model_of(p.name) < 0) continue;
+        ++copies;
+        uint8_t* b = peek_or<uint8_t*>(p.obj, off::kObjBody, nullptr);
+        if (!b) ++no_body;
+        else ++uses[b];
+        float at[3] = {};
+        peek(p.obj, off::kObjPos, &at);
+        if ((at[0] - p.pos[0]) * (at[0] - p.pos[0]) + (at[2] - p.pos[2]) * (at[2] - p.pos[2]) > 1.f) ++moved;
+    }
+    int shared = 0;
+    for (auto& [b, c] : uses) shared += c > 1 ? c : 0;
+    logf("survey: %d world model copies: %zu bodies, %d share a body with another, %d have none, %d not where placed", copies, uses.size(), shared,
+         no_body, moved);
 }
 
 // ---- the editor's ghosts: what it holds, at the cursor, without physics --------------------------------------------
@@ -591,6 +739,36 @@ void ghost_frame(uint8_t* mgr) {
         made = true;
     }
     if (made) g_ghost_at = now;
+    // the held copies, kept on however far the car is (the editor's camera flies): the switch-off distance takes them in
+    // (d_world_update), and the point the game fades a loose piece from (~150 m from where it "broke", to the car) is
+    // kept 100 m from the car toward it, as the layout's copies' (a held piece 205 m from the car, next to a loop, was
+    // there but faded: not drawn)
+    float need = 0;
+    for (size_t i = 0; i < kMaxGhosts && i < want.size(); ++i) {
+        Prop& g = g_ghosts[i];
+        if (!g.obj || slot_obj(mgr, g.slot) != g.obj) continue;
+        const float dx = g.pos[0] - g_player[0], dz = g.pos[2] - g_player[2], d = std::hypot(dx, dz);
+        need = std::max(need, d);
+        if (d > 100.f) {
+            const float k = (d - 100.f) / d, bx = g.pos[0] - dx * k, bz = g.pos[2] - dz * k;
+            std::memcpy(g.obj + off::kObjBrokeX, &bx, 4);
+            std::memcpy(g.obj + off::kObjBrokeZ, &bz, 4);
+        }
+    }
+    g_need_ghosts.store(need, std::memory_order_relaxed);
+}
+
+void survey_ghosts(uint8_t* mgr) {   // (testing) the held copies: where each should be, and where it is
+    for (size_t i = 0; i < kMaxGhosts; ++i) {
+        const Prop& g = g_ghosts[i];
+        if (g.name.empty()) continue;
+        float at[3] = {};
+        const bool here = g.obj && slot_obj(mgr, g.slot) == g.obj;
+        if (here) peek(g.obj, off::kObjPos, &at);
+        logf("survey: held %zu %s: wanted (%.1f, %.1f, %.1f), %s (%.1f, %.1f, %.1f), body %p, state %d", i, g.name.c_str(), g.pos[0], g.pos[1], g.pos[2],
+             here ? "is at" : "NOT in its slot", at[0], at[1], at[2], here ? static_cast<void*>(peek_or<uint8_t*>(g.obj, off::kObjBody, nullptr)) : nullptr,
+             here ? peek_or<int32_t>(g.obj, off::kObjState, -1) : -1);
+    }
 }
 
 std::atomic<DWORD> g_jump_at{0};   // when the player last jumped (fast travel, a race's start): the world's loading
@@ -599,10 +777,15 @@ void frame(void* a) {
     uint8_t* mgr = static_cast<uint8_t*>(a);
     const float was[3] = {g_player[0], g_player[1], g_player[2]};
     if (!peek(mgr, off::kMgrPlayerPos, &g_player)) return;
+    {   // (testing) the car body's own position, for status: the manager's player position isn't its height
+        float fwd[3];
+        PoseCall pc{};
+        if (call_guarded(car_pose_call, &pc) && pc.ok) std::memcpy(g_car_body, pc.pos, sizeof g_car_body), (void)fwd, trail_frame();
+    }
     const float jx = g_player[0] - was[0], jz = g_player[2] - was[2];
     if (jx * jx + jz * jz > 60.f * 60.f) g_jump_at = GetTickCount();
     if (uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr)) refresh_catalog(table);
-    if (g_want_survey.exchange(false)) survey(mgr);
+    if (g_want_survey.exchange(false)) survey(mgr), survey_ghosts(mgr);
     check_frame(mgr);
     place_requests();
     keep_layout(mgr);
@@ -627,7 +810,19 @@ void frame(void* a) {
     }
 }
 
+// The world update switches off (stops drawing) each loose object further from the player's car than a distance the
+// manager keeps at +0x4E0 (squared: 60 m to 150 m, less with more objects about; set back into that range at the
+// update's end, 0x3851D8), measured to the object's position (+0xA0): a copy's middle. EventLab's copies are kept by
+// their nearest edge to the car or the editor's camera (keep_layout, ghost_frame): the distance is raised for the
+// update's check to take in the farthest of those (every loose object that near stays on meanwhile). In CREATION
+// MODE every one of the layout's copies is kept, however far.
 void d_world_update(uint8_t* mgr, float a, float b) {
+    // (8 km at most: the map's across; in CREATION MODE every prop's kept, however far)
+    const float need = std::min(8000.f, std::max(g_need_layout.load(std::memory_order_relaxed), g_need_ghosts.load(std::memory_order_relaxed)));
+    if (need > 0) {
+        const float want = (need + 20.f) * (need + 20.f);
+        if (float cur; peek(mgr, 0x4E0, &cur) && cur < want) poke(mgr, 0x4E0, want);
+    }
     o_world_update(mgr, a, b);
     diag_beat();
     g_mgr.store(mgr, std::memory_order_relaxed);
@@ -981,8 +1176,8 @@ std::vector<Prop> gate_props_for(const Route& r) {
                                          "GEN_OBJ_Flag_Sail_Green"});
     for (size_t i = 0; i < r.gates.size(); ++i) {
         const Gate& g = r.gates[i];
-        const bool is_end = i == 0 || (r.type == kRouteSprint && i + 1 == r.gates.size());
-        if (!is_end && smoke_works()) continue;   // the checkpoints smoke (smoke.cpp)
+        const bool is_end = i == 0 || (r.type == kRouteSprint && i + 1 == r.gates.size());   // (the flags sank a little, and Drivatars knocked them over)
+        if (smoke_works()) continue;   // the gates smoke (smoke.cpp: the start/finish blue); flags only if smoke can't be made
         const float y = g.yaw * 3.14159265f / 180.f, rx = std::cos(y), rz = -std::sin(y);   // the gate's right
         for (int side = -1; side <= 1; side += 2) {
             Prop p;
@@ -1152,6 +1347,37 @@ bool world_car_pose(float pos[3], float fwd[3]) {
     return true;
 }
 
+// (testing) the stand-in definition's radius set for good: "standin <metres>"
+std::string world_standin_radius(float r) {
+    uint8_t* mgr   = g_mgr.load();
+    uint8_t* table = peek_or<uint8_t*>(mgr, off::kMgrDefTable, nullptr);
+    const int def  = standin_def();
+    if (!table || def < 0) return "no stand-in yet";
+    uint8_t* d = reinterpret_cast<DefLookupFn>(g_base + rva::kDefLookup)(table, 0xFFFF0000u | static_cast<uint32_t>(def));
+    if (!is_def(d)) return "the stand-in's definition isn't there";
+    float was = 0;
+    peek(d, off::kDefRadius, &was);
+    poke(d, off::kDefRadius, r);
+    char b[96];
+    std::snprintf(b, sizeof b, "the stand-in's radius %.2f -> %.2f m", was, r);
+    return b;
+}
+
+std::string world_trail() {
+    std::scoped_lock lk{g_trail_mu};
+    std::string out = "the car body, the last 20 s (every 0.25 s; seconds ago):";
+    DWORD last = 0;
+    const DWORD now = GetTickCount();
+    for (const TrailPt& t : g_trail) {
+        if (last && t.t - last < 250) continue;
+        last = t.t;
+        char b[96];
+        std::snprintf(b, sizeof b, "\n%5.2f  %.2f %.2f %.2f", (now - t.t) / 1000.0, t.p[0], t.p[1], t.p[2]);
+        out += b;
+    }
+    return out;
+}
+
 std::vector<CatalogItem> world_catalog() {
     std::scoped_lock lk{g_cat_mu};
     return g_catalog;
@@ -1171,6 +1397,13 @@ std::string world_status() {
     std::snprintf(buf, sizeof buf, "world update %u ms ago; player at (%.1f, %.1f, %.1f); layout '%s': %zu props, %zu in the world; %d spawns; props %s",
                   since, g_player[0], g_player[1], g_player[2], g_layout_name.c_str(), n, in, g_spawned_total.load(), g_spawn_off ? "OFF" : "on");
     std::string out = buf;
+    std::snprintf(buf, sizeof buf, "; car body at (%.2f, %.2f, %.2f)", g_car_body[0], g_car_body[1], g_car_body[2]);
+    out += buf;
+    if (float cam[3]; editor_camera(cam)) {
+        std::snprintf(buf, sizeof buf, "; editor camera at (%.1f, %.1f, %.1f), %.0f m from the car", cam[0], cam[1], cam[2],
+                      std::hypot(cam[0] - g_car_body[0], cam[2] - g_car_body[2]));
+        out += buf;
+    }
     if (uint8_t* g = g_ghosts[0].obj) {   // racy (the game thread's), but only read
         float at[3] = {};
         peek(g, off::kObjPos, &at);

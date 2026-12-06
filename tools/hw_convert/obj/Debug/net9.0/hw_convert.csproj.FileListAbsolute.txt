@@ -1,0 +1,15 @@
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\bin\Debug\net9.0\hw_convert.exe
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\bin\Debug\net9.0\hw_convert.deps.json
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\bin\Debug\net9.0\hw_convert.runtimeconfig.json
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\bin\Debug\net9.0\hw_convert.dll
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\bin\Debug\net9.0\hw_convert.pdb
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.AssemblyInfoInputs.cache
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.AssemblyInfo.cs
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.csproj.CoreCompileInputs.cache
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.sourcelink.json
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.dll
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\refint\hw_convert.dll
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.pdb
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\hw_convert.genruntimeconfig.cache
+C:\Users\ADMIN\Documents\GitHub\FH2-EventLab\tools\hw_convert\obj\Debug\net9.0\ref\hw_convert.dll

@@ -13,6 +13,7 @@ void pictures_take(const char* kind, const std::string& name, unsigned long dela
 void pictures_put(const char* kind, const std::string& name, const uint8_t* rgba); // 512 x 256 R G B A
 constexpr int kPictureW = 512, kPictureH = 256;
 void pictures_rename(const char* kind, const std::string& from, const std::string& to); // its file was renamed
-std::string pictures_for(const char* kind, const std::string& name);     // its picture's XAML path, or "" for none
+std::string pictures_for(const char* kind, const std::string& name);
+bool pictures_prefab_cell(const std::string& name, std::string* sheet, int* col, int* row); // its photo on the prefabs' sheet (library tiles)     // its picture's XAML path, or "" for none
 
 } // namespace el

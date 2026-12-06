@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -167,6 +168,7 @@ int show(const std::string& key, const std::vector<uint8_t>& file) {
     return slot;
 }
 
+void make_sheet();   // the prefabs' sheet (below)
 struct Take {
     std::string kind, name;
     DWORD delay;
@@ -186,6 +188,7 @@ DWORD WINAPI take_thread(LPVOID a) {
         if (f) std::fclose(f);
         const int slot = show(t->kind + "/" + t->name, file);
         logf("pictures: %s/%s's picture %s (slot %d)", t->kind.c_str(), t->name.c_str(), saved ? "taken" : "taken, NOT saved", slot);
+        if (saved && t->kind == "prefabs") make_sheet();
     }
     delete t;
     return 0;
@@ -214,6 +217,87 @@ std::vector<uint8_t> swatchbin_rgba(int w, int h, const uint8_t* rgba) {
             std::memcpy(px + (static_cast<size_t>(tile) * 64 + z) * 4, rgba + (static_cast<size_t>(y) * w + x) * 4, 4);
         }
     return out;
+}
+
+// ---- The prefabs' sheet, for the Blueprint Builder library's MY PREFABS tiles ----------------------------------
+// The library's tiles draw a cell of a 1920 x 1824 sheet of 192 x 152 pictures (art.cpp: the props'); the canvas has no
+// bindings left for another kind of picture, so the prefabs' photos are put on a sheet of their own the same way: each
+// 512 x 256 photo's middle (its tile's shape) scaled down into a cell. Made as EventLab starts and again when a
+// prefab's photo is taken (the game reads it again when the tile shows it).
+namespace {
+std::mutex g_sheet_mu;
+std::map<std::string, std::pair<int, int>> g_sheet_cell;   // prefab file name (lower case) -> (col, row)
+constexpr int kSheetCols = 10, kSheetRows = 12, kCw = 192, kCh = 152;
+
+bool unswatch(const std::vector<uint8_t>& f, std::vector<uint8_t>* rgba) {   // a kW x kH picture back to R G B A rows
+    if (f.size() < sizeof kHeader + static_cast<size_t>(kW) * kH * 4) return false;
+    rgba->assign(static_cast<size_t>(kW) * kH * 4, 0);
+    const uint8_t* px = f.data() + sizeof kHeader;
+    for (int y = 0; y < kH; ++y)
+        for (int x = 0; x < kW; ++x) {
+            const int tile = (y / 8) * (kW / 8) + x / 8, lx = x & 7, ly = y & 7;
+            const int z    = (lx & 1) | (ly & 1) << 1 | (lx & 2) << 1 | (ly & 2) << 2 | (lx & 4) << 2 | (ly & 4) << 3;
+            std::memcpy(&(*rgba)[(static_cast<size_t>(y) * kW + x) * 4], px + (static_cast<size_t>(tile) * 64 + z) * 4, 4);
+        }
+    return true;
+}
+
+void make_sheet() {
+    const std::string dir = eventlab_folder("prefabs");
+    std::vector<std::string> names;
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA((dir + "\\*.swatchbin").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            std::string n = fd.cFileName;
+            names.push_back(n.substr(0, n.size() - std::strlen(".swatchbin")));
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    std::sort(names.begin(), names.end());
+    std::vector<uint8_t> sheet(static_cast<size_t>(kCw) * kSheetCols * kCh * kSheetRows * 4, 0);
+    std::map<std::string, std::pair<int, int>> cells;
+    const int sw = kCw * kSheetCols;
+    // the photo's middle, as wide as a tile's shape is to its height
+    const float crop_w = static_cast<float>(kH) * kCw / kCh, x0 = (kW - crop_w) / 2;
+    std::vector<uint8_t> file, rgba;
+    for (const std::string& n : names) {
+        if (cells.size() >= static_cast<size_t>(kSheetCols * kSheetRows)) break;
+        if (!read_file(dir + "\\" + n + ".swatchbin", &file) || !unswatch(file, &rgba)) continue;
+        const int k = static_cast<int>(cells.size()), col = k % kSheetCols, row = k / kSheetCols;
+        for (int y = 0; y < kCh; ++y)
+            for (int x = 0; x < kCw; ++x) {   // each cell pixel: the average of the photo's pixels under it
+                const int ax = static_cast<int>(x0 + crop_w * x / kCw), bx = std::max(ax + 1, static_cast<int>(x0 + crop_w * (x + 1) / kCw));
+                const int ay = kH * y / kCh, by = std::max(ay + 1, kH * (y + 1) / kCh);
+                int sum[4] = {}, cnt = 0;
+                for (int yy = ay; yy < by && yy < kH; ++yy)
+                    for (int xx = ax; xx < bx && xx < kW; ++xx, ++cnt)
+                        for (int c = 0; c < 4; ++c) sum[c] += rgba[(static_cast<size_t>(yy) * kW + xx) * 4 + c];
+                uint8_t* d = &sheet[(static_cast<size_t>(row * kCh + y) * sw + col * kCw + x) * 4];
+                for (int c = 0; c < 4; ++c) d[c] = static_cast<uint8_t>(cnt ? sum[c] / cnt : 0);
+                d[3] = 255;
+            }
+        std::string key = n;
+        for (char& ch : key) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        cells[key] = {col, row};
+    }
+    const std::vector<uint8_t> out = swatchbin_rgba(sw, kCh * kSheetRows, sheet.data());
+    const bool ok = g_api->set_file(g_mod, "media\\ui\\textures\\Anthem\\EventLab\\prefabs_sheet.swatchbin", out.data(), out.size()) != 0;
+    std::scoped_lock lk{g_sheet_mu};
+    g_sheet_cell = ok ? std::move(cells) : std::map<std::string, std::pair<int, int>>{};
+    logf("pictures: the prefabs' sheet: %zu pictures%s", g_sheet_cell.size(), ok ? "" : " (NOT written)");
+}
+} // namespace
+
+bool pictures_prefab_cell(const std::string& name, std::string* sheet, int* col, int* row) {
+    std::string key = name;
+    for (char& ch : key) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    std::scoped_lock lk{g_sheet_mu};
+    auto it = g_sheet_cell.find(key);
+    if (it == g_sheet_cell.end()) return false;
+    *sheet = "/ForzaUI;component/Textures/Anthem/EventLab/prefabs_sheet.png";
+    *col = it->second.first, *row = it->second.second;
+    return true;
 }
 
 void pictures_init() {
@@ -254,6 +338,7 @@ void pictures_init() {
     int n = 0;
     for (const std::string& s : g_slot_of) n += !s.empty();
     logf("pictures: %d of %zu pictures shown (%d slots)", n, have.size(), kSlots);
+    make_sheet();
 }
 
 // A picture made elsewhere: kW x kH, R G B A; saved and shown as a taken one is.
@@ -265,6 +350,7 @@ void pictures_put(const char* kind, const std::string& name, const uint8_t* rgba
     if (f) std::fclose(f);
     const int slot = show(std::string(kind) + "/" + name, file);
     logf("pictures: %s/%s's picture from photo mode %s (slot %d)", kind, name.c_str(), saved ? "saved" : "NOT saved", slot);
+    if (saved && std::string(kind) == "prefabs") make_sheet();
 }
 
 void pictures_take(const char* kind, const std::string& name, unsigned long delay_ms, bool whole) {
@@ -277,6 +363,7 @@ void pictures_rename(const char* kind, const std::string& from, const std::strin
     std::scoped_lock lk{g_mu};
     for (std::string& s : g_slot_of)
         if (s == a) s = b;
+    if (std::string(kind) == "prefabs") make_sheet();   // (its file's renamed already)
 }
 
 std::string pictures_for(const char* kind, const std::string& name) {

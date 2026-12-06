@@ -400,7 +400,15 @@ void finish_dialog() {
                     });
 }
 // The route drawn again from its start line, the car there (its name and description kept).
+// CREATE/CHOOSE ROUTE on an event with a route: the whole route goes, its start/finish line too, from where it
+// started; the new start line's placed with X (start_free). REDRAW ROUTE keeps its start line.
+bool g_redraw_free = false;
 void redraw_here() {
+    if (g_redraw_free) {
+        g_redraw_free = false;
+        start_free();
+        return;
+    }
     const Gate s = g_r.gates[0];
     const float fwd[3] = {std::sin(s.yaw * 3.14159265f / 180.f), 0, std::cos(s.yaw * 3.14159265f / 180.f)};
     const float pos[3] = {s.pos[0], s.pos[1] + kCarHeight, s.pos[2]};
@@ -414,6 +422,11 @@ void redraw_here() {
 // from ever finishing (tested: the loading screen stayed). Without it (an older platform):
 // put there at once, as before.
 std::atomic<DWORD> g_travel_until{0};
+// The fast travel after the event page's CREATE/CHOOSE ROUTE dialog waits for the dialog's and the page's fades (0.2 s)
+// to be over: the fast travel hides the canvas at once, and the game played the fades only when it showed again, the
+// dialog and the page's dimming flashing up over route mode after the loading screen.
+constexpr DWORD kDialogGone = 350;
+std::atomic<DWORD> g_redraw_at{0};
 DWORD g_travel_from = 0;   // when it was asked for: the HUD seen after that, the loading screen's gone
 float g_travel_to[3] = {};
 bool g_travel_blueprint = false;   // EDIT BLUEPRINT: the event page and the Blueprint Builder there, not the route drawn again
@@ -565,9 +578,11 @@ void event_action(int row) {
                                        [](int y) {
                                            if (y == 0) env_restore(), start_free();
                                        });
-            return ui::dialog_open("CREATE/CHOOSE ROUTE", "Drive your route again? You're taken to its start line, and the route is drawn again as you drive.",
+            return ui::dialog_open("CREATE/CHOOSE ROUTE",
+                                   "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it "
+                                   "started: place the new start line with X.",
                                    {"YES", "NO"}, [](int y) {
-                                       if (y == 0) env_restore(), redraw();
+                                       if (y == 0) env_restore(), g_redraw_free = true, g_redraw_at = GetTickCount() + kDialogGone;
                                    });
         case 3: {   // the Blueprint Builder on the event's objects, taken there first (the game's fast travel, as CREATE/CHOOSE
                     // ROUTE); this page again when it's left (editor.cpp's ask_exit)
@@ -619,6 +634,7 @@ void event_action(int row) {
 }
 
 void event_frame(uint16_t press) {
+    if (g_redraw_at.load()) return;   // leaving for the start line: the page fades with the dialog first (g_redraw_at)
     if (press & kUp) g_ev_row = (g_ev_row + ui::kEvRows - 1) % ui::kEvRows;
     if (press & kDown) g_ev_row = (g_ev_row + 1) % ui::kEvRows;
     if (press & kA) event_action(g_ev_row);
@@ -735,6 +751,7 @@ void frame(void*) {
         g_start_until = 0, g_event_until = 0, g_rename_until = 0;
         logf("route: the HUD layer is off this session, so route mode can't show; not started");
     }
+    if (const DWORD at = g_redraw_at.load(); at && static_cast<int32_t>(now - at) >= 0) g_redraw_at = 0, redraw();
     if (const DWORD until = g_start_until.load(); until && can_start) {
         g_start_until = 0;
         float pos[3], fwd[3];

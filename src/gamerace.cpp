@@ -124,7 +124,7 @@ DWORD WINAPI watch_thread(LPVOID) {
         }
         if (now != g_free_roam_track.load() && now != g_route_id.load() && now >= 0) {
             if (g_test.load()) logf("gamerace: test drive: no Drivatars");
-            smoke_only(-1, -1);   // the game's race has its own checkpoint flares
+            smoke_only(-3, -3);   // the game's race has its own (red) checkpoint flares: only EventLab's blue start/finish ones
             g_swapped = true;
             g_trace_until = GetTickCount() + 20000;
             poke<int>(o, 0x148, g_route_id.load());
@@ -697,20 +697,22 @@ void lap_line_set(const Route& r, const std::vector<float>& road) {
 
 // Whether the car is one of the running race's (its participants: game+0x365A808, +0x70 .. +0x78; a participant's
 // Car at +0x18).
-bool race_car(uint8_t* car) {
+uint8_t* race_participant(uint8_t* car) {
     uint8_t* list   = peek_or<uint8_t*>(reinterpret_cast<void*>(g_base + 0x365A808), 0, nullptr);
     uint8_t** first = peek_or<uint8_t**>(list, 0x70, nullptr);
     uint8_t** last  = peek_or<uint8_t**>(list, 0x78, nullptr);
     for (uint8_t** q = first; q && q < last && q - first < 64; ++q)
-        if (peek_or<uint8_t*>(peek_or<uint8_t*>(q, 0, nullptr), 0x18, nullptr) == car) return true;
-    return false;
+        if (uint8_t* part = peek_or<uint8_t*>(q, 0, nullptr); part && peek_or<uint8_t*>(part, 0x18, nullptr) == car) return part;
+    return nullptr;
 }
 
 using CarRouteFn = float (*)(uint8_t* car, void* trackable);
 CarRouteFn o_car_route = nullptr;
 float d_car_route(uint8_t* car, void* trackable) {
     const float game = o_car_route(car, trackable);
-    if (!g_armed.load() || !g_swapped.load() || !race_car(car)) return game;
+    if (!g_armed.load() || !g_swapped.load()) return game;
+    uint8_t* part = race_participant(car);
+    if (!part) return game;
     float q[3], fwd[3];
     uint8_t* body = peek_or<uint8_t*>(car, 0x4C08, nullptr);
     if (!body || !peek(body - 0x3A0, 0x10, &q) || !peek(body - 0x3A0, 0x40, &fwd)) return game;
@@ -882,6 +884,54 @@ void** d_track_name(void** out, int track) {
         }
     }
     return o_track_name(out, track);
+}
+
+// The race intro's title panel (UI scene PreraceCutsceneTrackName2Panel, class PreRaceCutsceneTrackName: "<place>"
+// over "HORIZON SOLO", then the race's kind over its name) has its place in Panel1Title (+0x410), filled by its vf145:
+// for an online event (EventLab's solo race's host) by 0xE58F90(panel) (the town of the event in the game options;
+// Castelletto for EventLab's host), for an AnthemEvent by 0xE59410(panel), elsewhere by the setter 0xE6E7A0(panel,
+// display string). After either filler, while EventLab's race is armed, it's set again, through the setters, to
+// "EVENTLAB" over the route's kind, "CIRCUIT" or "SPRINT" (Panel1Content1, +0x418, setter 0xE6E6C0; it was
+// "HORIZON SOLO").
+using PanelTextFn = void (*)(uint8_t* panel, uint8_t* text);
+void panel_text(uint8_t* panel, uintptr_t setter, const char* utf8) {
+    // the text as the game makes a place's: a string (MakeDisplayString 0x323310, as the track name's), made the
+    // UI's text by 0xB27DD0(&text, &string) (which lets go of the string); the text's refcount at +0x10
+    void* name = nullptr;
+    reinterpret_cast<void* (*)(void**, const char*, int)>(g_base + 0x323310)(&name, utf8, -1);
+    if (!name) return;
+    uint8_t* text = nullptr;
+    reinterpret_cast<void* (*)(uint8_t**, void**)>(g_base + 0xB27DD0)(&text, &name);
+    if (!text) return;
+    reinterpret_cast<PanelTextFn>(g_base + setter)(panel, text);   // the panel takes its own reference
+    if (InterlockedDecrement(reinterpret_cast<volatile LONG*>(text + 0x10)) == 0) reinterpret_cast<void (*)(uint8_t*)>(g_base + 0x257730)(text);
+}
+void eventlab_title(uint8_t* panel) {
+    panel_text(panel, 0xE6E7A0, "EVENTLAB");
+    panel_text(panel, 0xE6E6C0, g_event_race.load() == kSprintEvent ? "SPRINT" : "CIRCUIT");
+}
+using PanelFillFn = void (*)(uint8_t* panel, void* a, void* b, void* c);
+PanelFillFn o_fill_online = nullptr, o_fill_anthem = nullptr;
+void d_fill_online(uint8_t* panel, void* a, void* b, void* c) {
+    o_fill_online(panel, a, b, c);
+    if (g_armed.load()) eventlab_title(panel);
+}
+void d_fill_anthem(uint8_t* panel, void* a, void* b, void* c) {
+    o_fill_anthem(panel, a, b, c);
+    if (g_armed.load()) eventlab_title(panel);
+}
+
+// No Rivals after EventLab's races: the post-race flow (stateflow post_race_flow.xml, common_flow) offers a rival
+// ("NEW RIVAL ... Do you want to race your rival?", its show_rivals) only if RivalsModule's IsPlayerCarValidForRivals
+// says yes, and goes on to the rest of the results if not. That method is 0x668750(module) (the module's methods are
+// named in 0x64C8F0, each function given just before its name); it says no while EventLab's race is armed.
+using RivalsCarFn = bool (*)(uint8_t*);
+RivalsCarFn o_rivals_car = nullptr;
+bool d_rivals_car(uint8_t* module) {
+    if (!g_armed.load()) return o_rivals_car(module);
+    static DWORD told = 0;
+    if (GetTickCount() - told > 10000) told = GetTickCount(), logf("gamerace: no rival after this race (EventLab's)");
+    return false;
 }
 
 int db_int(const std::string& sql, const char* column) {
@@ -1277,6 +1327,15 @@ void gamerace_install() {
     FH2Hook* tn = g_api->hook_function(g_mod, "a track's name in capitals (EventLab's race's name)", reinterpret_cast<void*>(g_base + 0xB4E040),
                                        reinterpret_cast<void*>(&d_track_name), reinterpret_cast<void**>(&o_track_name));
     if (!tn || !g_api->enable_hooks(g_mod, tn)) logf("gamerace: the track name lookup isn't as expected; the race keeps its own name");
+    FH2Hook* rvc = g_api->hook_function(g_mod, "RivalsModule's IsPlayerCarValidForRivals (EventLab: no rival after its races)",
+                                       reinterpret_cast<void*>(g_base + 0x668750), reinterpret_cast<void*>(&d_rivals_car), reinterpret_cast<void**>(&o_rivals_car));
+    if (!rvc || !g_api->enable_hooks(g_mod, rvc)) logf("gamerace: the Rivals check can't be hooked; EventLab's races offer a rival after");
+    FH2Hook* po = g_api->hook_function(g_mod, "the race intro's place, an online event's (EventLab's: EVENTLAB)", reinterpret_cast<void*>(g_base + 0xE58F90),
+                                       reinterpret_cast<void*>(&d_fill_online), reinterpret_cast<void**>(&o_fill_online));
+    FH2Hook* pa = g_api->hook_function(g_mod, "the race intro's place, an event's (EventLab's: EVENTLAB)", reinterpret_cast<void*>(g_base + 0xE59410),
+                                       reinterpret_cast<void*>(&d_fill_anthem), reinterpret_cast<void**>(&o_fill_anthem));
+    if (!po || !pa || !g_api->enable_hooks(g_mod, po) || !g_api->enable_hooks(g_mod, pa))
+        logf("gamerace: the race intro's title isn't as expected; it names the host race's town");
     FH2Hook* h = g_api->hook_function(g_mod, "the game options' route id (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x17D8B70),
                                       reinterpret_cast<void*>(&d_get_route), reinterpret_cast<void**>(&o_get_route));
     if (!h || !g_api->enable_hooks(g_mod, h)) logf("gamerace: the route id's getter isn't as expected; a full race may start on the race's own route");

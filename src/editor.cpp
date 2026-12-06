@@ -7,7 +7,8 @@
 //                   (Y with none of ours under it copies the game's own object there: worldmodels.cpp)
 //   HOLDING         A  place   B  back (an edited one goes back)   View  MORE OPTIONS   LT / RT  height
 //                   D-pad left/right  rotate   D-pad up/down  pitch   LB / RB  roll   R3  reset
-//   SELECTION MODE  A  add the object under the crosshair (hold: a sphere that grows; let go to add all in it)
+//   SELECTION MODE  A  add the object under the crosshair (hold: a sphere that grows; let go to add all in it); on one
+//                      that's selected already, pick the whole selection up to move it
 //                   X  remove it   Y  save the selection as a prefab   R3  creation mode
 //   Cameras (L3, or MORE OPTIONS): FREE CAM (left stick flies level, right stick looks, RT / LT up and down) or
 //   ORBIT CAM (left stick moves the point it turns round, right stick turns round it, RT / LT nearer and further).
@@ -90,7 +91,9 @@ constexpr int kSlotCount = 5;
 constexpr uintptr_t kSlots[kSlotCount]     = {0x238, 0x1B8, 0x1D0, 0x1C8, 0x200};
 constexpr uint32_t kSlotEditing[kSlotCount] = {1, 1, 0, 0, 3};
 
-constexpr double kRange   = 350;   // metres from the car (the game takes the camera back at about 400)
+// metres from the car the camera may fly: no limit in practice (the map's ~10 km across). The game doesn't take the
+// camera back (tested to 850 m); the world loads around it once it's 250 m off (streaming_focus_frame). ("camrange")
+std::atomic<double> g_range{20000};
 constexpr float kSpeed    = 12;
 constexpr float kYawRate  = 1.8f, kPitchRate = 1.3f, kMaxPitch = 1.5f;
 constexpr float kBrake    = 25, kStopped = 0.3f;
@@ -99,7 +102,10 @@ constexpr float kMinHeight = 1.5f; // metres the camera keeps above the ground
 constexpr DWORD kWantMs   = 3000;
 constexpr size_t kBudget  = 400;   // props a layout may have: OBJECTS' 100%
 constexpr size_t kMaxSelected = 100;
-constexpr float kSpeeds[3] = {0.4f, 1.0f, 2.5f};   // MORE OPTIONS' Camera Speed: Slow, Medium, Fast
+constexpr float kSpeeds[4] = {0.4f, 1.0f, 2.5f, 2.5f};   // MORE OPTIONS' Camera Speed: Slow, Medium, Fast, Turbo
+// how much faster the camera flies (only: turning and objects' rotation stay at Fast's) at each speed: Turbo, for huge
+// pieces (a Hot Wheels run is 130 m), flies 4 times Fast (120 m/s)
+constexpr float kFlyBoost[4] = {1, 1, 1, 4};
 
 using UpdateFn   = void (*)(void* camera, float dt, uint8_t reset);
 using ViewFn     = void* (*)(void* camera, void* out);
@@ -286,9 +292,11 @@ struct Held {
     std::vector<Part> parts;
     float turn[3] = {};      // yaw, pitch, roll added (degrees)
     float height  = 0;       // metres over the ground
+    float picked  = 0;       // `height` when it was picked up or cloned: snapped, only the triggers' change since counts
     bool edited   = false;   // picked up with Edit: B puts it back as it was
     std::vector<Prop> was;   // ...this
     std::string label;       // its card
+    std::string item;        // the library item it came from ("" for objects picked up): the card's picture
 };
 
 enum class Screen { World, Library, Options, Photo };
@@ -353,12 +361,13 @@ void photo_start(const char* kind, const std::string& name) {
     world_ghosts({});
     ui::clear();
     ui::flush();
-    if (g_hud_ok) g_hud->show_hud_layer(g_mod, FH2_HUD_PART_BAR | FH2_HUD_PART_PANEL);
+    if (g_hud_ok) g_hud->show_hud_layer(g_mod, FH2_HUD_PART_CANVAS);   // the camera panel and its help bar are the canvas's (photo, photo_bar)
     logf("editor: PHOTO for %s/%s", kind, name.c_str());
 }
 void photo_end(const char* note) {
     Edit& e    = g_edit;
     g_photo_on = false;
+    ui::set_n(ui::nPhoto, 0);
     g_zoom = 1.0f, g_roll = 0.0f;
     const std::string kind = e.photo_kind, name = e.photo_name;
     e.photo_kind.clear();
@@ -391,6 +400,7 @@ void photo_frame(uint16_t press, uint16_t held, float dt, float altitude, float 
     }
     if (press & kA) {
         e.photo_shot_at = now;
+        ui::set_n(ui::nPhoto, 0), ui::flush();   // the camera panel and reticle off the picture
         if (g_hud_ok) g_hud->show_hud_layer(g_mod, 0);
         pictures_take(e.photo_kind.c_str(), e.photo_name, 300, true);   // once they're gone from the screen
         return;
@@ -407,42 +417,27 @@ void photo_frame(uint16_t press, uint16_t held, float dt, float altitude, float 
     if (press & kDown) g_zoom = 1.0f, g_roll = 0.0f;
     if (press & kView) {
         g_photo_ui = !g_photo_ui;
-        if (g_hud_ok) g_hud->show_hud_layer(g_mod, g_photo_ui ? (FH2_HUD_PART_BAR | FH2_HUD_PART_PANEL) : 0);
+        if (g_hud_ok) g_hud->show_hud_layer(g_mod, g_photo_ui ? FH2_HUD_PART_CANVAS : 0);
         g_photo_key.clear();
     }
+    ui::set_n(ui::nPhoto, g_photo_ui ? 1.f : 0.f);
+    ui::flush();   // (the editor's frame, which flushes, isn't run in PHOTO)
     if (!g_hud_ok || !g_photo_ui) return;
     char alt[24], zoom[24], pit[24], yw[24], rl[24];
-    std::snprintf(alt, sizeof alt, "%.1f m", altitude);
+    // as the game's photo mode shows them: "1.2 M", "1.1x", "-11.3 °"
+    std::snprintf(alt, sizeof alt, "%.1f M", altitude);
     std::snprintf(zoom, sizeof zoom, "%.1fx", g_zoom.load());
-    std::snprintf(pit, sizeof pit, "%.1f\xC2\xB0", pitch);
-    std::snprintf(yw, sizeof yw, "%.1f\xC2\xB0", yaw);
-    std::snprintf(rl, sizeof rl, "%.1f\xC2\xB0", g_roll.load() * 57.2958f);
+    std::snprintf(pit, sizeof pit, "%.1f \xC2\xB0", pitch);
+    std::snprintf(yw, sizeof yw, "%.1f \xC2\xB0", yaw);
+    std::snprintf(rl, sizeof rl, "%.1f \xC2\xB0", g_roll.load() * 57.2958f);
     const std::string key = std::string(alt) + zoom + pit + yw + rl;
     if (key == g_photo_key || now - e.hud_at < 100) return;
     g_photo_key = key;
     e.hud_at    = now;
-    FH2HudState s{};
-    s.size              = sizeof s;
-    s.line1             = "PHOTO";
-    s.line1_after       = e.photo_name.c_str();
-    s.line1_after_style = FH2_HUD_TEXT_DIM;
-    s.line2             = "The picture MY EVENTS and PREFABS show";
-    const struct {
-        uint32_t glyph;
-        const char* label;
-    } pr[] = {{FH2_GLYPH_VIEW, "Hide UI"}, {FH2_GLYPH_DPAD_LEFTRIGHT, "Roll"}, {FH2_GLYPH_LB, "Zoom out"}, {FH2_GLYPH_RB, "Zoom in"},
-              {FH2_GLYPH_B, "Exit"}};
-    for (int i = 0; i < 5; ++i) s.prompts[i].glyph = pr[i].glyph, s.prompts[i].label = pr[i].label;
-    s.prompt_count = 5;
-    s.rows[0]      = {"Altitude", alt, FH2_ROW_NORMAL, {}};
-    s.rows[1]      = {"Zoom", zoom, FH2_ROW_NORMAL, {}};
-    s.rows[2]      = {"Pitch", pit, FH2_ROW_NORMAL, {}};
-    s.rows[3]      = {"Yaw", yw, FH2_ROW_NORMAL, {}};
-    s.rows[4]      = {"Roll", rl, FH2_ROW_NORMAL, {}};
-    s.row_count    = 5;
-    s.row_selected = 0xFFFFFFFFu;   // none: they only say
-    s.panel_footer = "A: take the photo   D-pad down: zoom and roll back";
-    g_hud->set_hud_state(g_mod, &s);
+    // the camera panel, reticle and help bar, as the game's photo mode's (canvas.cpp: photo, photo_bar)
+    ui::set_t(ui::tPhoto0, alt), ui::set_t(ui::tPhoto0 + 1, zoom), ui::set_t(ui::tPhoto0 + 2, pit), ui::set_t(ui::tPhoto0 + 3, yw);
+    ui::set_t(ui::tPhoto0 + 4, rl);
+    ui::flush();
 }
 
 void* car_target(void* t) {
@@ -526,7 +521,8 @@ void drop_held();
 bool hold_item(const std::string& item) {
     if (g_edit.held.on) drop_held();
     Held h;
-    h.on = true;
+    h.on   = true;
+    h.item = item;
     if (is_prefab(item)) {
         std::vector<Prop> props;
         const std::string err = prefab_load(item.substr(std::strlen(kPrefab)), &props);
@@ -554,6 +550,11 @@ bool hold_item(const std::string& item) {
     return true;
 }
 
+struct Sphere {
+    float c[3], r;
+    float base;   // its foot: the ground under it isn't skipped
+};
+float ray_segment(void* world, const float o[3], const float d[3], float t0, float t1, const std::vector<Sphere>& skip);
 // Objects of the layout held: picked up (edited: they leave the layout until placed, or B puts them back) or cloned.
 void hold_props(const std::vector<int>& which, bool edit, float ground) {
     std::vector<Prop> props = world_props(which);
@@ -569,7 +570,13 @@ void hold_props(const std::vector<int>& which, bool edit, float ground) {
         for (int k = 0; k < 3; ++k) q.off[k] = p.pos[k] - mid[k], q.rot[k] = p.rot[k];
         h.parts.push_back(q);
     }
-    h.height = ground > -1e8f ? std::clamp(mid[1] - ground - 0.02f, -3.f, 20.f) : 0.f;
+    // its height: 0, on whatever the crosshair's on (as a library object starts). Taken from the original (its height
+    // over the crosshair's point, or over the surface under it) it was wrong whenever the crosshair's ray went past the
+    // original (between a barrier's rails, off a ramp's edge): the clone was held 13 m over what was aimed at, out of
+    // sight. LT / RT lift it; a snapped one goes level with the piece it snaps to (held_now).
+    (void)ground;
+    h.height = 0.f;
+    h.picked = h.height;
     if (edit) {
         h.edited = true;
         h.was    = props;
@@ -580,21 +587,58 @@ void hold_props(const std::vector<int>& which, bool edit, float ground) {
     g_edit.held = std::move(h);
 }
 
-// Where each held part goes, with the cursor at `at` (the ground).
+namespace {
+void rows_to_ypr(const float m[3][3], float ypr[3]);
+// `w` turned by the turn that takes the axes `from` to `to` (rows: right, up, forward): sum of (from_i . w) to_i
+void turn_by(const float from[3][3], const float to[3][3], const float w[3], float out[3]) {
+    float r[3] = {};
+    for (int i = 0; i < 3; ++i) {
+        const float d = from[i][0] * w[0] + from[i][1] * w[1] + from[i][2] * w[2];
+        for (int k = 0; k < 3; ++k) r[k] += d * to[i][k];
+    }
+    for (int k = 0; k < 3; ++k) out[k] = r[k];
+}
+// a part's rotation (yaw, pitch, roll) turned that way too
+void turn_rot(const float from[3][3], const float to[3][3], float rot[3]) {
+    float m[3][3], t[3][3];
+    rot_matrix(rot, m);
+    for (int i = 0; i < 3; ++i) turn_by(from, to, m[i], t[i]);
+    rows_to_ypr(t, rot);
+}
+const float kIdentity[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+}   // namespace
+
+// Where each held part goes, with the cursor at `at` (the ground). One object turns by its own yaw, pitch and roll; a
+// group (a selection, a prefab) turns as one, rigidly, about its anchor: its pieces' places and their own turns both.
 std::vector<GhostPart> held_parts_at(const Held& h, const float at[3]) {
     std::vector<GhostPart> out;
-    const float r = h.turn[0] * 3.14159265f / 180.f, c = std::cos(r), s = std::sin(r);
-    const bool single = h.parts.size() == 1;
-    for (const Part& p : h.parts) {
+    if (h.parts.size() == 1) {
+        const Part& p = h.parts[0];
         GhostPart g;
         g.name   = p.name;
-        // turned about up as yaw turns a prop: +z (yaw 0) towards +x (yaw 90)
-        g.pos[0] = at[0] + p.off[0] * c + p.off[2] * s;
-        g.pos[1] = at[1] + 0.02f + h.height + p.off[1];
-        g.pos[2] = at[2] - p.off[0] * s + p.off[2] * c;
-        g.rot[0] = wrap360(p.rot[0] + h.turn[0]);
-        g.rot[1] = single ? wrap360(p.rot[1] + h.turn[1]) : p.rot[1];
-        g.rot[2] = single ? wrap360(p.rot[2] + h.turn[2]) : p.rot[2];
+        g.pos[0] = at[0] + p.off[0], g.pos[1] = at[1] + 0.02f + h.height + p.off[1], g.pos[2] = at[2] + p.off[2];
+        for (int k = 0; k < 3; ++k) g.rot[k] = wrap360(p.rot[k] + h.turn[k]);
+        // its middle on the crosshair, not its model's origin (a barrier's is at one end): the box's middle across the
+        // ground, turned as it is, taken off
+        float half[3], centre[3];
+        if (worldmodels_extent(p.name, half, centre)) {
+            float m[3][3];
+            rot_matrix(g.rot, m);
+            for (int k : {0, 2}) g.pos[k] -= m[0][k] * centre[0] + m[2][k] * centre[2];
+        }
+        out.push_back(g);
+        return out;
+    }
+    float g3[3][3];
+    rot_matrix(h.turn, g3);   // the group's turn (rows: where its right, up and forward go)
+    for (const Part& p : h.parts) {
+        GhostPart g;
+        g.name = p.name;
+        float off[3];
+        turn_by(kIdentity, g3, p.off, off);
+        g.pos[0] = at[0] + off[0], g.pos[1] = at[1] + 0.02f + h.height + off[1], g.pos[2] = at[2] + off[2];
+        for (int k = 0; k < 3; ++k) g.rot[k] = p.rot[k];
+        turn_rot(kIdentity, g3, g.rot);
         out.push_back(g);
     }
     return out;
@@ -610,6 +654,17 @@ bool snappable(const std::string& n) {
                           "Platform", "Ramp", "Gate", "Bollard"})
         if (s.find(k) != std::string::npos) return true;
     return false;
+}
+// Which pieces snap to which: a fence, wall or barrier only to another of those, a road, ramp or platform only to
+// another of those (a barrier on a ramp snapped to the ramp's own top edge, top edge on top edge, and hung down off its
+// side). 0 for a piece that doesn't snap.
+int snap_family(const std::string& n) {
+    const std::string s = n.rfind("model:", 0) == 0 ? library_name(n) : n;
+    for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Kerb", "Curb", "Gate", "Bollard"})
+        if (s.find(k) != std::string::npos) return 1;
+    for (const char* k : {"Road", "Bridge", "Platform", "Ramp"})
+        if (s.find(k) != std::string::npos) return 2;
+    return 0;
 }
 // The piece's length along the line it makes: a world model's from its box (along its longer side, x or z, in its own
 // space), a prop's bounding radius along its facing. `along_x`: the line runs along the piece's own x (its right).
@@ -678,6 +733,13 @@ void rows_to_ypr(const float m[3][3], float ypr[3]) {
     ypr[2]            = std::atan2(dot3(m[0], u0), dot3(m[0], r0)) * d;
     for (int k = 0; k < 3; ++k) ypr[k] = wrap360(ypr[k]);
 }
+// The sides of a box that have nodes: both axes (0 right, 2 forward), or only the long one for a thin piece (a wall,
+// a fence: one side under a third of the other), whose faces aren't for snapping: end to end only.
+bool node_axis(const float half[3], int a) {
+    const float lo = std::min(half[0], half[2]), hi = std::max(half[0], half[2]);
+    if (lo >= hi / 3.f) return true;
+    return a == (half[0] > half[2] ? 0 : 2);
+}
 // a box's node on its side along local axis `a` (0 right, 2 forward), `s` +1 or -1: in the world, from `pos`
 void box_node(const float pos[3], const float m[3][3], const float half[3], const float centre[3], int a, float s, float out[3]) {
     float local[3] = {centre[0], centre[1] + half[1], centre[2]};
@@ -686,84 +748,154 @@ void box_node(const float pos[3], const float m[3][3], const float half[3], cons
 }
 }   // namespace
 
-bool attach_box(const std::string& name, const float cursor[3], const float rot_in[3], float out_pos[3], float out_rot[3]) {
-    const float held_rot[3] = {rot_in[0], rot_in[1], rot_in[2]};   // out_rot may be the same
-    auto wrap180 = [](float x) { return wrap360(x + 180.f) - 180.f; };
-    float hh[3], hc[3];
+constexpr float kSnapReach = 2.0f;   // metres between a held piece's node and another's for it to snap
+// Snapping moves the held piece, never turns it: it's turned as the player has it (rotate, pitch and roll all work
+// while it's snapped). `at` is where it is now (at the crosshair), turned `rot`; out_pos where it snaps to, false if
+// nothing's within kSnapReach.
+//   Same family (a barrier to a barrier, a road to a road): the nearest pair of nodes (the middle of a side's top edge;
+//   a thin piece's ends only) meet.
+//   A fence, wall or barrier to a road, ramp or platform: its foot's middle goes onto the nearest point of the other's
+//   top edges (along a ramp's side, anywhere on it).
+bool attach_box(const std::string& name, const float at[3], const float rot[3], float out_pos[3], float out_rot[3]) {
+    float hh[3], hc[3], hm[3][3];
     if (!worldmodels_extent(name, hh, hc)) return false;
+    rot_matrix(rot, hm);
+    const float rot_keep[3] = {rot[0], rot[1], rot[2]};
+    const int family = snap_family(name);
     const auto poses = world_poses();
-    // the nearest snappable world model, by how far the cursor is outside its box (across the ground)
-    int best = -1;
-    float best_d = std::max(hh[0], hh[2]) + 2.f;
-    for (size_t i = 0; i < poses.size(); ++i) {
-        float ph[3], pc[3];
-        if (!snappable(poses[i].name) || !worldmodels_extent(poses[i].name, ph, pc)) continue;
-        float m[3][3];
-        rot_matrix(poses[i].rot, m);
-        const float r[3] = {cursor[0] - poses[i].pos[0], cursor[1] - poses[i].pos[1], cursor[2] - poses[i].pos[2]};
-        const float lx = std::max(0.f, std::fabs(dot3(r, m[0]) - pc[0]) - ph[0]), lz = std::max(0.f, std::fabs(dot3(r, m[2]) - pc[2]) - ph[2]);
-        const float d = std::hypot(lx, lz);
-        if (d < best_d) best = static_cast<int>(i), best_d = d;
-    }
-    if (best < 0) return false;
-    const PropPose* p = &poses[static_cast<size_t>(best)];
-    float ph[3], pc[3], pm[3][3];
-    worldmodels_extent(p->name, ph, pc);
-    rot_matrix(p->rot, pm);
-    // its side: the one the cursor's furthest out of, for the box's size
-    const float r[3] = {cursor[0] - p->pos[0], cursor[1] - p->pos[1], cursor[2] - p->pos[2]};
-    const float ux = (dot3(r, pm[0]) - pc[0]) / std::max(0.1f, ph[0]), uz = (dot3(r, pm[2]) - pc[2]) / std::max(0.1f, ph[2]);
-    int a         = std::fabs(ux) > std::fabs(uz) ? 0 : 2;
-    float s       = (a == 0 ? ux : uz) >= 0 ? 1.f : -1.f;
-    float dir[3];   // the way out of that side, in the world: the line goes on this way
-    for (int k = 0; k < 3; ++k) dir[k] = s * pm[a][k];
-    for (int step = 0; step < 100; ++step) {
-        // the held piece's turn: square to this one's
-        const float quarter = std::round((held_rot[0] - p->rot[0]) / 90.f);
-        float hm[3][3];
-        if (std::fabs(wrap180(held_rot[1])) < 0.5f && std::fabs(wrap180(held_rot[2])) < 0.5f) {
-            const float t = quarter * 1.5707963f, c = std::cos(t), sn = std::sin(t);   // turned about this one's up
-            for (int k = 0; k < 3; ++k) {
-                hm[0][k] = c * pm[0][k] - sn * pm[2][k];
-                hm[1][k] = pm[1][k];
-                hm[2][k] = sn * pm[0][k] + c * pm[2][k];
-            }
-        } else {
-            const float ypr[3] = {wrap360(p->rot[0] + quarter * 90.f), held_rot[1], held_rot[2]};
-            rot_matrix(ypr, hm);
+    // same family, the distance is across the ground only (a road piece held on the runway snaps into a gap in a ramp
+    // overhead; the crosshair's on the ground under it), up to half the held piece's narrower side; a barrier onto a
+    // road, in 3D within kSnapReach (across the ground only, a barrier held on the field went up onto a ramp's edge)
+    const float flat_reach = std::max(kSnapReach, 0.5f * std::min(hh[0], hh[2]));
+    float best = 1e9f, move[3] = {};
+    bool found = false;
+    bool flat  = true;
+    auto consider = [&](const float from[3], const float to[3]) {
+        float d2 = 0;
+        for (int k = 0; k < 3; ++k)
+            if (!flat || k != 1) d2 += (to[k] - from[k]) * (to[k] - from[k]);
+        const float reach = flat ? flat_reach : kSnapReach;
+        if (d2 < reach * reach && d2 < best) {
+            best = d2, found = true;
+            for (int k = 0; k < 3; ++k) move[k] = to[k] - from[k];
         }
-        // this one's node, and the held piece's side facing back at it
-        float node[3];
-        box_node(p->pos, pm, ph, pc, a, s, node);
-        int b    = 0;
-        float t  = 1, most = -2;
-        for (int ax : {0, 2})
-            for (float sg : {1.f, -1.f}) {
-                const float facing = -sg * dot3(hm[ax], dir);
-                if (facing > most) most = facing, b = ax, t = sg;
-            }
-        const float zero[3] = {};
-        float hnode[3];
-        box_node(zero, hm, hh, hc, b, t, hnode);
-        for (int k = 0; k < 3; ++k) out_pos[k] = node[k] - hnode[k];
-        rows_to_ypr(hm, out_rot);
-        // an end that's taken: on down the line, from the piece there
-        const PropPose* taken = nullptr;
-        for (const PropPose& q : poses)
-            if (&q != p && std::fabs(q.pos[0] - out_pos[0]) < 0.5f && std::fabs(q.pos[1] - out_pos[1]) < 0.5f &&
-                std::fabs(q.pos[2] - out_pos[2]) < 0.5f && worldmodels_extent(q.name, ph, pc))
-                taken = &q;
-        if (!taken) return true;
-        p = taken;
-        worldmodels_extent(p->name, ph, pc);
-        rot_matrix(p->rot, pm);
-        float most2 = -2;   // its side facing on down the line
-        for (int ax : {0, 2})
-            for (float sg : {1.f, -1.f})
-                if (const float f = sg * dot3(pm[ax], dir); f > most2) most2 = f, a = ax, s = sg;
-        for (int k = 0; k < 3; ++k) dir[k] = s * pm[a][k];
+    };
+    float foot[3];   // the held piece's foot's middle
+    for (int k = 0; k < 3; ++k) foot[k] = at[k] + hm[0][k] * hc[0] + hm[1][k] * (hc[1] - hh[1]) + hm[2][k] * hc[2];
+    for (const PropPose& p : poses) {
+        const int pf = snap_family(p.name);
+        if (!pf || (pf != family && !(family == 1 && pf == 2))) continue;
+        const float dx = p.pos[0] - at[0], dz = p.pos[2] - at[2];
+        if (dx * dx + dz * dz > 40.f * 40.f) continue;
+        float ph[3], pc[3], pm[3][3];
+        if (!worldmodels_extent(p.name, ph, pc)) continue;
+        rot_matrix(p.rot, pm);
+        flat = pf == family;
+        if (pf == family) {
+            for (int a : {0, 2})
+                for (float sg : {1.f, -1.f}) {
+                    if (!node_axis(ph, a)) continue;
+                    float other[3];
+                    box_node(p.pos, pm, ph, pc, a, sg, other);
+                    for (int b : {0, 2})
+                        for (float tg : {1.f, -1.f}) {
+                            if (!node_axis(hh, b)) continue;
+                            // sides facing each other only (the same side of both met as a piece on top of the other)
+                            if (sg * tg * dot3(pm[a], hm[b]) > -0.7f) continue;
+                            float mine[3];
+                            box_node(at, hm, hh, hc, b, tg, mine);
+                            consider(mine, other);
+                        }
+                }
+        } else {   // the foot onto the nearest point of one of its top edges
+            for (int a : {0, 2})
+                for (float sg : {1.f, -1.f}) {
+                    const int along = 2 - a;
+                    float mid[3], dir[3];
+                    box_node(p.pos, pm, ph, pc, a, sg, mid);
+                    for (int k = 0; k < 3; ++k) dir[k] = pm[along][k];
+                    float t = 0;
+                    for (int k = 0; k < 3; ++k) t += (foot[k] - mid[k]) * dir[k];
+                    t = std::clamp(t, -ph[along], ph[along]);
+                    float pt[3];
+                    for (int k = 0; k < 3; ++k) pt[k] = mid[k] + dir[k] * t;
+                    consider(foot, pt);
+                }
+        }
     }
+    if (!found) return false;
+    for (const PropPose& q : poses)   // a spot that's taken already (a piece there): no snap
+        if (std::fabs(q.pos[0] - at[0] - move[0]) < 0.5f && std::fabs(q.pos[1] - at[1] - move[1]) < 0.5f && std::fabs(q.pos[2] - at[2] - move[2]) < 0.5f)
+            return false;
+    for (int k = 0; k < 3; ++k) out_pos[k] = at[k] + move[k];
+    for (int k = 0; k < 3; ++k) out_rot[k] = rot_keep[k];
     return true;
+}
+
+// A snapping sphere the crosshair's on: the held piece goes to it, its side facing that one's on the sphere, wherever the
+// ray then reaches the ground (aimed at a ramp's sphere over a gap, the ray went through the gap and the piece lay on
+// the ground below). The sphere nearest the crosshair's line within about 2 degrees (or 0.6 m), the nearest first.
+bool snap_aimed_ray(const std::string& name, const float rot[3], const Pose& pose, float out_pos[3]) {
+    float hh[3], hc[3], hm[3][3];
+    if (!worldmodels_extent(name, hh, hc)) return false;
+    if (!pose.valid) return false;
+    rot_matrix(rot, hm);
+    const int family = snap_family(name);
+    float best = 1e9f;
+    bool found = false;
+    const auto poses = world_poses();
+    for (const PropPose& p : poses) {
+        if (snap_family(p.name) != family) continue;
+        float ph[3], pc[3], pm[3][3];
+        if (!worldmodels_extent(p.name, ph, pc)) continue;
+        rot_matrix(p.rot, pm);
+        for (int a : {0, 2})
+            for (float sg : {1.f, -1.f}) {
+                if (!node_axis(ph, a)) continue;
+                float node[3];
+                box_node(p.pos, pm, ph, pc, a, sg, node);
+                const float r[3] = {node[0] - pose.pos[0], node[1] - pose.pos[1], node[2] - pose.pos[2]};
+                const float depth = dot3(r, pose.fwd);
+                if (depth < 1.f || depth > kRayRange) continue;
+                float off2 = 0;
+                for (int k = 0; k < 3; ++k) off2 += (r[k] - pose.fwd[k] * depth) * (r[k] - pose.fwd[k] * depth);
+                const float reach = std::max(0.6f, depth * 0.035f);
+                if (off2 > reach * reach) continue;
+                const float score = std::sqrt(off2) / depth;
+                if (score >= best) continue;
+                // the held piece's side most nearly facing that one
+                int b = -1;
+                float tb = 1, most = 1e9f;
+                for (int ax : {0, 2})
+                    for (float tg : {1.f, -1.f}) {
+                        if (!node_axis(hh, ax)) continue;
+                        const float f = sg * tg * dot3(pm[a], hm[ax]);
+                        if (f < most) most = f, b = ax, tb = tg;
+                    }
+                if (b < 0) continue;
+                const float zero[3] = {};
+                float mine[3], at[3];
+                box_node(zero, hm, hh, hc, b, tb, mine);
+                for (int k = 0; k < 3; ++k) at[k] = node[k] - mine[k];
+                bool taken = false;   // a seam between two pieces: the place is another piece's already (or half of it)
+                const float clear = std::min(hh[0], hh[2]);
+                for (const PropPose& q : poses)
+                    if (snap_family(q.name) == family && std::hypot(q.pos[0] - at[0], q.pos[2] - at[2]) < clear && std::fabs(q.pos[1] - at[1]) < 2.f)
+                        taken = true;
+                if (taken) continue;
+                std::memcpy(out_pos, at, sizeof at);
+                best = score, found = true;
+            }
+    }
+    return found;
+}
+bool snap_to_aimed(const std::string& name, const float rot[3], float out_pos[3]) {
+    Pose pose;
+    {
+        std::scoped_lock lk{g_mu};
+        pose = g_pose;
+    }
+    return snap_aimed_ray(name, rot, pose, out_pos);
 }
 
 // The held parts where they'd go now (the cursor, snapped), or none without the ground.
@@ -774,14 +906,52 @@ std::vector<GhostPart> held_now(const Cursor& cur) {
     std::vector<GhostPart> parts = held_parts_at(e.held, at);
     float ext[3], ctr[3];
     if (e.nodes && parts.size() == 1 && snappable(parts[0].name) && worldmodels_extent(parts[0].name, ext, ctr)) {
-        attach_box(parts[0].name, cur.pos, parts[0].rot, parts[0].pos, parts[0].rot);   // a world model: its nodes, or as it is
+        // a world model: its nodes (level with the other piece; what the triggers have changed since it was picked up or
+        // cloned on top: it still goes up and down, and a clone snaps level, as its original), or as it is
+        if (snap_to_aimed(parts[0].name, parts[0].rot, parts[0].pos) ||
+            attach_box(parts[0].name, parts[0].pos, parts[0].rot, parts[0].pos, parts[0].rot))
+            parts[0].pos[1] += e.held.height - e.held.picked;
+        return parts;
+    }
+    // a group: its snapping piece nearest the crosshair snaps as one would, and the rest of the group goes with it, but
+    // only moved, never turned: it snaps when it's lined up with the other piece already (the way it's turned, as the
+    // player has it, within a few degrees). Turned by snapping as a single piece is (squared to the other, its slope
+    // taken), a group flipped between pieces and quarter turns as it was turned or moved.
+    if (e.nodes && parts.size() > 1) {
+        int lead = -1;
+        float best = 1e9f;
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (!snappable(parts[i].name) || !worldmodels_extent(parts[i].name, ext, ctr)) continue;
+            const float d = std::hypot(parts[i].pos[0] - cur.pos[0], parts[i].pos[2] - cur.pos[2]);
+            if (d < best) best = d, lead = static_cast<int>(i);
+        }
+        if (lead >= 0) {
+            const GhostPart was = parts[static_cast<size_t>(lead)];
+            GhostPart now       = was;
+            if (attach_box(was.name, was.pos, was.rot, now.pos, now.rot)) {
+                now.pos[1] += e.held.height - e.held.picked;
+                float from[3][3], to[3][3];
+                rot_matrix(was.rot, from);
+                rot_matrix(now.rot, to);
+                bool lined_up = true;
+                for (int i = 0; i < 3; ++i) lined_up = lined_up && dot3(from[i], to[i]) > 0.999f;   // within about 2.5 degrees
+                if (!lined_up) return parts;
+                for (GhostPart& g : parts) {
+                    const float rel[3] = {g.pos[0] - was.pos[0], g.pos[1] - was.pos[1], g.pos[2] - was.pos[2]};
+                    float moved[3];
+                    turn_by(from, to, rel, moved);
+                    for (int k = 0; k < 3; ++k) g.pos[k] = now.pos[k] + moved[k];
+                    turn_rot(from, to, g.rot);
+                }
+            }
+        }
         return parts;
     }
     if (e.nodes && parts.size() == 1 && snappable(parts[0].name)) {
         float p[3] = {cur.pos[0], cur.pos[1], cur.pos[2]}, yaw = parts[0].rot[0];
         if (attach(parts[0].name, p, &yaw)) {
             std::memcpy(parts[0].pos, p, sizeof p);
-            parts[0].pos[1] += 0.0f;
+            parts[0].pos[1] += e.held.height - e.held.picked;   // level with the other piece, and the triggers' change
             parts[0].rot[0] = yaw;
         }
     }
@@ -1052,7 +1222,8 @@ const char* const kOptDesc[ui::kListRows] = {
     "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera "
     "rotates, whereas in Free Cam mode you control the camera directly in first-person.",
     "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed "
-    "for greater precision when placing objects, and Fast speed for travelling over large distances.",
+    "for greater precision when placing objects, and Fast speed for travelling over large distances. Turbo flies much faster "
+    "still, for big builds, with objects rotating as at Fast.",
     "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to "
     "disable the automatic snapping behaviour.",
     "Select a time of day to preview within the Blueprint Builder.",
@@ -1066,7 +1237,7 @@ std::string opt_value(int row) {
         case 0: return e.step_rot ? "ON" : "OFF";
         case 1: return std::to_string(e.step);
         case 2: return g_orbit.load() ? "ORBIT CAM" : "FREE CAM";
-        case 3: return e.speed == 0 ? "SLOW" : e.speed == 1 ? "MEDIUM" : "FAST";
+        case 3: return e.speed == 0 ? "SLOW" : e.speed == 1 ? "MEDIUM" : e.speed == 2 ? "FAST" : "TURBO";
         case 4: return e.nodes ? "ON" : "OFF";
         case 5: {
             std::string s = env_tod_name(e.tod);
@@ -1089,7 +1260,7 @@ void options_change(int row, int dir) {
         case 0: e.step_rot = !e.step_rot; break;
         case 1: e.step = std::clamp(e.step + dir * 5, 5, 90); break;
         case 2: set_orbit(!g_orbit.load()); break;
-        case 3: e.speed = std::clamp(e.speed + dir, 0, 2); break;
+        case 3: e.speed = std::clamp(e.speed + dir, 0, 3); break;
         case 4: e.nodes = !e.nodes; break;
         case 5:
             e.tod = (e.tod + kTodChoices + dir) % kTodChoices;
@@ -1190,7 +1361,9 @@ void library_frame(uint16_t press, uint16_t held) {
         // its picture (rendered from the prop's model: art.cpp), or its name alone
         std::string atlas;
         int col = 0, row = 0;
-        const bool pic = have && art_prop_cell(items[static_cast<size_t>(k)], &atlas, &col, &row);
+        bool pic = have && art_prop_cell(items[static_cast<size_t>(k)], &atlas, &col, &row);
+        if (have && !pic && is_prefab(items[static_cast<size_t>(k)]))   // a prefab: its photo (pictures.cpp's sheet)
+            pic = pictures_prefab_cell(items[static_cast<size_t>(k)].substr(std::strlen(kPrefab)), &atlas, &col, &row);
         if (pic) {
             ui::set_t(ui::tTilePic0 + i, atlas);
             ui::set_n(ui::nTileCellX0 + i, -col * kCellW * ui::kTilePicScale);
@@ -1255,10 +1428,10 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
             }
         };
         turn(0, kLeft, kRight);
-        if (single) turn(1, kDown, kUp), turn(2, kLB, kRB);
+        turn(1, kDown, kUp), turn(2, kLB, kRB);   // a group pitches and rolls as one (held_parts_at)
         if (press & kR3) {   // straight: one object facing the view's way, a group as it was
             h.turn[0] = single ? wrap360(view_yaw_deg() - h.parts[0].rot[0]) : 0.f;
-            h.turn[1] = h.turn[2] = 0, h.height = 0;
+            h.turn[1] = h.turn[2] = 0, h.height = 0, h.picked = 0;
         }
         if (press & kA) place_held(cur);
         else if (press & kX) toggle_smash(e.held);
@@ -1305,6 +1478,13 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
         } else if (cur.hover >= 0 && !selected(cur.hover)) {
             if (e.sel.size() < kMaxSelected) e.sel.push_back(cur.hover);
             else ui::toast("That's the most props a selection can have");
+        } else if (cur.hover >= 0) {   // one of the selection: the whole selection picked up, to move (A puts it down, B back)
+            const std::vector<int> which = e.sel;
+            e.sphere      = 0;
+            e.select_mode = false;   // holding is creation mode (FH5)
+            hold_props(which, true, cur.hit ? cur.pos[1] : -1e9f);
+            logf("editor: the selection (%zu) picked up to move", which.size());
+            return;
         }
         e.sphere = 0;
     }
@@ -1448,6 +1628,21 @@ void draw(const Pose& pose) {
     ui::set_t(ui::tSel, std::to_string(e.sel.size()) + "/" + std::to_string(kMaxSelected));
     ui::set_n(ui::nCard, e.held.on ? 1.f : 0.f);
     if (e.held.on) ui::set_t(ui::tCard, card_for(e.held)), ui::set_t(ui::tCardSmash, smash_text(e.held));
+    {   // the card's picture: the library tile's (a prefab's photo, a prop's or model's picture)
+        std::string sheet;
+        int col = 0, row = 0;
+        bool pic = false;
+        if (e.held.on && e.screen != Screen::Library) {
+            const std::string& it = e.held.item;
+            if (!it.empty() && is_prefab(it)) pic = pictures_prefab_cell(it.substr(std::strlen(kPrefab)), &sheet, &col, &row);
+            else if (e.held.parts.size() == 1) pic = art_prop_cell(e.held.parts[0].name, &sheet, &col, &row);
+        }
+        if (pic) {
+            ui::set_t(ui::tCardPic, sheet);
+            ui::set_n(ui::nCardCellX, -col * kCellW * ui::kTilePicScale), ui::set_n(ui::nCardCellY, -row * kCellH * ui::kTilePicScale);
+        }
+        ui::set_n(ui::nCardPic, pic ? 1.f : 0.f);
+    }
     const bool hover = cur.hover >= 0 && !e.held.on;
     ui::set_shown(ui::nHand, ui::nNoHand, hover);
     {   // its name under the crosshair, so it's clear which one A, X or Y takes
@@ -1491,7 +1686,8 @@ void draw(const Pose& pose) {
     }
     // the selected objects' outlines, as FH5's green ones: the nearest the crosshair first, while the bars and triangles
     // last; a marker for the rest
-    ui::set_n(ui::nSelHi, world ? 1.f : 0.f);
+    const bool nodes_on = world && e.held.on && e.nodes;   // the held object's nodes take the outlines' slots
+    ui::set_n(ui::nSelHi, world && !nodes_on ? 1.f : 0.f);
     if (world) ui::set_n(ui::nOutline, 0);   // the route outline's slots are the outlines' here
     std::vector<int> outlined;
     {
@@ -1502,7 +1698,7 @@ void draw(const Pose& pose) {
         };
         std::vector<Shape> shapes;
         for (const int i : e.sel) {
-            if (!world || i < 0 || static_cast<size_t>(i) >= poses.size() || !(fov > 0.01f)) continue;
+            if (!world || nodes_on || i < 0 || static_cast<size_t>(i) >= poses.size() || !(fov > 0.01f)) continue;
             Shape s{i, screen_hull(pose, fov, poses[static_cast<size_t>(i)]), 0};
             if (s.h.empty()) continue;
             float cx = 0, cy = 0;
@@ -1522,12 +1718,61 @@ void draw(const Pose& pose) {
                 for (int j = 1; j + 1 < n; ++j) hi_tri(tris++, h[0], h[static_cast<size_t>(j)], h[static_cast<size_t>(j + 1)]);
             outlined.push_back(s.i);
         }
+        if (nodes_on) edges = ui::kHiEdges, tris = ui::kHiTris;   // the slots are the nodes' (below)
         for (; edges < ui::kHiEdges; ++edges) ui::set_n(ui::hi_edge_n(edges) + 2, 0);
         // the rest off screen, small: a triangle drawn at no size at all isn't drawn again when it's given one
         for (; tris < ui::kHiTris; ++tris) {
             const int n = ui::hi_tri_n(tris);
             ui::set_n_fine(n + 1, 0.01f), ui::set_n_fine(n + 2, 0.01f), ui::set_n(n + 4, -500), ui::set_n(n + 5, -500);
         }
+    }
+    // FH5's spheres on the snapping points while holding a piece that snaps: its own attachment nodes (where it is now)
+    // and those of the pieces near the crosshair it could go against (box_node: the middle of each side's top edge), the
+    // nearest the camera first
+    {
+        int shown = 0;
+        if (nodes_on && fov > 0.01f) {
+            struct Node {
+                float w[3];
+                float d;
+            };
+            std::vector<Node> nodes;
+            auto add_box = [&](const std::string& name, const float pos[3], const float rot[3]) {
+                float h[3], c[3], m3[3][3];
+                if (!worldmodels_extent(name, h, c)) return;
+                rot_matrix(rot, m3);
+                for (int a : {0, 2})
+                    for (float s : {1.f, -1.f}) {
+                        if (!node_axis(h, a)) continue;   // a thin piece: its ends only
+                        Node n{};
+                        box_node(pos, m3, h, c, a, s, n.w);
+                        float dd = 0;
+                        for (int k = 0; k < 3; ++k) dd += (n.w[k] - pose.pos[k]) * (n.w[k] - pose.pos[k]);
+                        n.d = std::sqrt(dd);
+                        nodes.push_back(n);
+                    }
+            };
+            const std::vector<GhostPart> held = held_now(cur);
+            bool any = false;
+            for (const GhostPart& g : held)
+                if (snappable(g.name)) add_box(g.name, g.pos, g.rot), any = true;
+            if (any && !held.empty())
+                for (const PropPose& p : poses) {
+                    const float dx = p.pos[0] - cur.pos[0], dz = p.pos[2] - cur.pos[2];
+                    if (dx * dx + dz * dz < 40.f * 40.f && snappable(p.name) && snap_family(p.name) == snap_family(held[0].name)) add_box(p.name, p.pos, p.rot);
+                }
+            std::sort(nodes.begin(), nodes.end(), [](const Node& a, const Node& b) { return a.d < b.d; });
+            for (const Node& n : nodes) {
+                if (shown >= ui::kNodes) break;
+                float x, y;
+                if (n.d < 0.5f || !project(pose, fov, n.w, &x, &y)) continue;
+                ui::set_n(ui::node_n(shown, 0), x - 14), ui::set_n(ui::node_n(shown, 1), y - 14);
+                ++shown;
+            }
+        }
+        if (nodes_on)
+            for (int k = shown; k < ui::kNodes; ++k) ui::set_n(ui::node_n(k, 0), -500), ui::set_n(ui::node_n(k, 1), -500);
+        ui::set_n(ui::nNodes, nodes_on && shown ? 1.f : 0.f);
     }
     int m = 0;
     for (size_t k = 0; k < e.sel.size() && m < ui::kMarks; ++k) {
@@ -1546,9 +1791,11 @@ void draw(const Pose& pose) {
         float d = 0;
         for (int k = 0; k < 3; ++k) d += (cur.pos[k] - pose.pos[k]) * (cur.pos[k] - pose.pos[k]);
         d    = std::max(1.f, std::sqrt(d));
-        ring = e.sphere / d * (540.f / std::tan(fov * 0.5f)) * 2.f / 200.f;
+        ring = std::min(14.f, e.sphere / d * (540.f / std::tan(fov * 0.5f)) * 2.f / 200.f);   // past the screen: it fills it
     }
-    ui::set_n(ui::nSphere, ring);
+    // never 0: a scale of 0 isn't drawn again when it's given a size (as the outlines' triangles); 0.01 is a dot under
+    // the crosshair's
+    ui::set_n_fine(ui::nSphere, std::max(0.01f, ring));
     // the tips: the library's until something's placed; cloning just after placing, with it under the crosshair
     const bool just_placed = !e.last_placed.empty() && cur.hover >= 0 &&
                              std::find(e.last_placed.begin(), e.last_placed.end(), cur.hover) != e.last_placed.end() &&
@@ -1562,10 +1809,11 @@ void draw(const Pose& pose) {
     ui::set_n(ui::nCamMode, world ? 1.f : 0.f);
     if (!world) return;
     if (e.held.on) {
-        if (e.held.parts.size() == 1) ui::set_help({ui::hPlace, ui::hBack, ui::hMoreOptions, ui::hHeight, ui::hRotate, ui::hPitch, ui::hRoll, ui::hReset});
-        else ui::set_help({ui::hPlace, ui::hBack, ui::hMoreOptions, ui::hHeight, ui::hRotate, ui::hReset});
+        ui::set_help({ui::hPlace, ui::hBack, ui::hMoreOptions, ui::hHeight, ui::hRotate, ui::hPitch, ui::hRoll, ui::hReset});
     } else if (e.select_mode) {
         if (e.sel.empty()) ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hCreationMode, ui::hExit, ui::hAdd, ui::hSphere, ui::hRemove});
+        else if (hover && selected(cur.hover))   // A picks the selection up to move it (the bar has no "Move Selection")
+            ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hCreationMode, ui::hExit, ui::hEdit, ui::hSphere, ui::hRemove, ui::hSavePrefab});
         else ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hCreationMode, ui::hExit, ui::hAdd, ui::hSphere, ui::hRemove, ui::hSavePrefab});
     } else if (hover) {
         ui::set_help({ui::hLibrary, ui::hMoreOptions, ui::hSelectionMode, ui::hExit, ui::hEdit, ui::hDelete, ui::hClone});
@@ -1576,10 +1824,7 @@ void draw(const Pose& pose) {
 
 // What's held, at the crosshair (world_ghosts), or nothing. The game counts its model's triangles in the world's
 // collision, so the cursor's rays pass through the spheres round it (g_skip) or they'd climb it.
-struct Sphere {
-    float c[3], r;
-    float base;   // its foot: the ground under it isn't skipped
-};
+bool g_last_hit_ours = false;   // (testing) the last ray hit one of EventLab's own pieces' triangles
 std::mutex g_skip_mu;
 std::vector<Sphere> g_skip;
 void ghost() {
@@ -1589,10 +1834,36 @@ void ghost() {
         cur = g_cursor;
     }
     std::vector<GhostPart> parts = g_edit.screen == Screen::Photo ? std::vector<GhostPart>{} : held_now(cur);
+    if (!parts.empty() && cur.hit) {   // (testing) a held object far from the crosshair's point: the facts, once a second
+        const float dx = parts[0].pos[0] - cur.pos[0], dz = parts[0].pos[2] - cur.pos[2];
+        static DWORD told = 0;
+        if (dx * dx + dz * dz > 5.f * 5.f && GetTickCount() - told > 1000) {
+            told = GetTickCount();
+            Pose p;
+            {
+                std::scoped_lock lk{g_mu};
+                p = g_pose;
+            }
+            float ext[3] = {}, ctr[3] = {};
+            worldmodels_extent(parts[0].name, ext, ctr);
+            logf("editor: (testing) held %s at (%.1f, %.1f, %.1f), the crosshair's point (%.1f, %.1f, %.1f) on %s; camera (%.1f, %.1f, %.1f) "
+                 "looking (%.2f, %.2f, %.2f); box half (%.1f, %.1f, %.1f) centre (%.1f, %.1f, %.1f); held height %.1f picked %.1f, nodes %s",
+                 parts[0].name.c_str(), parts[0].pos[0], parts[0].pos[1], parts[0].pos[2], cur.pos[0], cur.pos[1], cur.pos[2],
+                 g_last_hit_ours ? "an EventLab piece" : "the world", p.pos[0], p.pos[1], p.pos[2], p.fwd[0], p.fwd[1], p.fwd[2], ext[0], ext[1],
+                 ext[2], ctr[0], ctr[1], ctr[2], g_edit.held.height, g_edit.held.picked, g_edit.nodes ? "on" : "off");
+        }
+    }
     std::vector<Sphere> skip;
     for (const GhostPart& g : parts) {
-        const float r = std::clamp(world_prop_radius(g.name), 0.5f, 30.f) * 1.25f + 0.5f;
-        skip.push_back({{g.pos[0], g.pos[1], g.pos[2]}, r, g.pos[1] + 0.15f});
+        // a world model's copy has no collision of its own the ray could climb (its stand-in body is a 0.24 m runway
+        // light at its origin): only that is skipped. A sphere as big as the model let the ray through a sloping ramp
+        // under it to the ground behind, the object went there, the ramp counted again, and it came back: held
+        // barriers flicked between the crosshair and the field below the ramp.
+        const float r = is_world_model(g.name) ? 0.6f : std::clamp(world_prop_radius(g.name), 0.5f, 30.f) * 1.25f + 0.5f;
+        // its foot: no lower than the ground the crosshair's on (an object lowered into it with LT, the ground through it
+        // was let through too, and the object flicked between there and what was behind)
+        const float base = cur.hit ? std::max(g.pos[1], cur.pos[1]) : g.pos[1];
+        skip.push_back({{g.pos[0], g.pos[1], g.pos[2]}, r, base + 0.15f});
     }
     {
         std::scoped_lock lk{g_skip_mu};
@@ -1706,7 +1977,7 @@ void frame(void* camera, float dt) {
     const float level[3] = {sy, 0, cy};
     if (g_orbit.load() && !photo) {
         // ORBIT CAM: the left stick moves the pivot over the ground, the triggers bring the camera nearer or further
-        const float move = kSpeed * spd * std::max(0.5f, f.dist / 20.f);
+        const float move = kSpeed * spd * kFlyBoost[e.speed] * std::max(0.5f, f.dist / 20.f);
         for (int i = 0; i < 3; ++i) {
             const float want = (level[i] * mf + right[i] * mr) * move;
             f.vel[i] += (want - f.vel[i]) * ease;
@@ -1717,12 +1988,12 @@ void frame(void* camera, float dt) {
         if (g > -1e8f) f.pivot[1] += (g - f.pivot[1]) * clampf(dt * 8, 0, 1);
         const double off[3] = {f.pivot[0] - f.anchor[0], f.pivot[1] - f.anchor[1], f.pivot[2] - f.anchor[2]};
         const double dd     = std::sqrt(off[0] * off[0] + off[2] * off[2]);
-        if (dd > kRange - 40)
-            for (int i : {0, 2}) f.pivot[i] = f.anchor[i] + off[i] * ((kRange - 40) / dd);
+        if (dd > g_range.load() - 40)
+            for (int i : {0, 2}) f.pivot[i] = f.anchor[i] + off[i] * ((g_range.load() - 40) / dd);
         for (int i = 0; i < 3; ++i) f.pos[i] = f.pivot[i] - fwd[i] * f.dist;
         for (int i = 0; i < 3; ++i) g_pivot_query[i] = f.pivot[i];
     } else {
-        const float speed = kSpeed * spd;
+        const float speed = kSpeed * spd * kFlyBoost[e.speed];
         for (int i = 0; i < 3; ++i) {
             const float want = (level[i] * mf + right[i] * mr + (i == 1 ? trig : 0)) * speed;
             f.vel[i] += (want - f.vel[i]) * ease;
@@ -1731,8 +2002,8 @@ void frame(void* camera, float dt) {
     }
     const double off[3] = {f.pos[0] - f.anchor[0], f.pos[1] - f.anchor[1], f.pos[2] - f.anchor[2]};
     const double d      = std::sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]);
-    if (d > kRange)
-        for (int i = 0; i < 3; ++i) f.pos[i] = f.anchor[i] + off[i] * (kRange / d), f.vel[i] = 0;
+    if (d > g_range.load())
+        for (int i = 0; i < 3; ++i) f.pos[i] = f.anchor[i] + off[i] * (g_range.load() / d), f.vel[i] = 0;
     // never under the ground (the world's thread finds it under the camera)
     const float floor = g_floor.load();
     if (floor > -1e8f && f.pos[1] < floor + kMinHeight) {
@@ -1959,7 +2230,7 @@ uintptr_t d_input(void* inputs, float dt) {
 int d_polys(void* world, const float* box, int max, uint8_t** tris, uint8_t** verts, uint8_t flags) {
     g_coll_world.store(world, std::memory_order_relaxed);
     const int n = o_polys(world, box, max, tris, verts, flags);
-    return n < 0 ? n : worldmodels_polys(box, max, tris, verts, n, __builtin_return_address(0));   // EventLab's own triangles
+    return n < 0 ? n : worldmodels_polys(box, max, tris, verts, n, __builtin_return_address(0), flags);   // EventLab's own triangles
 }
 
 // ---- the cursor: a ray through the world's triangles (the world's thread) ----------------------------------
@@ -1972,8 +2243,14 @@ float ray_segment(void* world, const float o[3], const float d[3], float t0, flo
     for (int k = 0; k < 3; ++k) a[k] = o[k] + d[k] * t0, b[k] = o[k] + d[k] * t1;
     alignas(16) float box[8] = {std::min(a[0], b[0]) - 0.25f, std::min(a[1], b[1]) - 0.25f, std::min(a[2], b[2]) - 0.25f, 0,
                                 std::max(a[0], b[0]) + 0.25f, std::max(a[1], b[1]) + 0.25f, std::max(a[2], b[2]) + 0.25f, 0};
-    const int n = o_polys(world, box, 1024, g_tris, g_verts, 0);
+    // the world's triangles and EventLab's own pieces' (worldmodels_polys, as the game's own queries get them in d_polys:
+    // without them the crosshair went through EventLab's ramps and roads to the ground under them, and a held object
+    // went there)
+    int n = o_polys(world, box, 1024, g_tris, g_verts, 0);
+    const int n_world = n;
+    if (n >= 0) n = worldmodels_polys(box, 1024, g_tris, g_verts, n, nullptr);
     float best  = -1;
+    int best_i  = -1;
     for (int i = 0; i < n && i < 1024; ++i) {
         const uint8_t* tri = g_tris[i];
         const float* v     = reinterpret_cast<const float*>(g_verts[i]);
@@ -2001,9 +2278,29 @@ float ray_segment(void* world, const float o[3], const float d[3], float t0, flo
             for (int k = 0; k < 3; ++k) d2 += (o[k] + d[k] * t - sp.c[k]) * (o[k] + d[k] * t - sp.c[k]);
             if (d2 < sp.r * sp.r && o[1] + d[1] * t > sp.base) skipped = true;
         }
-        if (!skipped) best = t;
+        if (!skipped) best = t, best_i = i;
     }
+    if (best >= 0) g_last_hit_ours = best_i >= n_world;
     return best;
+}
+
+// (testing, "raytest x z") the cursor's ray straight down from 40 m over (x, z): where it stops, with and without
+// EventLab's own pieces' triangles
+std::string raytest_impl(float x, float z, float top) {
+    void* world = g_coll_world.load();
+    if (!world || !o_polys) return "no collision world yet";
+    const float o[3] = {x, top, z}, d[3] = {0, -1, 0};
+    char b[200];
+    // with: as the cursor does now
+    float with = -1;
+    for (float t0 = 0; t0 < 80 && with < 0; t0 += 10) with = ray_segment(world, o, d, t0, t0 + 10, {}), with = with >= 0 ? with : -1;
+    // without: the world's alone
+    alignas(16) float box[8] = {x - 0.25f, top - 80, z - 0.25f, 0, x + 0.25f, top, z + 0.25f, 0};
+    const int n = o_polys(world, box, 1024, g_tris, g_verts, 0);
+    float lowest_ours = 1e9f;
+    (void)lowest_ours;
+    std::snprintf(b, sizeof b, "ray down at (%.1f, %.1f): stops at y %.2f (the world alone has %d triangles under it)", x, z, with >= 0 ? top - with : -999.f, n);
+    return b;
 }
 
 void cursor_frame(void*) {
@@ -2027,6 +2324,12 @@ void cursor_frame(void*) {
                 for (int k = 0; k < 3; ++k) cur.pos[k] = pose.pos[k] + pose.fwd[k] * t;
                 cur.hit = true;
                 hit_t   = t;
+                if (!skip.empty()) {   // the held object's skip let the ray past something: said once a second (to check)
+                    const float t_all = ray_segment(world, pose.pos, pose.fwd, t0, std::min(t0 + 10, kRayRange), {});
+                    static DWORD told = 0;
+                    if (t_all >= 0 && t - t_all > 2.f && GetTickCount() - told > 1000)
+                        told = GetTickCount(), logf("editor: the held object's skip let the aim through %.1f m further", t - t_all);
+                }
                 break;
             }
         }
@@ -2122,6 +2425,11 @@ void editor_init_hud() {
         layer.lease_ms = 3000;
         if (g_hud->add_hud_layer(g_mod, &layer)) {
             static const std::string xaml = ui::xaml();
+            {   // its bindings: the platform leaves a canvas with more than 1024 out of the page altogether
+                size_t b = 0;
+                for (size_t at = xaml.find("{Binding"); at != std::string::npos; at = xaml.find("{Binding", at + 1)) ++b;
+                logf("editor: the canvas has %zu bindings (at most 1024)", b);
+            }
             FH2HudCanvas canvas{};
             canvas.size     = sizeof canvas;
             canvas.xaml     = xaml.c_str();
@@ -2204,6 +2512,14 @@ void editor_select_item(const std::string& item) {
 const FH2HudInterface* editor_hud() { return g_hud_ok ? g_hud : nullptr; }
 void editor_hold_input(bool on) { g_hold = on; }
 
+bool editor_camera(float out[3]) {
+    if (!editor_is_on()) return false;
+    std::scoped_lock lk{g_mu};
+    if (!g_pose.valid) return false;
+    for (int k = 0; k < 3; ++k) out[k] = g_pose.pos[k];
+    return true;
+}
+void editor_set_range(double m) { g_range = m; }
 bool editor_is_on() { return g_on.load() || g_want.load() != nullptr; }
 bool editor_hud_on_screen() { return g_hud_ok && g_hud && (g_hud->hud_status(g_mod) & FH2_HUD_ON_SCREEN) != 0; }
 bool editor_screens_ok() { return g_hud_ok && g_hud && (g_hud->hud_status(g_mod) & FH2_HUD_AVAILABLE) != 0; }
@@ -2285,9 +2601,66 @@ void editor_toggle() {
     if (g_hooked.load()) g_toggle = true;
 }
 
+// The world loads around the player's car: the editor's camera flown further than ~400 m from it saw haze, nothing
+// drawn. The game's own streaming focus moves that: SetStreamingFocus 0xF92360(player, const float pos[4]) (the
+// player's +0x430, told to its streamer at +0x358, vtable +0x270), as its fast travel loads the destination before
+// moving the car (game+0x960824); 0xF922F0(player) gives it back to the car. While the camera's over 250 m from the car
+// the focus follows it (set again once it's moved 40 m); back near the car, or the editor off, it's the car's again.
+constexpr uintptr_t kSetFocus = 0xF92360, kClearFocus = 0xF922F0;
+struct FocusCall {
+    const float* at;   // null: back to the car
+};
+// the two functions' first bytes, checked once before either is called (another game build: never called)
+bool focus_code_ok() {
+    static const int ok = [] {
+        static const uint8_t set[] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0xC5, 0xF8, 0x28, 0x02, 0x48, 0x8B, 0xD9};
+        static const uint8_t clr[] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x8B, 0x89, 0x58, 0x03, 0x00, 0x00};
+        const bool good = std::memcmp(reinterpret_cast<void*>(g_base + kSetFocus), set, sizeof set) == 0 &&
+                          std::memcmp(reinterpret_cast<void*>(g_base + kClearFocus), clr, sizeof clr) == 0;
+        if (!good) logf("editor: the game's streaming focus code isn't as expected; the world loads around the car only");
+        return good ? 1 : 0;
+    }();
+    return ok != 0;
+}
+void focus_call(void* a) {
+    if (!focus_code_ok()) return;
+    const float* at = static_cast<FocusCall*>(a)->at;
+    void* pm = rd<void*>(reinterpret_cast<void*>(g_base + rva::kPlayerManager));
+    void* player = pm ? reinterpret_cast<void* (*)(void*, int)>(g_base + rva::kLocalPlayer)(pm, 0) : nullptr;
+    if (!player) return;
+    if (at) {
+        alignas(16) float p[4] = {at[0], at[1], at[2], 1};
+        reinterpret_cast<void (*)(void*, const float*)>(g_base + kSetFocus)(player, p);
+    } else {
+        reinterpret_cast<void (*)(void*)>(g_base + kClearFocus)(player);
+    }
+}
+void streaming_focus_frame(bool on) {
+    static bool focused = false;
+    static float last[3] = {};
+    float cam[3], car[3], fwd[3];
+    const bool away = on && editor_camera(cam) && world_car_pose(car, fwd) && std::hypot(cam[0] - car[0], cam[2] - car[2]) > 250.f;
+    if (away) {
+        if (!focused || std::hypot(cam[0] - last[0], cam[2] - last[2]) > 40.f) {
+            FocusCall fc{cam};
+            if (call_guarded(focus_call, &fc)) {
+                if (!focused) logf("editor: the world loads around the camera (%.0f m from the car)", std::hypot(cam[0] - car[0], cam[2] - car[2]));
+                focused = true;
+                std::memcpy(last, cam, sizeof last);
+            }
+        }
+    } else if (focused) {
+        FocusCall fc{nullptr};
+        call_guarded(focus_call, &fc);
+        focused = false;
+        logf("editor: the world loads around the car again");
+    }
+}
+
 void editor_world_frame() {
     static bool was_on = false;
     env_world_frame();
+    streaming_focus_frame(g_on.load() && !g_view_only.load());
     if (!g_on.load()) {
         if (was_on) world_ghosts({});   // the editor's gone: what it held too
         was_on = false;
@@ -2300,6 +2673,28 @@ void editor_world_frame() {
         failed = true;
         logf("editor: the cursor's ray crashed; no cursor until the game restarts");
     }
+}
+
+std::string editor_raytest(float x, float z, float top) { return raytest_impl(x, z, top); }
+
+std::string editor_snaptest(const std::string& name, const float at[3], const float rot[3]) {   // (testing)
+    float pos[3] = {at[0], at[1], at[2]}, r[3] = {rot[0], rot[1], rot[2]};
+    char b[200];
+    if (!attach_box(name, pos, r, pos, r)) std::snprintf(b, sizeof b, "no snap from (%.2f, %.2f, %.2f)", at[0], at[1], at[2]);
+    else std::snprintf(b, sizeof b, "snaps from (%.2f, %.2f, %.2f) to (%.2f, %.2f, %.2f), turned (%.0f, %.0f, %.0f)", at[0], at[1], at[2], pos[0], pos[1], pos[2], r[0], r[1], r[2]);
+    return b;
+}
+
+std::string editor_aimtest(const std::string& name, const float o[3], const float d[3], const float rot[3]) {   // (testing)
+    Pose pose;
+    pose.valid = true;
+    const float l = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    for (int k = 0; k < 3; ++k) pose.pos[k] = o[k], pose.fwd[k] = d[k] / l;
+    float out[3] = {};
+    char b[200];
+    if (snap_aimed_ray(name, rot, pose, out)) std::snprintf(b, sizeof b, "aimed at a sphere: the piece goes to (%.2f, %.2f, %.2f)", out[0], out[1], out[2]);
+    else std::snprintf(b, sizeof b, "no sphere on that line");
+    return b;
 }
 
 } // namespace el

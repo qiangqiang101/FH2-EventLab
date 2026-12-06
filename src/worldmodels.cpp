@@ -31,6 +31,7 @@
 #include "game.hpp"
 #include "layout.hpp"
 #include "world.hpp"
+#include "packs.hpp"
 
 #include <windows.h>
 
@@ -179,6 +180,8 @@ struct DirectLoad {
     int model;
     int result = 0;   // 1 asked for, -1 can't be (no package, or not a model here)
 };
+void piece_info(uint8_t* info, int model);   // below: an add-on piece's slot record
+std::atomic<int> g_swap_model{-1};
 void direct_load(void* a) {
     auto* dl     = static_cast<DirectLoad*>(a);
     uint8_t* tp  = dl->tp;
@@ -194,14 +197,23 @@ void direct_load(void* a) {
         dl->result = 1;
         return;
     }
-    const int e = reinterpret_cast<int (*)(uint8_t*, int)>(g_base + 0x1330940)(tp, m | 0x4000000);
+    // (testing, "wm swap <model>") that model read from its loose file instead of its package: a model resource whose
+    // +0x10 is set is read from game:\Media\tracks\Anthem\patch_bin\Anthemout.NNNNN.modelbin (0x1333410's other branch,
+    // so mediaoverride\tracks\anthem\patch_bin supplies it). Loaded that way it's the same resource and drawn the same
+    // (tested: FH2's own Temporary Road, and an FH3 Hot Wheels loop made by tools/hw_convert)
+    const bool loose = m == g_swap_model.load() || (current_track() == 542 && packs_piece(m));   // an add-on piece (packs.cpp)
+    if (loose) poke<uint8_t>(res, 0x10, 1);
+    int e = reinterpret_cast<int (*)(uint8_t*, int)>(g_base + 0x1330940)(tp, m | 0x4000000);
+    if (loose && (e < 0 || e >= 256)) e = 0;   // a slot no package has: its loose file needs none
     if (e < 0 || e >= 256) {
         logf("wm: world model %d is in none of the track's packages: it can't be loaded on its own", m);
         return;
     }
+    if (loose && current_track() == 542 && packs_piece(m)) piece_info(infos + static_cast<std::ptrdiff_t>(m) * 0x90, m);
     MsString name;
     int mm = m, k = -1, ee = e;
     void* src = reinterpret_cast<void* (*)(uint8_t*, int*, int*, MsString*, int, int*, int)>(g_base + 0x1333410)(tp, &mm, &k, &name, e, &ee, 4);
+    if (loose) logf("wm: model %d read from \"%s\" (entry %d, source %p)", m, name.c_str(), k, src);
     uint8_t* info = infos + static_cast<std::ptrdiff_t>(m) * 0x90;
     void** tvt    = *reinterpret_cast<void***>(tp);
     void* q       = reinterpret_cast<void* (*)(uint8_t*)>(tvt[0x458 / 8])(tp);
@@ -447,6 +459,9 @@ struct Shape {
     bool have_at  = false;
     std::vector<float> v;          // x, y, z
     std::vector<uint32_t> tri;     // a, b, c, surface (the record's word 0)
+    bool solid = false;            // a thin slab made a block (read_shape)
+    bool keep_edges = false;       // "keep_edges": true: no thin edges left out (a Hot Wheels loop's steep track is all
+                                   // short steep triangles, which the plank-edge rule below took for edges)
 };
 std::mutex g_shapes_mu;
 std::map<std::pair<int, int>, std::shared_ptr<const Shape>> g_shapes;   // (track, model)
@@ -503,6 +518,7 @@ std::shared_ptr<const Shape> read_shape(const std::string& path) {
         for (int i = 0; i < 3; ++i) sh->at[i] = static_cast<float>(a[i]);
         sh->have_at = true;
     }
+    sh->keep_edges = s.find("\"keep_edges\": true") != std::string::npos;
     if (numbers_after(s, "verts", &a))
         for (double x : a) sh->v.push_back(static_cast<float>(x));
     if (numbers_after(s, "tris", &a))
@@ -511,6 +527,45 @@ std::shared_ptr<const Shape> read_shape(const std::string& path) {
     sh->tri.resize(sh->tri.size() / 4 * 4);
     for (size_t i = 0; i < sh->tri.size(); i += 4)
         if (sh->tri[i] * 3 >= sh->v.size() || sh->tri[i + 1] * 3 >= sh->v.size() || sh->tri[i + 2] * 3 >= sh->v.size()) return nullptr;
+    // The library's shapes were made from the drawn mesh with its shadow copy: every triangle twice (a Temporary Road's
+    // top added up to twice its area). A collision query only takes so many triangles, so the copies are dropped: the same
+    // three corners (to the millimetre) in the same turning order (its facing kept)
+    {
+        std::map<std::array<int32_t, 9>, int> seen;
+        std::vector<uint32_t> kept;
+        kept.reserve(sh->tri.size());
+        for (size_t i = 0; i < sh->tri.size(); i += 4) {
+            std::array<std::array<int32_t, 3>, 3> c;
+            for (int k = 0; k < 3; ++k)
+                for (int a = 0; a < 3; ++a) c[k][a] = static_cast<int32_t>(std::lround(sh->v[sh->tri[i + k] * 3 + a] * 1000.f));
+            const int first = static_cast<int>(std::min_element(c.begin(), c.end()) - c.begin());   // the same start, turning kept
+            std::array<int32_t, 9> key;
+            for (int k = 0; k < 3; ++k)
+                for (int a = 0; a < 3; ++a) key[k * 3 + a] = c[(first + k) % 3][a];
+            if (seen.emplace(key, 1).second) kept.insert(kept.end(), sh->tri.begin() + static_cast<std::ptrdiff_t>(i), sh->tri.begin() + static_cast<std::ptrdiff_t>(i) + 4);
+        }
+        sh->tri.swap(kept);
+    }
+    // A thin slab (a Temporary Road is 8 cm thick) collides as a solid block with its top, 1 m deep: landing on one
+    // from a jump, the car sank deeper than its thickness in a step and the game pushed it out of the bottom (tested
+    // from the fall records: the car under a ramp slab's surface, then on the ground). 12 triangles, not its 76.
+    if (!sh->keep_edges && !sh->v.empty()) {
+        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+        for (size_t i = 0; i < sh->v.size(); i += 3)
+            for (int a = 0; a < 3; ++a) lo[a] = std::min(lo[a], sh->v[i + a]), hi[a] = std::max(hi[a], sh->v[i + a]);
+        if (hi[1] - lo[1] < 0.3f && hi[0] - lo[0] > 1.f && hi[2] - lo[2] > 1.f) {
+            const uint32_t surf = sh->tri.empty() ? 8 : sh->tri[3];
+            const float y0 = hi[1] - 1.f;
+            sh->v = {lo[0], y0, lo[2], hi[0], y0, lo[2], hi[0], y0, hi[2], lo[0], y0, hi[2],
+                     lo[0], hi[1], lo[2], hi[0], hi[1], lo[2], hi[0], hi[1], hi[2], lo[0], hi[1], hi[2]};
+            // faces turning so (b-a) x (c-a) points out: top up, bottom down, the sides out
+            static const uint32_t f[12][3] = {{4, 7, 6}, {4, 6, 5}, {0, 1, 2}, {0, 2, 3}, {0, 4, 5}, {0, 5, 1},
+                                              {2, 6, 7}, {2, 7, 3}, {3, 7, 4}, {3, 4, 0}, {1, 5, 6}, {1, 6, 2}};
+            sh->tri.clear();
+            for (const auto& t : f) sh->tri.insert(sh->tri.end(), {t[0], t[1], t[2], surf});
+            sh->solid = true;
+        }
+    }
     return sh;
 }
 std::string write_shape(const Shape& sh) {
@@ -581,6 +636,14 @@ void load_catalog() {
         g_catalog[m.model] = m;
     }
     std::fclose(f);
+    // the add-on pieces (packs.cpp): no original anywhere, loaded on their own from their loose files
+    for (const PackPiece& p : packs_pieces()) {
+        CatalogModel m;
+        m.model     = p.slot;
+        m.tab       = p.tab;
+        m.name      = p.name;
+        g_catalog[m.model] = m;
+    }
     logf("wm: %zu world models in the library's catalog", g_catalog.size());
 }
 const CatalogModel* catalog_of(int track, int model) {
@@ -596,11 +659,28 @@ std::shared_ptr<const Shape> shape_of(int track, int model) {
     load_shapes();
     auto it = g_shapes.find({track, model});
     if (it != g_shapes.end()) return it->second;
-    // a catalog model's, read now (and kept, found or not)
-    auto sh = read_shape(eventlab_folder("worldmodels") + "\\" + std::to_string(track) + "-" + std::to_string(model) + ".json");
+    // a catalog model's, read now (and kept, found or not); an add-on piece's from its pack
+    const PackPiece* pp = track == 542 ? packs_piece(model) : nullptr;
+    auto sh = read_shape(pp ? pp->shape : eventlab_folder("worldmodels") + "\\" + std::to_string(track) + "-" + std::to_string(model) + ".json");
     g_shapes[{track, model}] = sh;
     return sh;
 }
+void piece_info(uint8_t* info, int m) {
+    if (auto sh = shape_of(542, m)) {
+        // An add-on piece's slot keeps the record of the model it was (tp+0xFBA8 + m*0x90): its box, the centre at
+        // +0x30 and half sizes at +0x40 (in the record's own axis order: z, y, x, as the Temporary Road's has them
+        // against its shape), and its four detail levels' model numbers at +0x6C..+0x78. A slot's were a 2 cm box and
+        // model 19 for every level: the game took the 100 m piece for a small thing and switched to model 19 (not
+        // loaded: nothing drawn) a short way off. Its own box, and itself at every level.
+        const float centre[3] = {sh->box.centre[2], sh->box.centre[1], sh->box.centre[0]};
+        const float half[3]   = {sh->box.half[2], sh->box.half[1], sh->box.half[0]};
+        poke(info, 0x30, centre);
+        poke(info, 0x40, half);
+        for (int l = 0; l < 4; ++l) poke<int32_t>(info, 0x6C + 4 * l, m);
+        logf("wm: piece %d: its box (%.1f x %.1f x %.1f m) and every detail level its own", m, half[2] * 2, half[1] * 2, half[0] * 2);
+    }
+}
+
 // Where an original of the model stands: its shape's (a copy picked in the world), or its catalog placement's.
 bool original_at(uint8_t* tp, int track, int model, float at[3]) {
     if (auto sh = shape_of(track, model); sh && sh->have_at) {
@@ -645,11 +725,19 @@ struct Built {
         float lo[3], hi[3];
         size_t t0, t1;     // its records
         size_t v0;         // its vertices (vec4) start
+        // a big shape (a Hot Wheels loop has 55000 triangles) has its records sorted into a flat grid (x, z) by their
+        // middles: a query reads the cells its box, grown by the biggest triangle there, meets. Records too big for a
+        // cell come last, [big, t1), and are always read. No grid (cells 0): every record is read.
+        float gx = 0, gz = 0, cell = 0, reach = 0;
+        int nx = 0, nz = 0;
+        std::vector<uint32_t> starts;   // nx * nz + 1, offsets from t0
+        size_t big = 0;
     };
     std::vector<Copy> copies;
     std::vector<Rec> recs;
     std::vector<std::array<float, 4>> verts;
     std::vector<std::array<float, 6>> tri_box;   // each record's own box
+    std::vector<uint8_t> thin;                   // a thin panel's edge: left out of the wheels' ground probes only
 };
 std::shared_ptr<const Built> g_built;   // std::atomic_load / atomic_store
 std::string g_built_sig;
@@ -708,8 +796,9 @@ void rebuild_if_changed() {
         }
         c.t0 = b->recs.size();
         for (size_t i = 0; i < sh->tri.size(); i += 4) {
+            bool is_thin = false;
             // A thin panel's edges (a ramp plank is 11 cm thick), standing on their side and under 20 cm tall in the
-            // model's own space, are left out: the shape is the drawn mesh's, and where pieces lie side by side or end to
+            // model's own space, are marked: left out of the wheels' ground probes (worldmodels_polys). The shape is the drawn mesh's, and where pieces lie side by side or end to
             // end the edge of one is flush with the other's top, and the wheels caught on it (a bump on a flat surface).
             {
                 const float* ma = &sh->v[sh->tri[i] * 3];
@@ -719,10 +808,8 @@ void rebuild_if_changed() {
                 const float mn[3] = {mu[1] * mv[2] - mu[2] * mv[1], mu[2] * mv[0] - mu[0] * mv[2], mu[0] * mv[1] - mu[1] * mv[0]};
                 const float ml    = std::sqrt(dot3(mn, mn));
                 const float tall  = std::max({ma[1], mb[1], mc[1]}) - std::min({ma[1], mb[1], mc[1]});
-                if (ml > 1e-8f && std::fabs(mn[1] / ml) < 0.5f && tall < 0.2f) {
-                    ++thin;
-                    continue;
-                }
+                is_thin = !sh->keep_edges && ml > 1e-8f && std::fabs(mn[1] / ml) < 0.5f && tall < 0.2f;
+                if (is_thin) ++thin;
             }
             Rec r{};
             r.w[0] = sh->tri[i + 3];
@@ -740,13 +827,46 @@ void rebuild_if_changed() {
             std::array<float, 6> tb;
             for (int k = 0; k < 3; ++k) tb[k] = std::min({a[k], q[k], s[k]}) - 0.05f, tb[3 + k] = std::max({a[k], q[k], s[k]}) + 0.05f;
             b->tri_box.push_back(tb);
+            b->thin.push_back(is_thin ? 1 : 0);
         }
         c.t1 = b->recs.size();
-        if (c.t1 > c.t0) b->copies.push_back(c);
+        c.big = c.t1;
+        if (c.t1 - c.t0 > 512) {   // the grid
+            constexpr float kCell = 8.f;
+            c.cell = kCell, c.gx = c.lo[0], c.gz = c.lo[2];
+            c.nx = std::max(1, static_cast<int>((c.hi[0] - c.lo[0]) / kCell) + 1);
+            c.nz = std::max(1, static_cast<int>((c.hi[2] - c.lo[2]) / kCell) + 1);
+            const size_t cells = static_cast<size_t>(c.nx) * c.nz;
+            std::vector<size_t> key(c.t1 - c.t0);
+            for (size_t t = c.t0; t < c.t1; ++t) {
+                const auto& tb = b->tri_box[t];
+                if (tb[3] - tb[0] > kCell || tb[5] - tb[2] > kCell) { key[t - c.t0] = cells; continue; }   // big
+                c.reach = std::max({c.reach, (tb[3] - tb[0]) / 2, (tb[5] - tb[2]) / 2});
+                const int ix = std::clamp(static_cast<int>(((tb[0] + tb[3]) / 2 - c.gx) / kCell), 0, c.nx - 1);
+                const int iz = std::clamp(static_cast<int>(((tb[2] + tb[5]) / 2 - c.gz) / kCell), 0, c.nz - 1);
+                key[t - c.t0] = static_cast<size_t>(iz) * c.nx + ix;
+            }
+            std::vector<size_t> order(key.size());
+            for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+            std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return key[x] < key[y]; });
+            std::vector<Rec> rs(order.size());
+            std::vector<std::array<float, 6>> bs(order.size());
+            std::vector<uint8_t> th(order.size());
+            for (size_t i = 0; i < order.size(); ++i)
+                rs[i] = b->recs[c.t0 + order[i]], bs[i] = b->tri_box[c.t0 + order[i]], th[i] = b->thin[c.t0 + order[i]];
+            std::copy(rs.begin(), rs.end(), b->recs.begin() + c.t0);
+            std::copy(bs.begin(), bs.end(), b->tri_box.begin() + c.t0);
+            std::copy(th.begin(), th.end(), b->thin.begin() + c.t0);
+            c.starts.assign(cells + 1, 0);
+            for (size_t k : key) if (k < cells) ++c.starts[k + 1];
+            for (size_t i = 0; i < cells; ++i) c.starts[i + 1] += c.starts[i];
+            c.big = c.t0 + c.starts[cells];
+        }
+        if (c.t1 > c.t0) b->copies.push_back(std::move(c));
     }
     const size_t n = b->recs.size(), nc = b->copies.size();
     std::atomic_store(&g_built, std::shared_ptr<const Built>(std::move(b)));
-    logf("wm: %zu world model copies collide (%zu triangles; %zu thin edges left out)", nc, n, thin);
+    logf("wm: %zu world model copies collide (%zu triangles; %zu thin edges, left out of the wheels' ground probes)", nc, n, thin);
 }
 
 // ---- picking the world model at a point, and copying its shape --------------------------------------------
@@ -994,18 +1114,117 @@ bool worldmodels_install() {
     return ok;
 }
 
-int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void*) {
+// (testing, "wm coll") the queries that met a copy: how many, how many came full of the world's own triangles already
+// (EventLab's then had no room), how many of ours didn't fit, and the callers, their maxima and flags
+struct CollStats {
+    std::atomic<uint64_t> met{0}, full{0}, cut{0}, given{0}, evicted{0};   // evicted: the game's own, made room for nearer
+    std::mutex mu;
+    std::map<std::pair<void*, int>, uint64_t> callers;   // (caller, max) -> queries
+    float big[3] = {};                                    // the biggest query box met
+    std::map<std::pair<int, uint32_t>, uint64_t> heads;   // (query flags, a game triangle's first 4 bytes) -> seen
+};
+CollStats g_coll;
+int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller, int qflags) {
     const std::shared_ptr<const Built> b = std::atomic_load(&g_built);
     if (!b) return n;
+    const int n_world = n;
+    bool met = false;
+    // the triangles met, all given if they fit; if not (a query takes 200, 512 or 2000, and a Hot Wheels loop's rails are
+    // fine enough to fill 200 in a few metres), the nearest: those given first used to be whichever came first in memory,
+    // so the ones under a wheel could be the ones left out
+    struct Cand {
+        float d2;
+        uint8_t* r;
+        uint8_t* vs;
+    };
+    // a triangle's distance (squared) from the query's middle: to its box, so a big triangle under the car is near;
+    // across only for a tall column (a wheel's ground probe is 2000 m tall)
+    const float qx = (box[0] + box[4]) / 2, qy = (box[1] + box[5]) / 2, qz = (box[2] + box[6]) / 2;
+    const bool tall_query = box[5] - box[1] > 50.f;
+    auto box_d2 = [&](float x0, float y0, float z0, float x1, float y1, float z1) {
+        const float dx = std::max({x0 - qx, 0.f, qx - x1}), dz = std::max({z0 - qz, 0.f, qz - z1});
+        const float dy = tall_query ? 0.f : std::max({y0 - qy, 0.f, qy - y1});
+        return dx * dx + dy * dy + dz * dz;
+    };
+    thread_local std::vector<Cand> cand;
+    cand.clear();
+    // A thin panel's edges (a ramp plank is 11 cm thick; standing on their side, under 20 cm tall) are left out of the
+    // wheels' ground probes, the tall columns (2000 m): where pieces lie side by side or end to end the edge of one is
+    // flush with the other's top, and the wheels caught on it. The car's body still meets them: left out of every query
+    // (as they were), a raised deck could be driven into from the side, the body sliding under it (tested: a 20 m ramp
+    // bridge's deck 0.8 m up)
+    const bool column = box[5] - box[1] > 50.f;
+    int wanted = 0;
     for (const Built::Copy& c : b->copies) {
         if (box[0] > c.hi[0] || box[4] < c.lo[0] || box[1] > c.hi[1] || box[5] < c.lo[1] || box[2] > c.hi[2] || box[6] < c.lo[2]) continue;
+        met = true;
         uint8_t* vs = reinterpret_cast<uint8_t*>(const_cast<float*>(b->verts[c.v0].data()));
-        for (size_t t = c.t0; t < c.t1 && n < max; ++t) {
-            const auto& tb = b->tri_box[t];
-            if (box[0] > tb[3] || box[4] < tb[0] || box[1] > tb[4] || box[5] < tb[1] || box[2] > tb[5] || box[6] < tb[2]) continue;
-            tris[n]  = reinterpret_cast<uint8_t*>(const_cast<Rec*>(&b->recs[t]));
-            verts[n] = vs;
-            ++n;
+        auto scan   = [&](size_t t0, size_t t1) {
+            for (size_t t = t0; t < t1; ++t) {
+                const auto& tb = b->tri_box[t];
+                if (box[0] > tb[3] || box[4] < tb[0] || box[1] > tb[4] || box[5] < tb[1] || box[2] > tb[5] || box[6] < tb[2]) continue;
+                if (column && b->thin[t]) continue;
+                ++wanted;
+                // how far it is from the query's middle (across only, for a tall column: a wheel's ground probe is
+                // 2000 m tall), for choosing when they don't all fit
+                cand.push_back({box_d2(tb[0], tb[1], tb[2], tb[3], tb[4], tb[5]), reinterpret_cast<uint8_t*>(const_cast<Rec*>(&b->recs[t])), vs});
+            }
+        };
+        if (c.nx == 0) {
+            scan(c.t0, c.t1);
+            continue;
+        }
+        const int x0 = std::clamp(static_cast<int>((box[0] - c.reach - c.gx) / c.cell), 0, c.nx - 1);
+        const int x1 = std::clamp(static_cast<int>((box[4] + c.reach - c.gx) / c.cell), 0, c.nx - 1);
+        const int z0 = std::clamp(static_cast<int>((box[2] - c.reach - c.gz) / c.cell), 0, c.nz - 1);
+        const int z1 = std::clamp(static_cast<int>((box[6] + c.reach - c.gz) / c.cell), 0, c.nz - 1);
+        for (int z = z0; z <= z1; ++z) {
+            const size_t row = static_cast<size_t>(z) * c.nx;
+            scan(c.t0 + c.starts[row + x0], c.t0 + c.starts[row + x1 + 1]);   // a row's cells are contiguous
+        }
+        scan(c.big, c.t1);
+    }
+    // Not all fit: the game's own triangles (the query fills the list with them first: the runway alone nearly fills
+    // 200) and EventLab's compete, the nearest kept. Taking only the room left, a slab under the wheels lost to the
+    // runway 3 m below and the car fell through (tested: 10 million of a ramp's triangles left out in a short drive).
+    const size_t room = max > n ? static_cast<size_t>(max - n) : 0;
+    int ours = 0;
+    if (cand.size() > room && max > 0) {
+        for (int i = 0; i < n_world; ++i) {   // the game's: 32-byte records, vertex indexes +4 / +8 / +0xC into vec4s
+            float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+            for (int k = 0; k < 3; ++k) {
+                const uint32_t vi = *reinterpret_cast<const uint32_t*>(tris[i] + 4 + 4 * k);
+                const float* v    = reinterpret_cast<const float*>(verts[i] + static_cast<size_t>(vi) * 16);
+                for (int a = 0; a < 3; ++a) lo[a] = std::min(lo[a], v[a]), hi[a] = std::max(hi[a], v[a]);
+            }
+            cand.push_back({box_d2(lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]), tris[i], verts[i]});
+        }
+        const size_t keep = static_cast<size_t>(max);
+        std::nth_element(cand.begin(), cand.begin() + static_cast<std::ptrdiff_t>(keep), cand.end(), [](const Cand& x, const Cand& y) { return x.d2 < y.d2; });
+        n = 0;
+        const uint8_t* r0 = reinterpret_cast<const uint8_t*>(b->recs.data());
+        const uint8_t* r1 = r0 + b->recs.size() * sizeof(Rec);
+        for (size_t i = 0; i < keep; ++i) {
+            if (cand[i].r >= r0 && cand[i].r < r1) ++ours;
+            tris[n] = cand[i].r, verts[n] = cand[i].vs, ++n;
+        }
+    } else {
+        for (const Cand& c : cand) tris[n] = c.r, verts[n] = c.vs, ++n;
+        ours = static_cast<int>(cand.size());
+    }
+    if (met && caller) {
+        g_coll.met.fetch_add(1, std::memory_order_relaxed);
+        if (n_world >= max) g_coll.full.fetch_add(1, std::memory_order_relaxed);
+        g_coll.given.fetch_add(ours, std::memory_order_relaxed);
+        if (wanted > ours) g_coll.cut.fetch_add(wanted - ours, std::memory_order_relaxed);
+        if (n - ours < n_world) g_coll.evicted.fetch_add(n_world - (n - ours), std::memory_order_relaxed);
+        if (g_coll.mu.try_lock()) {
+            ++g_coll.callers[{caller, max}];
+            for (int i = 0; i < n_world && i < 8; ++i)
+                if (g_coll.heads.size() < 64 || g_coll.heads.count({qflags, *reinterpret_cast<const uint32_t*>(tris[i])}))
+                    ++g_coll.heads[{qflags, *reinterpret_cast<const uint32_t*>(tris[i])}];
+            for (int k = 0; k < 3; ++k) g_coll.big[k] = std::max(g_coll.big[k], box[4 + k] - box[k]);
+            g_coll.mu.unlock();
         }
     }
     return n;
@@ -1094,6 +1313,10 @@ float worldmodels_radius(const std::string& name) {
 
 // Spawning a copy (held or placed) of a model that isn't loaded draws nothing, for good: so it waits, and the model
 // is asked for from its original's zone (the library's models are mostly far from the player).
+// (Not loaded: a model's farther detail levels, the other models in its record at +0x6C..+0x78, the Temporary Road's
+// 7217. Copies are made from a 24 cm stand-in definition, and the game picks the level as for a thing that small: with
+// 7217 loaded, a held Temporary Road showed it, nothing, a few metres off. With only the closest loaded, the game falls
+// back to that one at every distance.)
 bool worldmodels_ready(const std::string& name) {
     int track = 0, model = -1;
     if (!parse_name(name, &track, &model)) return true;
@@ -1101,11 +1324,18 @@ bool worldmodels_ready(const std::string& name) {
     if (!tp || track != current_track()) return false;
     if (model_loaded(tp, model)) return true;
     if (!zone_loading(model)) {
+        const float none[3] = {};
         if (const int zone = listed_zone(model); zone >= 0) {
-            const float none[3] = {};
             want_model(model, none, true, zone);
         } else if (float at[3]; original_at(tp, track, model, at)) {
             want_model(model, at);
+        } else if (track == 542 && packs_piece(model)) {
+            want_model(model, none);   // an add-on piece: loaded on its own (direct_load), from its loose file
+            // its material is the Temporary Road's (tools/hw_convert's template), whose textures the piece's slot doesn't
+            // list: the Temporary Road kept loaded with them, and the models the pack names for the textures its
+            // material uses instead (packs.cpp), or a piece far from any drew black
+            want_model(7216, none);
+            for (int tm : packs_texture_models()) want_model(tm, none);
         }
     }
     return false;
@@ -1187,11 +1417,69 @@ std::string worldmodels_command(const std::string& args) {
     std::snprintf(b, sizeof b, "track %d, presentation %p: %zu render placements, %zu collision placements", current_track(), static_cast<void*>(tp), r.count,
                   c.count);
     std::string log = b;
+    if (args.rfind("swap ", 0) == 0) {   // (testing) wm swap <model>: read it from its loose bin file
+        g_swap_model = std::atoi(args.c_str() + 5);
+        return log + "; model " + std::to_string(g_swap_model.load()) + " is read from its loose file when it's next loaded";
+    }
     if (args.rfind("put ", 0) == 0) {   // wm put <name> x y z [yaw]: a copy at a point (testing)
         char name[64] = {};
         float at[3] = {}, yaw = 0;
         if (std::sscanf(args.c_str() + 4, "%63s %f %f %f %f", name, &at[0], &at[1], &at[2], &yaw) < 4) return "wm put <name> x y z [yaw]";
         return log + (world_place_at(name, at, yaw) ? "; put down" : "; couldn't put it down");
+    }
+    if (args.rfind("unused", 0) == 0) {   // wm unused: models no placement uses and no zone lists (slots for add-on pieces)
+        const Table r = table(tp, 0xFB78);
+        uint8_t* tbl  = peek_or<uint8_t*>(tp, 0xF618, nullptr);
+        uint8_t* end  = peek_or<uint8_t*>(tp, 0xF620, nullptr);
+        const size_t models = tbl && end > tbl ? static_cast<size_t>(end - tbl) / 8 : 0;
+        std::vector<uint32_t> uses(models, 0);
+        for (size_t i = 0; i < r.count; ++i) {
+            const uint32_t m = peek_or<uint32_t>(r.first + i * 0x70, 0x10, 0xFFFFFFFF);
+            if (m < models) ++uses[m];
+        }
+        uint8_t* infos = peek_or<uint8_t*>(tp, 0xFBA8, nullptr);
+        std::vector<int> free;
+        for (size_t m = 0; m < models; ++m) {
+            if (uses[m] || listed_zone(static_cast<int>(m)) >= 0) continue;
+            uint8_t* res = peek_or<uint8_t*>(tbl, static_cast<std::ptrdiff_t>(m) * 8, nullptr);
+            if (!res || peek_or<uint8_t*>(res, 8, nullptr)) continue;   // loaded now: in use somewhere
+            free.push_back(static_cast<int>(m));
+        }
+        std::snprintf(b, sizeof b, "\n%zu models, %zu render placements; %zu used by none and in no zone", models, r.count, free.size());
+        log += b;
+        for (size_t i = 0; i < free.size() && i < 400; ++i) {
+            uint8_t* info = infos ? infos + static_cast<std::ptrdiff_t>(free[i]) * 0x90 : nullptr;
+            const auto tb = peek_or<uint8_t*>(info, 0x50, nullptr), te = peek_or<uint8_t*>(info, 0x58, nullptr);
+            std::snprintf(b, sizeof b, "%s%d/%d", i % 12 ? " " : "\n  ", free[i], tb && te >= tb ? static_cast<int>((te - tb) / 4) : -1);
+            log += b;
+        }
+        return log;
+    }
+    if (args.rfind("coll", 0) == 0) {   // wm coll [reset]: the collision queries that met a copy (testing)
+        if (args.find("reset") != std::string::npos) {
+            g_coll.met = g_coll.full = g_coll.cut = g_coll.given = g_coll.evicted = 0;
+            std::scoped_lock lk{g_coll.mu};
+            g_coll.callers.clear();
+            g_coll.heads.clear();
+            g_coll.big[0] = g_coll.big[1] = g_coll.big[2] = 0;
+            return log + "; counts reset";
+        }
+        std::snprintf(b, sizeof b, "\n%llu queries met a copy; %llu came full already; %llu of ours given, %llu didn't fit, %llu of the game's made room; biggest box %.1f x %.1f x %.1f",
+                      static_cast<unsigned long long>(g_coll.met.load()), static_cast<unsigned long long>(g_coll.full.load()),
+                      static_cast<unsigned long long>(g_coll.given.load()), static_cast<unsigned long long>(g_coll.cut.load()), static_cast<unsigned long long>(g_coll.evicted.load()), g_coll.big[0], g_coll.big[1],
+                      g_coll.big[2]);
+        log += b;
+        std::scoped_lock lk{g_coll.mu};
+        for (const auto& [k, v] : g_coll.heads) {
+            std::snprintf(b, sizeof b, "\n  query flags %02X: game triangle head %08X x%llu", k.first, k.second, static_cast<unsigned long long>(v));
+            log += b;
+        }
+        for (const auto& [k, v] : g_coll.callers) {
+            std::snprintf(b, sizeof b, "\n  caller game+0x%llX max %d: %llu", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(k.first) - g_base), k.second,
+                          static_cast<unsigned long long>(v));
+            log += b;
+        }
+        return log;
     }
     if (args.rfind("res ", 0) == 0) {   // wm res <model>: its resource's state (testing the load on its own)
         const int m  = std::atoi(args.c_str() + 4);
@@ -1214,6 +1502,21 @@ std::string worldmodels_command(const std::string& args) {
         uint8_t* bits = peek_or<uint8_t*>(tp, 0xF738, nullptr);
         std::snprintf(b, sizeof b, "\nqueued bit %d; deque count %zu", bits ? (bits[m >> 3] & (0x80 >> (m & 7))) != 0 : -1, peek_or<size_t>(tp, 0xF698 + 0x20, 0));
         log += b;
+        // (testing) the raw resource, and the renderer's entry the queue's handler (0x13B5E30) uses: *(tp+0x1AA50) + m*0xB8
+        uint8_t* rm = peek_or<uint8_t*>(tp, 0x1AA50, nullptr);
+        if (rm) rm += static_cast<std::ptrdiff_t>(m) * 0xB8;
+        std::snprintf(b, sizeof b, "\nrender entry %p (%s the resource)", static_cast<void*>(rm), rm == res ? "is" : "isn't");
+        log += b;
+        auto dump = [&](const char* what, uint8_t* p, int n) {
+            log += std::string("\n") + what + ":";
+            for (int i = 0; p && i < n; i += 8) {
+                std::snprintf(b, sizeof b, "%s%02x:%016llx", i % 32 ? " " : "\n  ", i, static_cast<unsigned long long>(peek_or<uint64_t>(p, i, 0xDEADDEADDEADDEADull)));
+                log += b;
+            }
+        };
+        dump("res", res, 0xB8);
+        if (rm && rm != res) dump("render entry", rm, 0xB8);
+        dump("res+58", peek_or<uint8_t*>(res, 0x58, nullptr), 0x60);
         return log;
     }
     if (args.rfind("objs", 0) == 0) {   // wm objs [metres]: the world's collidable objects near the player (testing)

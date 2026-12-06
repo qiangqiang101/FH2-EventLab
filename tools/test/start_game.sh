@@ -4,6 +4,12 @@
 cd "$(dirname "$0")/../.."
 LOG=D:/Games/FH2/azimuth-windows/fh2-mods/platform.log
 PS="powershell -NoProfile -ExecutionPolicy Bypass -File"
+# The virtual pad: started here if it isn't running (its presses failed with "connection refused" otherwise, and the game
+# stayed at the title), and left running: stopped, the game the pad started showed CONTROLLER DISCONNECTED and paused.
+# (Only one runs: it's started only when none answers.) Stop it when the testing's done.
+if ! python -c "import socket; socket.create_connection(('127.0.0.1', 47811), timeout=1)" 2>/dev/null; then
+    (python tools/test/pad.py serve > /dev/null 2>&1 &); sleep 3
+fi
 taskkill //IM azimuth.exe //F >/dev/null 2>&1
 for i in $(seq 1 30); do tasklist //FI "IMAGENAME eq azimuth.exe" | grep -qi azimuth || break; sleep 1; done
 sh tools/deploy.sh --platform >/dev/null 2>&1 || { echo "deploy failed"; exit 1; }

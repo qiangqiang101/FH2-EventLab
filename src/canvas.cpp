@@ -170,8 +170,14 @@ std::string builder_top() {
          text("A_Style_FZTextBlock_HudSmall", "#FFFFC21A", T(tSel), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
          "</Grid>";
     // the held object's card
-    x += "<Grid Height=\"150\" Width=\"190\" HorizontalAlignment=\"Right\" Margin=\"0,10,0,0\" Opacity=\"" + N(nCard) + "\">" + box(kStrip) +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCard), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"12,12,12,30\"") +
+    // its picture (the library tile's: a cell of the props' or prefabs' sheet, shrunk) over its name
+    x += "<Grid Height=\"200\" Width=\"190\" HorizontalAlignment=\"Right\" Margin=\"0,10,0,0\" Opacity=\"" + N(nCard) + "\">" + box(kStrip) +
+         "<Viewbox Width=\"120\" Height=\"95\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Top\" Margin=\"0,10,0,0\" Opacity=\"" + N(nCardPic) + "\">"
+         "<Grid Width=\"" + num(192 * kTilePicScale) + "\" Height=\"" + num(152 * kTilePicScale) + "\" ClipToBounds=\"True\">"
+         "<local:FZMaterial ImageSource=\"" + T(tCardPic) + "\" Stretch=\"Fill\" Width=\"" + num(1920 * kTilePicScale) + "\" Height=\"" + num(1824 * kTilePicScale) +
+         "\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><local:FZMaterial.RenderTransform><TranslateTransform X=\"" + N(nCardCellX) +
+         "\" Y=\"" + N(nCardCellY) + "\" /></local:FZMaterial.RenderTransform></local:FZMaterial></Grid></Viewbox>" +
+         text("A_Style_FZTextBlock_HudSmall", kWhite, T(tCard), "TextWrapping=\"Wrap\" TextAlignment=\"Center\" VerticalAlignment=\"Top\" HorizontalAlignment=\"Center\" Margin=\"12,112,12,30\"") +
          text("A_Style_FZTextBlock_HudSmall", "#FFFFFF4B", T(tCardSmash), "TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" Margin=\"6,0,6,8\"") +
          "</Grid></StackPanel>";
     // bottom left, over the help bar: (L3) CAMERA MODE, a toggle
@@ -238,10 +244,24 @@ std::string crosshair() {
     x += "<Path Canvas.Left=\"945\" Canvas.Top=\"522\" Fill=\"#F2FFFFFF\" Opacity=\"" + N(nHand) +
          "\" Data=\"M 4 14 L 4 4 L 6 2 L 8 4 L 8 12 L 9 12 L 9 2 L 11 0 L 13 2 L 13 12 L 14 12 L 14 3 L 16 1 L 18 3 L 18 13 L 19 13 L 19 6 "
          "L 21 4 L 23 6 L 23 22 L 20 29 L 14 32 L 8 31 L 5 27 L 0 19 L 1 16 L 4 17 Z\" />";
-    // the sphere selection
-    x += "<Ellipse Canvas.Left=\"860\" Canvas.Top=\"440\" Width=\"200\" Height=\"200\" Stroke=\"" + std::string(kOrange) +
-         "\" StrokeThickness=\"4\" Fill=\"#22FE5723\" RenderTransformOrigin=\"0.5,0.5\"><Ellipse.RenderTransform><ScaleTransform ScaleX=\"" + N(nSphere) +
-         "\" ScaleY=\"" + N(nSphere) + "\" /></Ellipse.RenderTransform></Ellipse>";
+    // the sphere selection, as FH5's glowing ball: a light see-through body, a bright rim, a wide soft glow inside it
+    // and a highlight up on the left, all scaled together (one ScaleTransform: the canvas's bindings are nearly all used)
+    x += "<Grid Canvas.Left=\"860\" Canvas.Top=\"440\" Width=\"200\" Height=\"200\" RenderTransformOrigin=\"0.5,0.5\"><Grid.RenderTransform>"
+         "<ScaleTransform ScaleX=\"" + N(nSphere) + "\" ScaleY=\"" + N(nSphere) + "\" /></Grid.RenderTransform>"
+         "<Ellipse Width=\"200\" Height=\"200\" Fill=\"#2EBFE6FF\" />"
+         "<Ellipse Width=\"184\" Height=\"184\" Stroke=\"#33FFFFFF\" StrokeThickness=\"14\" />"
+         "<Ellipse Width=\"200\" Height=\"200\" Stroke=\"#E6FFFFFF\" StrokeThickness=\"2.5\" />"
+         "<Ellipse Width=\"70\" Height=\"46\" Fill=\"#26FFFFFF\" Margin=\"36,30,94,124\" /></Grid>";
+    x += "</Canvas>";
+    // the held object's attachment nodes, as FH5's spheres on the snapping points: a white ball with a light top
+    // (placed from its top left)
+    x += "<Canvas Opacity=\"" + N(nNodes) + "\">";
+    for (int i = 0; i < kNodes; ++i)
+        x += "<Grid Width=\"28\" Height=\"28\"><Grid.RenderTransform><TranslateTransform X=\"" + N(node_n(i, 0)) + "\" Y=\"" + N(node_n(i, 1)) +
+             "\" /></Grid.RenderTransform>"
+             "<Ellipse Width=\"28\" Height=\"28\" Fill=\"#B3E8F4FF\" Stroke=\"#FFFFFFFF\" StrokeThickness=\"2\" />"
+             "<Ellipse Width=\"16\" Height=\"16\" Fill=\"#E6FFFFFF\" Margin=\"3,3,9,9\" />"
+             "<Ellipse Width=\"6\" Height=\"6\" Fill=\"#FFFFFFFF\" Margin=\"7,7,15,15\" /></Grid>";
     x += "</Canvas>";
     // the selection's markers (off screen when unused), in a canvas of their own: placed from its top left
     x += "<Canvas>";
@@ -251,17 +271,19 @@ std::string crosshair() {
     return x + "</Canvas>";
 }
 
-// The tips in the middle, as FH5's: big words with the button's picture.
+// The tips in the middle: as FH2 ANNA's prompts ("Press LB to activate Cinematic Camera": the HUD's medium text at 40,
+// in its own colour, the button's picture 40 high between the words), not FH5's big capitals.
 std::string tips() {
     auto tip = [](int n, const char* before, const char* button, const char* after) {
+        const char* colour = "{StaticResource A_Color_HUD_Text_NoBackground}";
         return "<StackPanel Orientation=\"Horizontal\" HorizontalAlignment=\"Center\" Opacity=\"" + N(n) + "\">" +
-               text("A_Style_FZTextBlock_HudLarge", kWhite, before, "VerticalAlignment=\"Center\"") +
-               std::string("<Grid Margin=\"10,0,10,0\" VerticalAlignment=\"Center\">") + glyph(button) + "</Grid>" +
-               text("A_Style_FZTextBlock_HudLarge", kWhite, after, "VerticalAlignment=\"Center\"") + "</StackPanel>";
+               text("A_Style_FZTextBlock_HudMedium", colour, before, "FontSize=\"40\" VerticalAlignment=\"Center\"") +
+               std::string("<Viewbox Width=\"62\" Height=\"62\" Margin=\"10,0,0,0\" VerticalAlignment=\"Center\">") + glyph(button) + "</Viewbox>" +
+               text("A_Style_FZTextBlock_HudMedium", colour, after, "FontSize=\"40\" VerticalAlignment=\"Center\"") + "</StackPanel>";
     };
     std::string x = "<Grid Width=\"1920\" Height=\"60\" VerticalAlignment=\"Top\" HorizontalAlignment=\"Left\" Margin=\"0,700,0,0\">";
-    x += tip(nTipLib, "PRESS", "Start", "TO OPEN BLUEPRINT BUILDER LIBRARY");
-    x += tip(nTipClone, "PRESS", "Y", "TO CLONE HIGHLIGHTED OBJECT");
+    x += tip(nTipLib, "Press", "Start", "to open Blueprint Builder Library");
+    x += tip(nTipClone, "Press", "Y", "to clone highlighted object");
     x += "<Grid HorizontalAlignment=\"Center\" Opacity=\"" + N(nTipGate) + "\">" +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tTipGate), "HorizontalAlignment=\"Center\"") + "</Grid>";
     x += "</Grid>";
@@ -485,8 +507,58 @@ DWORD g_toast_until = 0;
 
 } // namespace
 
+// PHOTO: as the game's own photo mode (Scenes/Anthem/A_PhotoMode.xaml), its values copied (the page's own styles aren't
+// the HUD's). Its camera panel at the screen's padding (78) top left, 276 wide, glass (A_Color_Panel_Background
+// #99323A41): ALTITUDE and ZOOM, a label (A_Style_FZTextBlock_TitleLabel: Anthem B 38) over a big value
+// (TelemetryValueLarge: Anthem A 88, MaxWidth 250), then Pitch, Yaw and Roll (the game's words, InGame.str), 64-high rows
+// of label and value (TelemetryLabelSmall: Anthem B 32, MaxWidth 90), 2 px dividers (#FF272D33) between; all text
+// A_Color_Panel_Foreground #FFF5F5F5, shrunk to fit its MaxWidth as the game's SafeLocalized styles do (Stretch Uniform).
+// Its reticle (A_PhotoMode_Reticle.png, 256) in the middle; its help bar, photo_bar. Hide UI (nPhoto 0) takes all away.
+std::string photo() {
+    const char* fg = "#FFF5F5F5";
+    auto divider   = [] { return std::string("<local:FZMaterial Height=\"2\" Color=\"#FF272D33\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_Standard}\" />"); };
+    auto big = [&](const char* label, int t) {
+        return std::string("<StackPanel>") +
+               text("A_Style_FZTextBlock_AnthemB", fg, label, "FontSize=\"38\" Margin=\"18,14,18,0\" HorizontalAlignment=\"Left\" MaxWidth=\"190\" Stretch=\"Uniform\"") +
+               text("A_Style_FZTextBlock_AnthemA", fg, T(t), "FontSize=\"88\" Margin=\"18,-16,18,0\" HorizontalAlignment=\"Left\" MaxWidth=\"250\" Stretch=\"Uniform\"") +
+               "</StackPanel>";
+    };
+    auto small = [&](const char* label, int t) {
+        return std::string("<Grid Height=\"64\">") +
+               text("A_Style_FZTextBlock_AnthemB", fg, label,
+                    "FontSize=\"32\" Margin=\"18,0,0,0\" VerticalAlignment=\"Center\" HorizontalAlignment=\"Left\" MaxWidth=\"90\" Stretch=\"Uniform\"") +
+               text("A_Style_FZTextBlock_AnthemB", fg, T(t),
+                    "FontSize=\"32\" Margin=\"0,0,18,0\" VerticalAlignment=\"Center\" HorizontalAlignment=\"Right\" MaxWidth=\"90\" Stretch=\"Uniform\"") +
+               "</Grid>";
+    };
+    std::string x = "<Canvas Opacity=\"" + N(nPhoto) + "\">";
+    x += "<Grid Canvas.Left=\"78\" Canvas.Top=\"78\" MinWidth=\"276\">"
+         "<local:FZMaterial Color=\"#99323A41\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_Standard}\" /><StackPanel>" +
+         big("ALTITUDE", tPhoto0) + divider() + big("ZOOM", tPhoto0 + 1) + divider() + small("Pitch", tPhoto0 + 2) + divider() +
+         small("Yaw", tPhoto0 + 3) + divider() + small("Roll", tPhoto0 + 4) + "</StackPanel></Grid>";
+    x += "<local:FZMaterial Canvas.Left=\"832\" Canvas.Top=\"412\" Width=\"256\" Height=\"256\" "
+         "ImageSource=\"/ForzaUI;component/Textures/Anthem/A_PhotoMode_Reticle.png\" />";
+    return x + "</Canvas>";
+}
+// PHOTO's help bar: the game's photo mode has A Take photo, B Exit, X Focus, Y Effects mode, View Hide UI, LB Reset
+// Cosmetic Damage; this one's, in that order, with its own zoom and roll. Fixed (no switches), shown with the panel
+// (nPhoto: one binding), placed as the editor's (help_bar).
+std::string photo_bar() {
+    return "<ContentControl Style=\"{StaticResource A_Style_ButtonBar}\" Opacity=\"" + N(nPhoto) +
+           "\"><local:ControllerButtonPanel HorizontalAlignment=\"Left\" VerticalAlignment=\"Bottom\" Background=\"{x:Null}\">"
+           "<local:ControllerButtonControl Button=\"A\" Description=\"Take photo\" />"
+           "<local:ControllerButtonControl Button=\"B\" Description=\"Exit\" />"
+           "<local:ControllerButtonControl Button=\"LBumper\" />"
+           "<local:ControllerButtonControl Button=\"RBumper\" Description=\"Zoom\" />"
+           "<local:ControllerButtonControl Button=\"DPadHorizontal\" Description=\"Roll\" />"
+           "<local:ControllerButtonControl Button=\"Back\" Description=\"Hide UI\" />"
+           "</local:ControllerButtonPanel></ContentControl>";
+}
+
 std::string xaml() {
+    g_n[nSphere] = 0.01f;   // the sphere's scale is never 0 (editor.cpp), from the first time the canvas is drawn
     std::string x;
+    x += photo();
     x += crosshair();
     x += "<Canvas>" + builder_top() + route_top() + "</Canvas>";
     x += tips();
@@ -495,6 +567,7 @@ std::string xaml() {
     x += dialog();
     x += "<Canvas>" + screen(bList, "#B8000000", list()) + "</Canvas>";
     x += help_bar();   // over the dialogs' dimming, as the game's own help bars are
+    x += photo_bar();
     return x;
 }
 
@@ -541,9 +614,10 @@ void set_help(std::initializer_list<int> items) {
 }
 void clear() {
     std::scoped_lock lk{g_mu};
-    for (int i : {nTop, nLib, nDlg, nList, nRoute, nTipLib, nTipClone, nHelp, nCross, nSphere, nHelpX, nSave, nTipGate, nToast, nCamMode, nOutline, nEvent,
+    for (int i : {nTop, nLib, nDlg, nList, nRoute, nTipLib, nTipClone, nHelp, nCross, nHelpX, nSave, nTipGate, nToast, nCamMode, nOutline, nEvent,
                   nSelHi})
         g_n[i] = 0;
+    g_n[nSphere] = 0.01f;   // never 0 (editor.cpp: a scale drawn at 0 isn't drawn again)
     for (int i = 0; i < kMarks; ++i) g_n[2 * i] = -200, g_n[2 * i + 1] = -200;
     g_n_dirty = true;
     g_b       = 0;

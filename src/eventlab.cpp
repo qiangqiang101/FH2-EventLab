@@ -260,6 +260,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     // the game's square photo tiles (StartRaceEvent, tried) leave it unreadable.
 
     gamerace_init();   // the full race's route files, there when the game starts
+    smoke_init();      // the blue start/finish flare (particle files, there when the game starts)
     pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
     art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
     art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
@@ -278,6 +279,17 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     api->add_command(g_mod, "catalog", "catalog [filter]: the props this map has", cmd_catalog, nullptr);
     api->add_command(g_mod, "status", "status: whether the world is running, where the player is, the layout",
                      [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_status()); }, nullptr);
+    api->add_command(g_mod, "standin", "standin <metres>: the world model copies' stand-in radius (testing)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) { reply_text(reply, size, world_standin_radius(static_cast<float>(std::atof(args ? args : "0")))); }, nullptr);
+    api->add_command(g_mod, "camrange", "camrange <metres>: testing: how far from the car the Blueprint Builder camera may fly",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const double m = std::atof(args ? args : "");
+                         if (m < 50) return reply_text(reply, size, "camrange <metres> (50 or more)");
+                         editor_set_range(m);
+                         reply_text(reply, size, "the camera may fly " + std::to_string(static_cast<int>(m)) + " m from the car");
+                     }, nullptr);
+    api->add_command(g_mod, "trail", "trail: the car body's positions over the last 20 s (testing falls through objects)",
+                     [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_trail()); }, nullptr);
     api->add_command(g_mod, "editor", "editor: the editor on or off (as F9)",
                      [](void*, const char*, const char*, char* reply, size_t size) {
                          editor_toggle();
@@ -319,6 +331,35 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          world_unload_after_race(!name.empty());   // loaded for the race: it goes after (as MY EVENTS)
                          race_start_when_driving();
                          reply_text(reply, size, "the race starts while driving");
+                     }, nullptr);
+    api->add_command(g_mod, "smoketest", "smoketest <effect>: testing: a particle effect 12 m ahead of the car for 20 s",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         smoke_test(trim(args));
+                         reply_text(reply, size, "see platform.log");
+                     }, nullptr);
+    api->add_command(g_mod, "snaptest", "snaptest <name> x y z yaw pitch roll: testing: where a held piece there would snap",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         char n[64] = {};
+                         float a[3], r[3];
+                         if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "snaptest <name> x y z yaw pitch roll");
+                         reply_text(reply, size, editor_snaptest(n, a, r));
+                     }, nullptr);
+    api->add_command(g_mod, "aimtest", "aimtest <name> ox oy oz tx ty tz yaw pitch roll: testing: a held piece aimed from o towards t",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         char n[64] = {};
+                         float o[3], t[3], r[3];
+                         if (std::sscanf(args, "%63s %f %f %f %f %f %f %f %f %f", n, &o[0], &o[1], &o[2], &t[0], &t[1], &t[2], &r[0], &r[1], &r[2]) < 10)
+                             return reply_text(reply, size, "aimtest <name> ox oy oz tx ty tz yaw pitch roll");
+                         const float d[3] = {t[0] - o[0], t[1] - o[1], t[2] - o[2]};
+                         reply_text(reply, size, editor_aimtest(n, o, d, r));
+                     }, nullptr);
+    api->add_command(g_mod, "raytest", "raytest <x> <z> [top]: testing: the Blueprint Builder's aim ray straight down there",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         float x = 0, z = 0, top = 160;
+                         if (std::sscanf(args, "%f %f %f", &x, &z, &top) < 2) return reply_text(reply, size, "raytest <x> <z> [top]");
+                         const std::string r = editor_raytest(x, z, top);
+                         logf("%s", r.c_str());
+                         reply_text(reply, size, r);
                      }, nullptr);
     api->add_command(g_mod, "surfaces", "surfaces: testing: the ground's surfaces across the road at the car, to the log",
                      [](void*, const char*, const char*, char* reply, size_t size) {
@@ -369,6 +410,12 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                              return reply_text(reply, size, "pic <layouts|prefabs> <name>");
                          pictures_take(kind, name);
                          reply_text(reply, size, "taking it (see platform.log)");
+                     }, nullptr);
+    api->add_command(g_mod, "photo", "photo <layout>: testing: the Blueprint Builder's PHOTO camera for that layout's picture",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         if (!args || !*args) return reply_text(reply, size, "photo <layout>");
+                         editor_take_photo(args);
+                         reply_text(reply, size, "PHOTO for " + std::string(args));
                      }, nullptr);
     api->add_command(g_mod, "kb", "kb: research: the Xbox keyboard (Azimuth's box); what's typed goes to platform.log",
                      [](void*, const char*, const char*, char* reply, size_t size) {

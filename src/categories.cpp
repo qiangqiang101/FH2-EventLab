@@ -40,11 +40,12 @@ enum Cat {
     kRural,
     kNatural,
     kFestival,
+    kHotWheels,   // add-on pieces from packs (packs.cpp)
     kCats
 };
 const char* const kNames[kCats] = {"RAMPS & PLATFORMS", "SHAPES", "ROADS & RACING", "WALLS & FENCES", "SIGNS & FLAGS",
                                    "GAMEPLAY", "DECORATION", "LIGHTING", "CAR PARK", "VEHICLES",
-                                   "INDUSTRIAL", "URBAN", "RURAL", "NATURAL", "FESTIVAL"};
+                                   "INDUSTRIAL", "URBAN", "RURAL", "NATURAL", "FESTIVAL", "HOT WHEELS"};
 
 int category_of(const std::string& n) {
     if (any(n, {"_VEG_", "Bush_", "Prickly_Pear"}) || n.rfind("VEG_", 0) == 0) return kNatural;

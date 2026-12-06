@@ -81,12 +81,26 @@ constexpr int nHoverBox0   = nHover + 1;             //   orange corners round i
 constexpr int nSelHi       = nHoverBox0 + 4;         // 451: the outlines shown
 constexpr int kHiTris      = 20;                     // triangles: 6 numbers (turn, width, height, turn, x, y)
 constexpr int kHiEdgesA    = 34;                     // bars: 4 numbers (x, y, length, angle), in the segments' slots
-constexpr int kHiEdgesB    = 14;                     //   and after nSelHi
+constexpr int kHiEdgesB    = 13;                     //   and after nSelHi
 constexpr int kHiEdges     = kHiEdgesA + kHiEdgesB;
 constexpr int hi_tri_n(int t) { return nSeg0 + 6 * t; }
 constexpr int hi_edge_n(int e) { return e < kHiEdgesA ? nSeg0 + 6 * kHiTris + 4 * e : nSelHi + 1 + 4 * (e - kHiEdgesA); }
 static_assert(hi_edge_n(kHiEdgesA - 1) + 4 <= nRows0, "the outlines' slots past the route outline's");
-constexpr int kNumbers     = nSelHi + 1 + 4 * kHiEdgesB;   // 511 (512 the most a canvas has)
+// the held object's attachment nodes (FH5's spheres on the snapping points): each 2 numbers (x, y on screen of a 28 px
+// sphere), in the selection outlines' triangle slots (N72..): the outlines are never drawn while holding. (Their size
+// isn't bound: the canvas's 1024 bindings were all but used.)
+constexpr int kNodes       = 10;
+constexpr int node_n(int i, int k) { return nSeg0 + 2 * i + k; }
+static_assert(node_n(kNodes - 1, 2) < hi_edge_n(0), "the nodes' slots in the outlines' triangles'");
+constexpr int nNodes       = nSelHi + 1 + 4 * kHiEdgesB;   // 507: the nodes shown
+constexpr int nPhoto       = nNodes + 1;                   // PHOTO: the game's photo mode's camera panel and reticle
+constexpr int nCardPic     = nPhoto + 1;                   // the held object's card: its picture shown
+constexpr int nCardCellX   = nPhoto + 2;                   //   its cell of the sheet (as a library tile's)
+constexpr int nCardCellY   = nPhoto + 3;
+constexpr int kNumbers     = nPhoto + 4;                   // 512 (the most a canvas has)
+// the card's picture's sheet: the library's slot 0 text (that tile only shows while the strip slides; the library and
+// the card aren't on screen at once). All 96 texts are taken.
+constexpr int tCardPic     = 77;   // tTilePic0
 static_assert(kNumbers <= 512, "a canvas has at most 512 numbers");
 constexpr float kTilePicScale = 0.9f;                // an atlas cell (192 x 152) shown at 173 x 137
 
@@ -135,7 +149,8 @@ constexpr int tHover       = 87;   // the object under the crosshair's name
 constexpr int tListVal7    = 88;   // the list's 8th row's value and label
 constexpr int tListLab7    = 89;
 constexpr int tCardSmash   = 90;   // the held object's card: "SMASHABLE: ON (X)"
-constexpr int kTexts       = 91;
+constexpr int tPhoto0      = 91;   // PHOTO's camera panel: altitude, zoom, pitch, yaw, roll (T91..T95)
+constexpr int kTexts       = 96;   // the most a canvas has
 constexpr int list_val_t(int i) { return i < 7 ? tListVal0 + i : tListVal7; }
 constexpr int list_lab_t(int i) { return i < 7 ? tListLab0 + i : tListLab7; }
 constexpr int list_row_n(int i) { return i < 7 ? nListRow0 + i : nListRow7; }

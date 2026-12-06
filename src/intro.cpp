@@ -354,6 +354,14 @@ std::string make_intro(std::string x) {
 
 } // namespace
 
+std::string media_zip_file(const char* zip, const char* name) {
+    const wchar_t* game = g_api->game_dir;
+    if (!game || !*game) return {};
+    std::wstring path = std::wstring(game) + L"\\media\\";
+    for (const char* c = zip; *c; ++c) path += static_cast<wchar_t>(*c);
+    return zip_read(path, name);
+}
+
 void intro_init(const int* routes, int count) {
     const wchar_t* game = g_api->game_dir;
     if (!game || !*game) return logf("intro: the game's folder isn't known; EventLab's races open with the game's own shot");

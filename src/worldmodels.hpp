@@ -8,7 +8,7 @@
 namespace el {
 
 bool worldmodels_install();                                 // hooks; after wait_for_code
-int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller); // after GetPolys (any thread)
+int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller, int qflags = 0); // after GetPolys (any thread)
 void worldmodels_world_frame();                             // each world update (the game's thread)
 void worldmodels_pick_at(const float at[3]);                // copy the world object there (done in the world update)
 bool worldmodels_take_pick(std::string* name, std::string* note); // its outcome, once: the copy's name ("" none) and a note
