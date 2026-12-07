@@ -17,14 +17,20 @@
 //        (the shape's "model" is 0: set it to the model number the piece is given)
 //        hw_convert scan <fh3 GeoChunk.minizip> <list: index \t name>   (each model's size and vertex count)
 //        hw_convert extract <fh3 GeoChunk.minizip> <entry> <out.modelbin>
+//        hw_convert texture <fh3 GeoChunk.minizip> <entry> <out.dds>   (a texture entry, decoded by ForzaTech Studio)
+//        hw_convert measure <fh3 GeoChunk.minizip> <list: entry 	 name>   (each piece's length, turn and climb)
 //        --level (anywhere): the piece turned to lie level, its long side ahead
+//        --align (anywhere): only turned about the vertical, its long side ahead (keeps a ramp's climb)
+//        --mirror (anywhere): left and right swapped
 //        --scale-yz <k> (anywhere): its height and length scaled by k, its width kept
+//        --uv-metres <R> (anywhere): the first UVs' u made one repeat every R metres (the track textures' scale)
 // Needs ForzaTech Studio (its libraries are loaded from `dir`).
 using System.Numerics;
 using System.Reflection;
 using System.Collections;
 
 var dir = @"D:\Games\FH2\ForzaTech.Studio";
+float uvMetres = args.Contains("--uv-metres") ? float.Parse(args[Array.IndexOf(args, "--uv-metres") + 1], System.Globalization.CultureInfo.InvariantCulture) : 0;
 AppDomain.CurrentDomain.AssemblyResolve += (s, e) => {
     var n = new AssemblyName(e.Name).Name + ".dll";
     foreach (var d in new[] { dir, Path.Combine(dir, "libs") }) { var p = Path.Combine(d, n); if (File.Exists(p)) return Assembly.LoadFrom(p); }
@@ -76,6 +82,16 @@ if (args[0] == "extract") {   // hw_convert extract <GeoChunk.minizip> <entry> <
     File.WriteAllBytes(args[3], ms.ToArray());
     return;
 }
+if (args[0] == "texture") {   // hw_convert texture <GeoChunk.minizip> <entry> <out.dds>: a texture entry as a DDS
+    var studio = Assembly.LoadFrom(Path.Combine(dir, "ForzaTech Studio.dll"));
+    var mzT = studio.GetType("ForzaTechStudio.Services.MiniZipService");
+    var mz = Activator.CreateInstance(mzT, args[1]);
+    var ms = new MemoryStream(); mzT.GetMethod("ExtractEntryToStream").Invoke(mz, new object[] { int.Parse(args[2]), ms });
+    var cs = studio.GetType("ForzaTechStudio.Services.SwatchbinConversionService");
+    var dds = cs.GetMethod("LoadRenderReadyDdsFromBytes");
+    File.WriteAllBytes(args[3], (byte[])dds.Invoke(dds.IsStatic ? null : Activator.CreateInstance(cs), new object[] { ms.ToArray() }));
+    return;
+}
 if (args[0] == "scan") {
     var studio = Assembly.LoadFrom(Path.Combine(dir, "ForzaTech Studio.dll"));
     var mzT = studio.GetType("ForzaTechStudio.Services.MiniZipService");
@@ -94,19 +110,87 @@ if (args[0] == "scan") {
     return;
 }
 
+if (args[0] == "measure") {
+    // hw_convert measure <fh3 GeoChunk.minizip> <list: entry 	 name>: each piece's shape as a building block, a line each:
+    // entry, name, length (m, end to end), width, turn (degrees between its two ends' headings, + left), climb (m, end
+    // height minus start height), the largest drop below the chord (m, how much it dips or humps), vertices. Its
+    // most detailed parts' positions (as the conversion reads them) in island space, where up is already up; its
+    // long axis across the ground from the positions' spread; its ends the first and last 6% along it.
+    var studio = Assembly.LoadFrom(Path.Combine(dir, "ForzaTech Studio.dll"));
+    var mzT = studio.GetType("ForzaTechStudio.Services.MiniZipService");
+    var mz = Activator.CreateInstance(mzT, args[1]);
+    var I = System.Globalization.CultureInfo.InvariantCulture;
+    Console.WriteLine("entry	name	length	width	turn	climb	sag	verts");
+    foreach (var line in File.ReadAllLines(args[2])) {
+        var f = line.Split('	');
+        try {
+            var ms = new MemoryStream(); mzT.GetMethod("ExtractEntryToStream").Invoke(mz, new object[] { int.Parse(f[0]), ms }); ms.Position = 0;
+            var b = LoadStream(ms);
+            var vbs = OfType(b, "VertexBufferBlob");
+            var pd = (IList)Get(Get(vbs.First(v => Int(Get(Get(v, "Header"), "Stride")) == 8), "Header"), "Data");
+            var idx = (IList)Get(Get(OfType(b, "IndexBufferBlob")[0], "Header"), "Data");
+            var mdrawn = OfType(b, "MeshBlob").Where(m => Int(Get(m, "MaterialId")) >= 0 && !(bool)Get(m, "IsShadow")).ToList();
+            int lodm = Enumerable.Range(0, 6).First(k => mdrawn.Any(m => (bool)Get(m, "LOD_LOD" + k)));
+            var pts = new List<Vector3>(); var seen = new HashSet<int>();
+            foreach (var part in mdrawn.Where(m => (bool)Get(m, "LOD_LOD" + lodm))) {
+                var sc = (Vector4)Get(part, "PositionScale"); var tr = (Vector4)Get(part, "PositionTranslate");
+                int st = Int(Get(part, "IndexBufferDrawOffset")), cn = Int(Get(part, "IndexCount"));
+                for (int i = st; i < st + cn; ++i) {
+                    int v = BitConverter.ToUInt16((byte[])idx[i], 0);
+                    if (!seen.Add(v)) continue;
+                    var d = (byte[])pd[v];
+                    float S(int o) => Math.Max(-1f, BitConverter.ToInt16(d, o) / 32767f);
+                    pts.Add(new Vector3(S(0) * sc.X + tr.X, S(2) * sc.Y + tr.Y, S(4) * sc.Z + tr.Z));
+                }
+            }
+            // the long axis across the ground: the (x, z) spread's main direction
+            double mx = pts.Average(p => p.X), mzz = pts.Average(p => p.Z), cxx = 0, cxz = 0, czz = 0;
+            foreach (var p in pts) { double dx = p.X - mx, dz = p.Z - mzz; cxx += dx * dx; cxz += dx * dz; czz += dz * dz; }
+            double ang = 0.5 * Math.Atan2(2 * cxz, cxx - czz);
+            var ax = new Vector2((float)Math.Cos(ang), (float)Math.Sin(ang));
+            float Along(Vector3 p) => (float)((p.X - mx) * ax.X + (p.Z - mzz) * ax.Y);
+            float alo = pts.Min(Along), ahi = pts.Max(Along), span = ahi - alo;
+            List<Vector3> Slab(float a0, float a1) => pts.Where(p => { var t = (Along(p) - alo) / span; return t >= a0 && t <= a1; }).ToList();
+            Vector3 Mean(List<Vector3> l) => new Vector3(l.Average(p => p.X), l.Average(p => p.Y), l.Average(p => p.Z));
+            var s0 = Slab(0f, 0.06f); var s1 = Slab(0.06f, 0.14f); var e1 = Slab(0.86f, 0.94f); var e0 = Slab(0.94f, 1f);
+            var a = Mean(s0); var a2 = Mean(s1); var z2 = Mean(e1); var z = Mean(e0);
+            double h0 = Math.Atan2(a2.X - a.X, a2.Z - a.Z), h1 = Math.Atan2(z.X - z2.X, z.Z - z2.Z);
+            double turn = (h1 - h0) * 180 / Math.PI; while (turn > 180) turn -= 360; while (turn < -180) turn += 360;
+            float length = Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(z.X, z.Z));
+            float width = s0.Count > 1 ? (float)Math.Sqrt(s0.Max(p => Vector2.DistanceSquared(new Vector2(p.X, p.Z), new Vector2(a.X, a.Z)))) * 2 : 0;
+            // the most the middle's height is off the straight line between the ends
+            float sag = 0;
+            for (float t = 0.2f; t <= 0.8f; t += 0.1f) {
+                var sl = Slab(t - 0.03f, t + 0.03f); if (sl.Count == 0) continue;
+                float y = Mean(sl).Y, chord = a.Y + (z.Y - a.Y) * t;
+                if (Math.Abs(y - chord) > Math.Abs(sag)) sag = y - chord;
+            }
+            Console.WriteLine(FormattableString.Invariant($"{f[0]}	{f[1]}	{length:F1}	{width:F1}	{turn:F1}	{z.Y - a.Y:F1}	{sag:F1}	{pts.Count}"));
+        } catch (Exception e) { Console.Error.WriteLine($"{f[0]}: {e.GetType().Name}"); }
+    }
+    return;
+}
 if (args[0] == "rt") {   // (testing) a file read and written back unchanged
     var rt = Load(args[1]);
     using (var fo = File.Create(args[2])) bT.GetMethod("Serialize").Invoke(rt, new object[] { fo });
     return;
 }
 var level = args.Contains("--level");   // turned to lie level, its long side ahead (see Level below)
+// --align: only turned about the vertical (FH3's up is up), its long side ahead: a ramp keeps its climb, a curve its bank
+var align = args.Contains("--align");
+// --mirror: left and right swapped (after --align or --level): a bend's other hand
+var mirror = args.Contains("--mirror");
 // --scale-yz <k>: its height and length scaled by k, its width (x) kept (a smaller Hot Wheels loop, its track as wide)
 float scaleYz = 1;
 {
     int i = Array.IndexOf(args, "--scale-yz");
     if (i >= 0 && i + 1 < args.Length) { scaleYz = float.Parse(args[i + 1], System.Globalization.CultureInfo.InvariantCulture); args = args.Where((_, j) => j != i && j != i + 1).ToArray(); }
 }
-args = args.Where(a => a != "--level").ToArray();
+{
+    int i = Array.IndexOf(args, "--uv-metres");   // read above (uvMetres)
+    if (i >= 0 && i + 1 < args.Length) args = args.Where((_, j) => j != i && j != i + 1).ToArray();
+}
+args = args.Where(a => a != "--level" && a != "--align" && a != "--mirror").ToArray();
 var tpl = Load(args[0]);
 var src = Load(args[1]);
 var srcVBs = OfType(src, "VertexBufferBlob");
@@ -226,6 +310,16 @@ foreach (var part in parts) {
         if (local > 0xFFFF) throw new Exception("a part with more than 65536 vertices");
         outIdx.Add(BitConverter.GetBytes((ushort)local));
     }
+    if (Environment.GetEnvironmentVariable("HWUV") != null) {   // (testing) the part's UVs: their range and which way they run
+        float u0 = 1, u1 = 0, v0 = 1, v1 = 0; Vector3 pu0 = default, pu1 = default, pv0 = default, pv1 = default;
+        for (int k = vbase; k < outPos.Count; ++k) {
+            float u = BitConverter.ToUInt16(outAtt[k], 8) / 65535f, w = BitConverter.ToUInt16(outAtt[k], 10) / 65535f;
+            if (u < u0) { u0 = u; pu0 = outPos[k]; } if (u > u1) { u1 = u; pu1 = outPos[k]; }
+            if (w < v0) { v0 = w; pv0 = outPos[k]; } if (w > v1) { v1 = w; pv1 = outPos[k]; }
+        }
+        var tc = (IList)Get(part, "TexCoordTransforms");
+        Console.WriteLine($"uv: u {u0:F4}..{u1:F4} (from {pu0} to {pu1}), v {v0:F4}..{v1:F4} (from {pv0} to {pv1}); transform 0 {tc[0]}, 1 {tc[1]}");
+    }
     ranges.Add((part, vbase, map.Count, istart, count));
 }
 // The normals. FH3 stores two of the three (tested against the faces: the stored pair is y and z; x is sqrt(1 - y² - z²)
@@ -265,6 +359,23 @@ if (scaleYz != 1) {
     }
     Console.WriteLine($"scaled: height and length x{scaleYz}, width kept");
 }
+// --align: turned about the vertical so the main direction of its spread across the ground is +z (from its first end to
+// its last as it lies), normals and tangents with it
+if (align && !level) {
+    double mx = outPos.Average(p => p.X), mz = outPos.Average(p => p.Z), cxx = 0, cxz = 0, czz = 0;
+    foreach (var p in outPos) { double dx = p.X - mx, dz = p.Z - mz; cxx += dx * dx; cxz += dx * dz; czz += dz * dz; }
+    double ang = 0.5 * Math.Atan2(2 * cxz, cxx - czz);      // the long axis's angle from +x
+    float c = (float)Math.Cos(ang), sn = (float)Math.Sin(ang);
+    // the long axis (c, sn) to +z, its left (-sn, c) ... to -x: x' = sn x - c z, z' = c x + sn z (a rotation)
+    Vector3 Yaw(Vector3 v) => new Vector3(sn * v.X - c * v.Z, v.Y, c * v.X + sn * v.Z);
+    for (int i = 0; i < outPos.Count; ++i) outPos[i] = Yaw(outPos[i]);
+    float Ha(byte[] o, int at) => (float)BitConverter.ToHalf(o, at);
+    foreach (var o in outAtt) {
+        var n = Yaw(new Vector3(Ha(o, 0), Ha(o, 2), Ha(o, 4))); H(n.X).CopyTo(o, 0); H(n.Y).CopyTo(o, 2); H(n.Z).CopyTo(o, 4);
+        var t = Yaw(new Vector3(Ha(o, 16), Ha(o, 18), Ha(o, 20))); H(t.X).CopyTo(o, 16); H(t.Y).CopyTo(o, 18); H(t.Z).CopyTo(o, 20);
+    }
+    Console.WriteLine($"aligned: turned {ang * 180 / Math.PI:F1} degrees about the vertical");
+}
 // --level: FH3's pieces are stored as placed on its island (a connector clip tilted, a run heading anywhere). Turned so
 // the axis its vertices spread least along is up and the one they spread most along is ahead (its main axes, from the
 // covariance's eigenvectors); up points the way most of its vertices sit (rails stand above a deck). Normals and
@@ -297,6 +408,80 @@ if (level) {
         var t = Turn(new Vector3(Hf(o, 16), Hf(o, 18), Hf(o, 20))); H(t.X).CopyTo(o, 16); H(t.Y).CopyTo(o, 18); H(t.Z).CopyTo(o, 20);
     }
     Console.WriteLine($"levelled: up was {up}, ahead was {ahead}");
+}
+// --mirror: x negated; each triangle's corners in the other order (or its faces would point inwards), the normals' and
+// tangents' x negated and the tangents' handedness (w) flipped
+if (mirror) {
+    for (int i = 0; i < outPos.Count; ++i) outPos[i] = new Vector3(-outPos[i].X, outPos[i].Y, outPos[i].Z);
+    foreach (var o in outAtt) {
+        H(-(float)BitConverter.ToHalf(o, 0)).CopyTo(o, 0);
+        H(-(float)BitConverter.ToHalf(o, 16)).CopyTo(o, 16);
+        H(-(float)BitConverter.ToHalf(o, 22)).CopyTo(o, 22);
+    }
+    for (int i = 0; i + 2 < outIdx.Count; i += 3) (outIdx[i + 1], outIdx[i + 2]) = (outIdx[i + 2], outIdx[i + 1]);
+    Console.WriteLine("mirrored");
+}
+// --uv-metres R: the track pieces' texture coordinates made here (FH3's run every way from piece to piece, and its
+// shader sorts them out with its material's numbers, which FH2's doesn't have): u across the track, 0 at one edge of its
+// cross-section to 1 at the other (the cross-section's edges every 2 m along, so u follows a bend), v along it, one
+// repeat every R metres (the stored v 0..1 over the piece's length, its UV transform scaling it). The piece lies along z.
+float trackUvRepeats = 0;
+if (uvMetres > 0 && outPos.Count > 0) {
+    float zmin = outPos.Min(p => p.Z), zmax = outPos.Max(p => p.Z), len = Math.Max(zmax - zmin, 0.01f);
+    int bins = (int)Math.Ceiling(len / 2) + 1;
+    var left = Enumerable.Repeat(float.MaxValue, bins).ToArray(); var right = Enumerable.Repeat(float.MinValue, bins).ToArray();
+    // the road's top only (vertices whose normal points up: not the supports, lips and undersides, which made each
+    // slice's edges jump and the stripes wander like wood grain); then the slices' middles smoothed over 10 m and
+    // one width for the whole piece (the most common), so the stripes run straight along it, following its bends
+    for (int i = 0; i < outPos.Count; ++i) {
+        if ((float)BitConverter.ToHalf(outAtt[i], 2) < 0.7f) continue;
+        var p = outPos[i]; int b = (int)Math.Round((p.Z - zmin) / 2);
+        left[b] = Math.Min(left[b], p.X); right[b] = Math.Max(right[b], p.X);
+    }
+    for (int b = 0; b < bins; ++b)   // an empty slice: its nearest filled one's
+        if (left[b] == float.MaxValue) {
+            for (int k = 1; k < bins; ++k) {
+                if (b - k >= 0 && left[b - k] != float.MaxValue && left[b - k] < float.MaxValue / 2) { left[b] = left[b - k]; right[b] = right[b - k]; break; }
+                if (b + k < bins && left[b + k] != float.MaxValue) { left[b] = left[b + k]; right[b] = right[b + k]; break; }
+            }
+            if (left[b] == float.MaxValue) { left[b] = outPos.Min(q => q.X); right[b] = outPos.Max(q => q.X); }
+        }
+    var widths = Enumerable.Range(0, bins).Select(b => right[b] - left[b]).OrderBy(x => x).ToList();
+    float width = widths[widths.Count / 2];
+    // the middle: one smooth curve through the slices' middles (a cubic, least squares over z in -1..1): averaging
+    // neighbours left steps where the mesh changed, and the stripes kinked there
+    var mid = new float[bins];
+    {
+        var A = new double[4, 5];
+        for (int b = 0; b < bins; ++b) {
+            double t = bins > 1 ? 2.0 * b / (bins - 1) - 1 : 0, y = (left[b] + right[b]) / 2;
+            var pw = new[] { 1, t, t * t, t * t * t };
+            for (int i = 0; i < 4; ++i) { for (int j = 0; j < 4; ++j) A[i, j] += pw[i] * pw[j]; A[i, 4] += pw[i] * y; }
+        }
+        for (int i = 0; i < 4; ++i) A[i, i] += 1e-6;
+        for (int c = 0; c < 4; ++c) {   // Gauss-Jordan
+            int piv = c; for (int r = c + 1; r < 4; ++r) if (Math.Abs(A[r, c]) > Math.Abs(A[piv, c])) piv = r;
+            for (int j = 0; j < 5; ++j) (A[c, j], A[piv, j]) = (A[piv, j], A[c, j]);
+            for (int r = 0; r < 4; ++r) if (r != c) { double f = A[r, c] / A[c, c]; for (int j = 0; j < 5; ++j) A[r, j] -= f * A[c, j]; }
+        }
+        for (int b = 0; b < bins; ++b) {
+            double t = bins > 1 ? 2.0 * b / (bins - 1) - 1 : 0, y = 0, pw = 1;
+            for (int i = 0; i < 4; ++i) { y += A[i, 4] / A[i, i] * pw; pw *= t; }
+            mid[b] = (float)y;
+        }
+    }
+    for (int b = 0; b < bins; ++b) { left[b] = mid[b] - width / 2; right[b] = mid[b] + width / 2; }
+    for (int i = 0; i < outPos.Count; ++i) {
+        var p = outPos[i];
+        float fb = (p.Z - zmin) / 2; int b0 = Math.Clamp((int)Math.Floor(fb), 0, bins - 1), b1 = Math.Min(b0 + 1, bins - 1); float f = fb - b0;
+        float l = left[b0] + (left[b1] - left[b0]) * f, r = right[b0] + (right[b1] - right[b0]) * f;
+        float u = Math.Clamp((p.X - l) / Math.Max(r - l, 0.01f), 0, 1), v = Math.Clamp((p.Z - zmin) / len, 0, 1);
+        var o = outAtt[i];
+        BitConverter.GetBytes((ushort)Math.Round(u * 65535)).CopyTo(o, 8); BitConverter.GetBytes((ushort)Math.Round(v * 65535)).CopyTo(o, 10);
+        BitConverter.GetBytes((ushort)Math.Round(u * 65535)).CopyTo(o, 12); BitConverter.GetBytes((ushort)Math.Round(v * 65535)).CopyTo(o, 14);
+    }
+    trackUvRepeats = len / uvMetres;
+    Console.WriteLine($"track UVs: across the cross-section, {trackUvRepeats:F2} repeats along {len:F0} m");
 }
 var lo = new Vector3(float.MaxValue); var hi = new Vector3(float.MinValue);
 foreach (var p in outPos) { lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); }
@@ -385,6 +570,9 @@ foreach (var r in ranges) {
             var stc = (IList)Get(r.part, "TexCoordTransforms");
             for (int i = 0; i < 5 && i < stc.Count; ++i) {
                 var v = (Vector4)stc[i]; int at = d.Length - 80 + i * 16;
+                // --uv-metres: the made UVs (above) as they are across (u), v scaled to its repeats; read as (u offset, u scale,
+                // v offset, v scale)
+                if (i < 2 && trackUvRepeats > 0) v = new Vector4(0, 1, 0, trackUvRepeats);
                 foreach (var (f, k) in new[] { (v.X, 0), (v.Y, 1), (v.Z, 2), (v.W, 3) }) BitConverter.GetBytes(f).CopyTo(d, at + 4 * k);
             }
         }

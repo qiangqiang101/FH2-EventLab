@@ -36,27 +36,45 @@ def params(mtpr):
         out.append((mtpr[start:at], nh))
     return out, mtpr[at:]
 
+def texture_param(name_hash, path, path_hash=None):
+    """A texture parameter: type 2, 0, its name hash, 6, the path, the path's hash (CRC-32 of it in lower case, or the
+    one given)"""
+    import zlib
+    return bytes([2, 0]) + struct.pack('<I', name_hash) + bytes([6]) + varint(len(path)) + path + struct.pack('<I', zlib.crc32(path.lower()) if path_hash is None else path_hash)
+
 def material(bundle_bytes):
     for tag, ma, mi, metas, data in blobs_raw(bundle_bytes):
         if tag == b'ItaM': return data
     raise SystemExit('no material block')
 
-tpl, src, out = sys.argv[1:4]
-T = open(tpl, 'rb').read(); S = open(src, 'rb').read()
-src_params, _ = params([d for t, a, b, m, d in blobs_raw(material(S)) if t == b'RPTM'][0])
-diffuse = [p for p, nh in src_params if nh == DIFFUSE]
-if not diffuse: raise SystemExit('the source material has no diffuse texture')
-taken = [p for p, nh in src_params if nh in (DIFFUSE, NORMAL, GLOSS)]
-blobs = blobs_raw(T)
-for i, (tag, ma, mi, metas, data) in enumerate(blobs):
-    if tag != b'ItaM': continue
-    inner = blobs_raw(data)
-    for j, (t2, a2, b2, m2, d2) in enumerate(inner):
-        if t2 == b'ITAM':   # the materialbin's path: a 7-bit varint length, then the path
-            inner[j] = (t2, a2, b2, m2, varint(len(GENERIC)) + GENERIC)
-        if t2 != b'RPTM': continue
-        own, trailer = params(d2)
-        inner[j] = (t2, a2, b2, m2, bytes([len(taken)]) + b''.join(taken) + trailer)
-    blobs[i] = (tag, ma, mi, metas, write(data[:6], inner))
-open(out, 'wb').write(write(T[:6], blobs))
-print(f'{out}: the material\'s diffuse is {diffuse[0][10:].split(b".swatchbin")[0][-60:].decode(errors="replace")}.swatchbin')
+def main():
+    tpl, src, out = sys.argv[1:4]
+    T = open(tpl, 'rb').read(); S = open(src, 'rb').read()
+    src_params, _ = params([d for t, a, b, m, d in blobs_raw(material(S)) if t == b'RPTM'][0])
+    diffuse = [p for p, nh in src_params if nh == DIFFUSE]
+    if not diffuse: raise SystemExit('the source material has no diffuse texture')
+    taken = [p for p, nh in src_params if nh in (DIFFUSE, NORMAL, GLOSS)]
+    # --diffuse / --normal / --gloss <path>: that texture a file of the pack's own (src/packs.cpp, Media\_library\...)
+    over = {DIFFUSE: "--diffuse", NORMAL: "--normal", GLOSS: "--gloss"}
+    for nh, opt in over.items():
+        if opt in sys.argv:
+            # path, or path@hash: the map texture (by its hash) the pack's file stands in for (src/packs.cpp textures.txt)
+            path, _, h = sys.argv[sys.argv.index(opt) + 1].partition('@')
+            taken = [p for p in taken if struct.unpack_from('<I', p, 2)[0] != nh] + [texture_param(nh, path.encode(), int(h, 16) if h else None)]
+    blobs = blobs_raw(T)
+    for i, (tag, ma, mi, metas, data) in enumerate(blobs):
+        if tag != b'ItaM': continue
+        inner = blobs_raw(data)
+        for j, (t2, a2, b2, m2, d2) in enumerate(inner):
+            if t2 == b'ITAM':   # the materialbin's path: a 7-bit varint length, then the path
+                inner[j] = (t2, a2, b2, m2, varint(len(GENERIC)) + GENERIC)
+            if t2 != b'RPTM': continue
+            own, trailer = params(d2)
+            inner[j] = (t2, a2, b2, m2, bytes([len(taken)]) + b''.join(taken) + trailer)
+        blobs[i] = (tag, ma, mi, metas, write(data[:6], inner))
+    open(out, 'wb').write(write(T[:6], blobs))
+    print(f'{out}: the material\'s diffuse is {diffuse[0][10:].split(b".swatchbin")[0][-60:].decode(errors="replace")}.swatchbin')
+
+
+if __name__ == '__main__':
+    main()

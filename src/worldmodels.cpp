@@ -261,13 +261,56 @@ void direct_load(void* a) {
     uint8_t* texs   = peek_or<uint8_t*>(tp, 0xF790, nullptr);
     uint8_t* hashes = peek_or<uint8_t*>(tp, 0xFB60, nullptr);
     int asked       = 0;
-    if (tb && te && texs && hashes && te > tb && te - tb < 256) {
+    // an add-on piece: the textures its pack gives pictures of its own too (packs_textures), whichever piece comes
+    // first. Each is a slot of the track's texture table no other model lists, its picture an entry the pack added to
+    // a package (GeoChunk5, found by the slot's id as the game finds any texture's parts: 0x1331BE0), one part, one
+    // size, uncompressed: its record (tp+0xFB60 + slot * 0x38: hash, ?, width | height << 16, levels << 16 | ?, size,
+    // format, then a word a part, its levels in the top 4 bits) and its object's part count (+9) made to say so first.
+    std::vector<std::pair<uint32_t, int>> list;   // slot, package (-1: the model's); the pack's first (a slot the
+                                                  // model lists too is asked for once, the first time)
+    if (loose && current_track() == 542 && packs_piece(m) && texs && hashes) {
+        uint8_t* tend   = peek_or<uint8_t*>(tp, 0xF798, nullptr);
+        const size_t nt = tend > texs ? static_cast<size_t>(tend - texs) / 8 : 0;
+        for (const PackTexture& pt : packs_textures()) {
+            if (pt.slot < 0 || static_cast<size_t>(pt.slot) >= nt) continue;
+            uint8_t* rec = hashes + static_cast<std::ptrdiff_t>(pt.slot) * 0x38;
+            if (peek_or<uint32_t>(rec, 0, 0) != pt.hash) {
+                logf("wm: pack texture %08X isn't texture %d here (%08X): left out", pt.hash, pt.slot, peek_or<uint32_t>(rec, 0, 0));
+                continue;
+            }
+            uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(pt.slot) * 8, nullptr);
+            if (!tex) continue;
+            if (peek_or<uint32_t>(rec, 0x18, 0) != 0x10000000u) {   // its record, once
+                uint32_t r[14] = {};
+                peek(rec, 0, &r);
+                r[2] = static_cast<uint32_t>(pt.width) | static_cast<uint32_t>(pt.height) << 16;
+                r[3] = (1u << 16) | (r[3] & 0xFFFF);
+                r[4] = static_cast<uint32_t>(pt.width * pt.height * 4);
+                // the format word: the file header's bytes +0x4F, +0x50, +0x51 (as the game's own records have them): AD,
+                // uncompressed R G B A in 8 x 8 tiles, and 01, as the pack's files (and the UI's pictures, pictures.cpp)
+                r[5] = 0x1AD;
+                r[6] = 0x10000000u;
+                for (int k = 7; k < 14; ++k) r[k] = 0;
+                poke(rec, 0, r);
+                poke<uint8_t>(tex, 9, 1);
+                poke<uint8_t>(tex, 0xA, 0);
+                // the object keeps its own copy of the record's part words (+0x30: one a part)
+                for (int k = 0; k < 8; ++k) poke<uint32_t>(tex, 0x30 + 4 * k, r[6 + k]);
+                logf("wm: texture %d (%08X) is the pack's (package %d, %d x %d)", pt.slot, pt.hash, pt.package, pt.width, pt.height);
+            }
+            list.push_back({static_cast<uint32_t>(pt.slot), pt.package});
+        }
+    }
+    if (tb && te && te > tb && te - tb < 256)
+        for (uint32_t* t = tb; t < te; ++t) list.push_back({*t, -1});
+    if (!list.empty() && texs && hashes) {
         alignas(16) uint8_t paths[0x400] = {};   // two cursors, then two 0x104-byte paths
         reinterpret_cast<void (*)(uint8_t*, uint8_t*)>(g_base + 0x13213D0)(paths, tp + 0xAAB0);
         const bool lower = peek_or<uint8_t>(peek_or<uint8_t*>(tp, 8, nullptr), 0x2778, 0) != 0;
         static const char hexd[] = "0123456789abcdef";
-        for (uint32_t* t = tb; t < te; ++t) {
-            int ti       = static_cast<int>(*t & 0xFFFFFF);
+        for (const auto& [slot, package] : list) {
+            int ti       = static_cast<int>(slot & 0xFFFFFF);
+            const int pe = package >= 0 ? package : e;
             uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(ti) * 8, nullptr);
             if (!tex || peek_or<uint8_t>(tex, 8, 1)) continue;
             poke<uint8_t>(tex, 8, 1);
@@ -282,7 +325,7 @@ void direct_load(void* a) {
             using TexFn = void (*)(uint8_t*, uint8_t*, uint64_t, uint64_t, uint8_t*, uint8_t*, int, int, int*, uint64_t, uint64_t, uint8_t*,
                                    uint64_t*, uint64_t, uint64_t);
             void** xvt = *reinterpret_cast<void***>(tex);
-            reinterpret_cast<TexFn>(xvt[0x28 / 8])(tex, tp + 0xFCA4, 0, 0, tp + (which ? 0xAB08 : 0xAB00), paths + 0x10 + which * 0x104, e, e, &ti,
+            reinterpret_cast<TexFn>(xvt[0x28 / 8])(tex, tp + 0xFCA4, 0, 0, tp + (which ? 0xAB08 : 0xAB00), paths + 0x10 + which * 0x104, pe, pe, &ti,
                                                    mip, mip, tp, &tz, 4, 3);
             poke<uint8_t>(tex, 0xB, 0);
             ++asked;
@@ -720,6 +763,15 @@ bool parse_name(const std::string& name, int* track, int* model) {
 struct alignas(16) Rec {
     uint32_t w[8];
 };
+std::atomic<bool> g_no_walls{false};   // a Hot Wheels piece is in the world: the invisible walls let through
+// A collision vertex's 4th float: the game's are NaNs with something packed in their low bits (0x7FBFB81B, 0x7F80001C;
+// the physics' own per-vertex data); ours was 1.0, read as that. (testing: Collision VertexW in EventLab.ini, hex bits)
+float vertex_w() {
+    static const uint32_t bits = static_cast<uint32_t>(std::strtoul(ini_string("Collision", "VertexW", "7FC00000").c_str(), nullptr, 16));
+    float f;
+    std::memcpy(&f, &bits, 4);
+    return f;
+}
 struct Built {
     struct Copy {
         float lo[3], hi[3];
@@ -775,6 +827,16 @@ void rebuild_if_changed() {
         }
     if (sig == g_built_sig) return;
     g_built_sig = sig;
+    // a Hot Wheels piece (an add-on pack's) in the world: the map's invisible walls are let through (worldmodels_polys)
+    {
+        bool hw = false;
+        for (const Prop& p : copies) {
+            int track = 0, model = -1;
+            hw = hw || (parse_name(p.name, &track, &model) && track == 542 && packs_piece(model));
+        }
+        if (hw != g_no_walls.load()) logf("wm: the map's invisible walls are %s (Hot Wheels pieces %s)", hw ? "let through" : "back", hw ? "in the world" : "gone");
+        g_no_walls = hw;
+    }
     auto b      = std::make_shared<Built>();
     size_t thin = 0;   // thin panels' edges left out
     for (const Prop& p : copies) {
@@ -791,7 +853,7 @@ void rebuild_if_changed() {
         for (size_t i = 0; i < sh->v.size(); i += 3) {
             float w[3];
             to_world(m, &sh->v[i], w);
-            b->verts.push_back({w[0], w[1], w[2], 1});
+            b->verts.push_back({w[0], w[1], w[2], vertex_w()});
             for (int k = 0; k < 3; ++k) c.lo[k] = std::min(c.lo[k], w[k] - 0.3f), c.hi[k] = std::max(c.hi[k], w[k] + 0.3f);
         }
         c.t0 = b->recs.size();
@@ -812,7 +874,10 @@ void rebuild_if_changed() {
                 if (is_thin) ++thin;
             }
             Rec r{};
-            r.w[0] = sh->tri[i + 3];
+            // the surface (low 16 bits) and, above it, a number of the triangle's own: the game's triangles each have
+            // one there (set as the track loads), and with all ours 0 a car on them bounced (pitch swinging 0.06 to 0.31
+            // up a steady ramp; tested): the wheels' contacts are told apart by it
+            r.w[0] = (sh->tri[i + 3] & 0xFFFF) | (static_cast<uint32_t>(b->recs.size() % 0xFFFF + 1) << 16);
             r.w[1] = sh->tri[i], r.w[2] = sh->tri[i + 1], r.w[3] = sh->tri[i + 2];
             const float* a = b->verts[c.v0 + r.w[1]].data();
             const float* q = b->verts[c.v0 + r.w[2]].data();
@@ -1124,7 +1189,38 @@ struct CollStats {
     std::map<std::pair<int, uint32_t>, uint64_t> heads;   // (query flags, a game triangle's first 4 bytes) -> seen
 };
 CollStats g_coll;
+// The map's invisible walls: upright collision faces (the surface word's low byte 0x0C, a wall's) far taller than anything
+// real, rising to the map's ceiling (y 351 m; at the airfield 241 to 249 m tall, material 0xA6 and 0x00, beside 50 m at
+// most for the buildings, hangars and cliffs' walls). The Hot Wheels pieces are hundreds of metres long and go where the
+// game fences players out: while any is in the world, every query has those faces taken out (the user's wish: driving
+// on a long piece, the car hit them). Floors (low byte 0x08: ground, roads) are never touched.
+constexpr float kInvisibleWallTall = 60.f;
+int drop_invisible_walls(int n, uint8_t** tris, uint8_t** verts) {
+    int kept = 0;
+    for (int i = 0; i < n; ++i) {
+        const uint8_t* t = tris[i];
+        const float* v   = reinterpret_cast<const float*>(verts[i]);
+        bool wall        = false;
+        if (t && v && (peek_or<uint32_t>(const_cast<uint8_t*>(t), 0, 0) & 0xFF) == 0x0C) {
+            const uint32_t i0 = peek_or<uint32_t>(const_cast<uint8_t*>(t), 4, 0), i1 = peek_or<uint32_t>(const_cast<uint8_t*>(t), 8, 0),
+                           i2 = peek_or<uint32_t>(const_cast<uint8_t*>(t), 0xC, 0);
+            const float y0 = peek_or<float>(const_cast<float*>(v + i0 * 4), 4, 0), y1 = peek_or<float>(const_cast<float*>(v + i1 * 4), 4, 0),
+                        y2 = peek_or<float>(const_cast<float*>(v + i2 * 4), 4, 0);
+            wall = std::max({y0, y1, y2}) - std::min({y0, y1, y2}) > kInvisibleWallTall;
+        }
+        if (wall) continue;
+        tris[kept] = tris[i], verts[kept] = verts[i];
+        ++kept;
+    }
+    return kept;
+}
+
+int worldmodels_filter_walls(int n, uint8_t** tris, uint8_t** verts) {
+    return g_no_walls.load(std::memory_order_relaxed) && n > 0 ? drop_invisible_walls(n, tris, verts) : n;
+}
+
 int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller, int qflags) {
+    if (g_no_walls.load(std::memory_order_relaxed) && n > 0) n = drop_invisible_walls(n, tris, verts);
     const std::shared_ptr<const Built> b = std::atomic_load(&g_built);
     if (!b) return n;
     const int n_world = n;
@@ -1426,6 +1522,149 @@ std::string worldmodels_command(const std::string& args) {
         float at[3] = {}, yaw = 0;
         if (std::sscanf(args.c_str() + 4, "%63s %f %f %f %f", name, &at[0], &at[1], &at[2], &yaw) < 4) return "wm put <name> x y z [yaw]";
         return log + (world_place_at(name, at, yaw) ? "; put down" : "; couldn't put it down");
+    }
+    if (args.rfind("info ", 0) == 0) {   // wm info <model>: its record (tp+0xFBA8 + m*0x90) as floats and hex (testing)
+        const int m    = std::atoi(args.c_str() + 5);
+        uint8_t* infos = peek_or<uint8_t*>(tp, 0xFBA8, nullptr);
+        if (!infos || m < 0) return log + "; no record";
+        uint8_t* r = infos + static_cast<std::ptrdiff_t>(m) * 0x90;
+        for (int o = 0; o < 0x90; o += 16) {
+            std::snprintf(b, sizeof b, "\n  +%02X", o);
+            log += b;
+            for (int k = 0; k < 16; k += 4) {
+                const uint32_t u = peek_or<uint32_t>(r, o + k, 0);
+                float f;
+                std::memcpy(&f, &u, 4);
+                std::snprintf(b, sizeof b, "  %08X (%g)", u, f);
+                log += b;
+            }
+        }
+        return log;
+    }
+    if (args.rfind("tex", 0) == 0) {   // wm tex [hash]: the track's textures (testing: slots for add-on pieces' textures)
+        uint8_t* texs = peek_or<uint8_t*>(tp, 0xF790, nullptr);
+        uint8_t* tend = peek_or<uint8_t*>(tp, 0xF798, nullptr);
+        uint8_t* recs = peek_or<uint8_t*>(tp, 0xFB60, nullptr);
+        const size_t n = texs && tend > texs ? static_cast<size_t>(tend - texs) / 8 : 0;
+        uint8_t* tbl  = peek_or<uint8_t*>(tp, 0xF618, nullptr);
+        uint8_t* end  = peek_or<uint8_t*>(tp, 0xF620, nullptr);
+        uint8_t* infos = peek_or<uint8_t*>(tp, 0xFBA8, nullptr);
+        const size_t models = tbl && end > tbl ? static_cast<size_t>(end - tbl) / 8 : 0;
+        std::vector<int> used(n, 0);
+        for (size_t m = 0; infos && m < models; ++m) {
+            uint8_t* info = infos + m * 0x90;
+            uint32_t* tb = peek_or<uint32_t*>(info, 0x50, nullptr);
+            uint32_t* te = peek_or<uint32_t*>(info, 0x58, nullptr);
+            for (uint32_t* t = tb; t && t < te && t - tb < 256; ++t)
+                if (const uint32_t ti = peek_or<uint32_t>(t, 0, 0) & 0xFFFFFF; ti < n) ++used[ti];
+        }
+        size_t unused = 0;
+        for (size_t i = 0; i < n; ++i) unused += used[i] == 0;
+        std::snprintf(b, sizeof b, "\n%zu textures (records %p), %zu listed by no model; sources tp+0xAB00 %p (-> %p), tp+0xAB08 %p (-> %p)", n,
+                      static_cast<void*>(recs), unused, static_cast<void*>(tp + 0xAB00), peek_or<void*>(tp, 0xAB00, nullptr), static_cast<void*>(tp + 0xAB08),
+                      peek_or<void*>(tp, 0xAB08, nullptr));
+        log += b;
+        auto show = [&](size_t i) {
+            uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(i) * 8, nullptr);
+            uint32_t r[14] = {};
+            peek(recs + i * 0x38, 0, &r);
+            std::snprintf(b, sizeof b, "\n  %zu: used %d; tex %p +8..+B %02X %02X %02X %02X; record", i, used[i], static_cast<void*>(tex), peek_or<uint8_t>(tex, 8, 0xEE),
+                          peek_or<uint8_t>(tex, 9, 0xEE), peek_or<uint8_t>(tex, 0xA, 0xEE), peek_or<uint8_t>(tex, 0xB, 0xEE));
+            log += b;
+            for (uint32_t v : r) std::snprintf(b, sizeof b, " %08X", v), log += b;
+            if (void** vt = peek_or<void**>(tex, 0, nullptr)) {
+                std::snprintf(b, sizeof b, "\n     vtable rva %llX; +0x28 rva %llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(vt) - reinterpret_cast<uintptr_t>(g_base)),
+                              static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(peek_or<uint8_t*>(vt, 0x28, nullptr)) - reinterpret_cast<uintptr_t>(g_base)));
+                log += b;
+            }
+        };
+        uint32_t want = 0;
+        int of_model = -1, parts_of = -1, idx = -1, dump = -1;
+        if (std::sscanf(args.c_str() + 3, " dump %d", &dump) == 1 && dump >= 0 && static_cast<size_t>(dump) < n) {   // its object's bytes
+            uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(dump) * 8, nullptr);
+            show(static_cast<size_t>(dump));
+            for (int o = 0; tex && o < 0x2C0; o += 32) {
+                std::snprintf(b, sizeof b, "\n  +%03X", o);
+                log += b;
+                for (int k = 0; k < 32; k += 4) std::snprintf(b, sizeof b, " %08X", peek_or<uint32_t>(tex, o + k, 0)), log += b;
+            }
+            return log;
+        }
+        if (std::sscanf(args.c_str() + 3, " idx %d", &idx) == 1 && idx >= 0 && static_cast<size_t>(idx) < n) {   // a texture and the models listing it
+            show(static_cast<size_t>(idx));
+            std::string who;
+            for (size_t m = 0; infos && m < models; ++m) {
+                uint32_t* mb = peek_or<uint32_t*>(infos + m * 0x90, 0x50, nullptr);
+                uint32_t* me = peek_or<uint32_t*>(infos + m * 0x90, 0x58, nullptr);
+                for (uint32_t* u = mb; u && u < me && u - mb < 256; ++u)
+                    if ((peek_or<uint32_t>(u, 0, 0) & 0xFFFFFF) == static_cast<uint32_t>(idx)) {
+                        const Table r = table(tp, 0xFB78);
+                        int placed = 0;
+                        for (size_t i = 0; i < r.count; ++i) placed += peek_or<uint32_t>(r.first + i * 0x70, 0x10, 0xFFFFFFFF) == m;
+                        who += " " + std::to_string(m) + " (" + std::to_string(placed) + " placed, zone " + std::to_string(listed_zone(static_cast<int>(m))) + ")";
+                        break;
+                    }
+            }
+            return log + "\n     listed by" + who;
+        }
+        if (std::sscanf(args.c_str() + 3, " parts %d", &parts_of) == 1 && parts_of >= 0 && static_cast<size_t>(parts_of) < n) {
+            // where each part of a texture is: its id (0x05000000 | t << 4 | part) in each package's table (0x1331BE0)
+            show(static_cast<size_t>(parts_of));
+            for (int e = 0; e < 256; ++e) {
+                if (!peek_or<void*>(tp + (static_cast<std::ptrdiff_t>(e) + 0xE37) * 16, 8, nullptr)) continue;
+                for (int part = 0; part < 4; ++part) {
+                    const int id    = 0x5000000 + parts_of * 16 + part;
+                    const int entry = reinterpret_cast<int (*)(uint8_t*, int, int)>(g_base + 0x1331BE0)(tp, id, e);
+                    if (entry >= 0) std::snprintf(b, sizeof b, "\n     part %d: package %d entry %d (archive %p)", part, e, entry, peek_or<void*>(tp, 0xAB70 + e * 8, nullptr)), log += b;
+                }
+            }
+            return log;
+        }
+        if (std::sscanf(args.c_str() + 3, " model %d", &of_model) == 1 && infos && of_model >= 0 && static_cast<size_t>(of_model) < models) {
+            // a model's textures, and which other models list each
+            uint8_t* info = infos + static_cast<std::ptrdiff_t>(of_model) * 0x90;
+            uint32_t* tb = peek_or<uint32_t*>(info, 0x50, nullptr);
+            uint32_t* te = peek_or<uint32_t*>(info, 0x58, nullptr);
+            for (uint32_t* t = tb; t && t < te && t - tb < 64; ++t) {
+                const uint32_t ti = peek_or<uint32_t>(t, 0, 0) & 0xFFFFFF;
+                if (ti >= n) continue;
+                show(ti);
+                std::string who;
+                int k = 0;
+                for (size_t m = 0; m < models && k < 12; ++m) {
+                    uint32_t* mb = peek_or<uint32_t*>(infos + m * 0x90, 0x50, nullptr);
+                    uint32_t* me = peek_or<uint32_t*>(infos + m * 0x90, 0x58, nullptr);
+                    for (uint32_t* u = mb; u && u < me && u - mb < 256; ++u)
+                        if ((peek_or<uint32_t>(u, 0, 0) & 0xFFFFFF) == ti) {
+                            who += " " + std::to_string(m), ++k;
+                            break;
+                        }
+                }
+                log += "\n     listed by" + who;
+            }
+        } else if (std::sscanf(args.c_str() + 3, "%u", &want) == 1) {
+            for (size_t i = 0; i < n; ++i)
+                if (peek_or<uint32_t>(recs, static_cast<std::ptrdiff_t>(i) * 0x38, 0) == want) show(i);
+        } else {
+            int shown = 0;
+            for (size_t i = 0; i < n && shown < 12; ++i)
+                if (!used[i]) show(i), ++shown;
+        }
+        // the two paths the loader fills with a texture's hash (direct_load): the package's and the loose one's (+0xA)
+        alignas(16) uint8_t paths[0x400] = {};
+        reinterpret_cast<void (*)(uint8_t*, uint8_t*)>(g_base + 0x13213D0)(paths, tp + 0xAAB0);
+        for (int w = 0; w < 2; ++w) {
+            std::snprintf(b, sizeof b, "\n  path %d: %.200s; cursor at +%lld; raw: ", w, reinterpret_cast<const char*>(paths + 0x10 + w * 0x104),
+                          static_cast<long long>(*reinterpret_cast<uint8_t**>(paths + w * 8) - (paths + 0x10 + w * 0x104)));
+            log += b;
+            const uint8_t* raw = paths + 0x10 + w * 0x104;
+            for (int k = 0; k < 0x60; ++k) {
+                const uint8_t c = raw[k];
+                if (c >= 32 && c < 127) log += static_cast<char>(c);
+                else std::snprintf(b, sizeof b, "<%02X>", c), log += b;
+            }
+        }
+        return log;
     }
     if (args.rfind("unused", 0) == 0) {   // wm unused: models no placement uses and no zone lists (slots for add-on pieces)
         const Table r = table(tp, 0xFB78);

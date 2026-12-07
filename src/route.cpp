@@ -15,6 +15,7 @@
 // Its screens are the HUD layer's canvas (canvas.cpp). While a menu, a dialog or a checkpoint is up the car is held
 // (no driving input, stopped) and the controller's buttons are a pad layer's, so the game doesn't see them; while
 // driving, only X, Menu and View are. Presses are read with XInput in the world update, on the game's thread.
+#include "sounds.hpp"
 #include "route.hpp"
 
 #include "canvas.hpp"
@@ -635,11 +636,13 @@ void event_action(int row) {
 
 void event_frame(uint16_t press) {
     if (g_redraw_at.load()) return;   // leaving for the start line: the page fades with the dialog first (g_redraw_at)
+    if (press & (kUp | kDown)) play_sound(Sound::Move);   // the game's menu sounds
     if (press & kUp) g_ev_row = (g_ev_row + ui::kEvRows - 1) % ui::kEvRows;
     if (press & kDown) g_ev_row = (g_ev_row + 1) % ui::kEvRows;
-    if (press & kA) event_action(g_ev_row);
+    if (press & kA) play_sound(Sound::Select), event_action(g_ev_row);
     if (g_mode != Mode::Event || g_kb.load() == 1) return;
     if (press & kB) {
+        play_sound(Sound::Back);
         save_now("event page");
         return stop("event page closed");
     }

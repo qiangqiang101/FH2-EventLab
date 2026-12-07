@@ -22,6 +22,7 @@
 #include "route.hpp"
 #include "smoke.hpp"
 
+#include <array>
 #include <map>
 #include <windows.h>
 #include <tlhelp32.h>
@@ -243,6 +244,9 @@ std::vector<size_t> checkpoint_order(const Route& r, bool log) {
     return order;
 }
 
+// The grid's slots as written (make_nt), for putting the car back on one (gamerace_world_frame)
+std::array<std::array<float, 3>, kGridSlots> g_slots{};
+
 std::string make_nt(const Route& r) {
     std::string x = "\t<TrackLocators>\r\n";
     char name[64];
@@ -283,6 +287,7 @@ std::string make_nt(const Route& r) {
         }
         std::snprintf(name, sizeof name, "start_location_%03d", i);
         locator(x, name, p, yaw);
+        g_slots[static_cast<size_t>(i)] = {p[0], p[1], p[2]};
     }
     // the checkpoints in the order the game's own routes have them (all 160 stock .nt files): the
     // first checkpoint is the first gate after the start, never at the grid, and the last one is on finish_line. So a
@@ -721,8 +726,13 @@ float d_car_route(uint8_t* car, void* trackable) {
     if (L.len < 10.f) return game;
     float dist = 0.f, s = 0.f;
     auto it = g_lap_at.find(car);
-    if (it != g_lap_at.end()) s = lap_nearest(L, q, &it->second, nullptr, &dist);
-    if (it == g_lap_at.end() || dist > 40.f) {   // new, or put somewhere else: the nearest going the car's way
+    if (it != g_lap_at.end()) {
+        // near where it was (60 m back to 200 m on); put further off than 40 m (the game's reset put a car rolled off a
+        // Hot Wheels track onto the road under it, 113 m away, and the nearest place on the whole line was by the finish:
+        // the sprint was won before its first checkpoint), its place is kept: it never jumps ahead
+        s = lap_nearest(L, q, &it->second, nullptr, &dist);
+        if (dist > 40.f) s = it->second;
+    } else {   // new: the nearest going the car's way
         s = lap_nearest(L, q, nullptr, fwd, &dist);
         if (dist > 1e10f) s = lap_nearest(L, q, nullptr, nullptr, &dist);
     }
@@ -1195,6 +1205,36 @@ void gamerace_world_frame(const float player[3]) {
     if (const DWORD until = g_trace_until.load(); until && static_cast<int32_t>(until - GetTickCount()) > 0 && GetTickCount() - traced > 2000) {
         traced = GetTickCount();
         logf("gamerace: the player's car at (%.1f, %.1f, %.1f)", player[0], player[1], player[2]);
+    }
+    // The race's start puts the car on its grid slot, then, as the countdown comes, back behind it and drives it in,
+    // on the map's own ground: under any of EventLab's objects there (tested: a start on a deck 5 m up, the car put
+    // and driven in on the runway under it). Once it has stopped on its slot, well under it, it's put at the slot's
+    // height (the start line's: where the route was driven), and falls the half metre onto what's there.
+    {
+        static float last[3] = {};
+        static DWORD still_since = 0;
+        static bool lifted = false;
+        const DWORD now = GetTickCount();
+        // (the start can come well after the route's taken: the race loads first; 20 s after it, not yet started)
+        const DWORD until = g_trace_until.load();
+        const bool starting = until && static_cast<int32_t>(until + 40000 - now) > 0;
+        if (!starting) lifted = false, still_since = 0;
+        else if (!lifted) {
+            const float mv = std::fabs(player[0] - last[0]) + std::fabs(player[2] - last[2]);
+            if (mv > 0.05f || !still_since) still_since = now;
+            for (const auto& s : g_slots) {
+                const float dx = player[0] - s[0], dz = player[2] - s[2];
+                // on it (the drive-in ends exactly there; where it's put to start it is a few metres from others)
+                if (now - still_since > 600 && dx * dx + dz * dz < 1.f && s[1] - player[1] > 1.5f) {
+                    lifted = true;
+                    const bool ok = world_car_lift(s[1]);
+                    logf("gamerace: the car started %.1f m under its grid slot (on EventLab's objects): put on it%s", s[1] - player[1],
+                         ok ? "" : " (couldn't be)");
+                    break;
+                }
+            }
+        }
+        std::memcpy(last, player, sizeof last);
     }
     const int want = g_want.exchange(0);
     test_frame(player);

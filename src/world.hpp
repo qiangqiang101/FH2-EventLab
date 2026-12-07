@@ -42,6 +42,8 @@ void world_unload_all();                         // the layout's props and the r
 void world_set_route(const Route& r);            // the route, and the flags at its gates (any thread)
 bool world_car_pose(float pos[3], float fwd[3]); // the player's car: where, which way (the game's thread only)
 void world_teleport(const float at[3]);
+// The player's car put at height y where it is, stopped (the world update's thread). False if it couldn't be.
+bool world_car_lift(float y);
 bool world_car_push(float speed);                // the player's car given that speed ahead, m/s (the game's thread)          // the player's car to the road nearest `at` (the game's fast travel; any thread)
 // The editor's (any thread): a prop at a point; moving and turning props (by index in the layout), deleting them;
 // where they all are.
@@ -50,6 +52,7 @@ int world_place_rot(const std::string& name, const float pos[3], const float rot
 size_t world_prop_count();
 void world_move(const std::vector<int>& which, const float delta[3], float dyaw);
 void world_turn(const std::vector<int>& which, float dyaw); // about their middle, as a group
+void world_bumprec(int seconds);   // (testing) the car's pose every frame to the log for that long
 std::vector<Prop> world_snapshot();          // the layout's props as saved (the editor's undo)
 void world_restore(std::vector<Prop> props); // puts a snapshot back
 void world_delete(std::vector<int> which);

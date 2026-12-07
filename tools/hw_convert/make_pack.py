@@ -3,15 +3,20 @@
 #   python make_pack.py [pieces.tsv]
 #
 # pieces.tsv (beside this script): FH3 entry <tab> slot <tab> name <tab> level (1: turned to lie level, long side ahead)
-# [<tab> more hw_convert options, e.g. --scale-yz 0.5]
+# [<tab> more hw_convert options, e.g. --scale-yz 0.5; and --end x,z,heading: an end placed by hand, ends.end_at;
+# --support: a support (a strut) that snaps under track]
 # For each piece: the FH3 model taken from FH3's GeoChunk0.minizip, converted by hw_convert (FH2's Temporary Road,
 # GeoChunk0 entry 5264, as the template) into the pack's media\tracks\anthem\patch_bin\Anthemout.<slot>.modelbin, its
 # collision shape eventlab\<slot>.json, its library picture eventlab\<slot>.png (192 x 152, as tools/prop_pictures'),
-# then eventlab\pieces.tsv and mod.json. loadorder.txt is left to Extra Options: it adds a new pack's folder itself as
+# its ends for snapping (ends.py), then eventlab\pieces.tsv (slot, name, tab, ends) and mod.json. loadorder.txt is left to Extra Options: it adds a new pack's folder itself as
 # the game starts, and a name listed twice turns off every pack for that run.
 import json, os, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw
+
+import textures
+from smooth import smooth_shape
+from ends import best_ends, end_at, find_ends, load_obj, spine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FH3 = r"D:\Games\DUMPDUMP\Microsoft.ForzaHorizon3HotWheels\Media\Tracks\island\GeoChunk0.minizip"
@@ -63,7 +68,7 @@ def picture(obj, out, w=192, h=152):
 
 
 def main():
-    pieces = [l.rstrip("\n").split("\t") for l in open(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "pieces.tsv"))
+    pieces = [l.rstrip("\n").split("\t") for l in open(next((a for a in sys.argv[1:] if not a.startswith("--")), os.path.join(HERE, "pieces.tsv")))
               if l.strip() and not l.startswith("#")]
     os.makedirs(WORK, exist_ok=True)
     pack = os.path.join(MODS, PACK)
@@ -79,6 +84,21 @@ def main():
     if not os.path.exists(road): run("extract", FH2, "5264", road)
     if not os.path.exists(wall): run("extract", FH2, "23536", wall)
     subprocess.run([sys.executable, os.path.join(HERE, "clean_template.py"), road, wall, tpl], check=True)
+    # The track pieces' template: FH3's own track textures (textures.py) in three of the map's texture slots the
+    # pieces' models have taken over, named by those slots' hashes, their data added to a copy of FH2's GeoChunk5 kept
+    # in eventlab\track_files (EventLab puts it in the track's folder: packs.cpp). --plain: none, every piece plain.
+    slots, tpl_track = {}, tpl
+    track_files = os.path.join(ev, "track_files")
+    for f in ("GeoChunk5.minizip", "ChunkMap5.dat"):   # a copy left from an earlier run
+        for d in (track_files, os.path.dirname(media)):
+            if os.path.exists(os.path.join(d, f)): os.remove(os.path.join(d, f))
+    if "--plain" not in sys.argv:
+        slots = textures.make(EXE, FH3, WORK, track_files, os.path.dirname(FH2))
+        tpl_track = os.path.join(WORK, "template_track.modelbin")
+        tex_opts = []
+        for k, opt in (("colour", "--diffuse"), ("normal", "--normal"), ("gloss", "--gloss")):
+            tex_opts += [opt, "Game:\\Media\\tracks\\anthem\\eventlab\\hotwheels_" + k + f".swatchbin@{slots[k][1]:08X}"]
+        subprocess.run([sys.executable, os.path.join(HERE, "clean_template.py"), road, wall, tpl_track] + tex_opts, check=True)
     listing = []
     for entry, slot, name, level, *extra in pieces:
         slot = int(slot)
@@ -86,17 +106,52 @@ def main():
         if not os.path.exists(src):
             run("extract", FH3, entry, src)
         shape = os.path.join(ev, f"{slot}.json")
-        obj = os.path.join(WORK, f"{entry}.obj")
-        args = [tpl, src, os.path.join(media, f"Anthemout.{slot:05d}.modelbin"), shape, obj] + (["--level"] if level == "1" else []) + (extra[0].split() if extra and extra[0].strip() else [])
+        obj = os.path.join(WORK, f"slot{slot}.obj")   # per slot: a mirrored copy has its own
+        opts = extra[0].split() if extra and extra[0].strip() else []
+        # --end x,z,heading: an end placed by hand (ends.end_at), for a piece whose caps can't be told apart; the rest
+        # go to hw_convert
+        # --support: a support (a strut), snapped under track pieces' roads (src/editor.cpp, attach_support)
+        hints = [opts[i + 1] for i in range(len(opts) - 1) if opts[i] == "--end"]
+        # --keep-ends i,j,..: of the ends found, only these (by their order; for an odd shape the finder found a false
+        # one on: its numbers from ends.best_ends); --keep-ends none: only the --end ones
+        keep = next((opts[i + 1] for i in range(len(opts) - 1) if opts[i] == "--keep-ends"), None)
+        opts = [o for i, o in enumerate(opts) if o != "--keep-ends" and (i == 0 or opts[i - 1] != "--keep-ends")]
+        support = "--support" in opts
+        opts = [o for i, o in enumerate(opts) if o not in ("--end", "--support") and (i == 0 or opts[i - 1] != "--end")]
+        args = [tpl_track, src, os.path.join(media, f"Anthemout.{slot:05d}.modelbin"), shape, obj] + (["--level"] if level == "1" else []) + opts + (["--uv-metres", str(textures.UV_METRES)] if slots else [])
         print(f"{name} (FH3 {entry} -> slot {slot}): {run(*args).strip().splitlines()[-1]}")
+        if not best_ends(*load_obj(obj)) and not hints:   # not a run of track: the plain template
+            run(*([tpl] + args[1:]))
         d = json.load(open(shape))
         d["model"] = slot
+        # --smooth: its collision made smooth where it's curved (smooth.py). Off: tested in game (a raised ramp and hump
+        # at 125-170 km/h) it changed nothing measurable, for 10-30 times the triangles
+        if "--smooth" in sys.argv:
+            d["verts"], d["tris"] = smooth_shape(d["verts"], d["tris"])
         json.dump(d, open(shape, "w"))
         picture(obj, os.path.join(ev, f"{slot}.png"))
-        listing.append(f"{slot}\t{name}\tHOT WHEELS")
+        # its ends, for snapping (ends.py): 9 numbers an end (point, out, up), ';' between ends
+        ends = best_ends(*load_obj(obj))
+        if keep is not None:
+            ends = [] if keep == "none" else [ends[int(k)] for k in keep.split(",") if int(k) < len(ends)]
+        for hint in hints:
+            e = end_at(*load_obj(obj), *(float(v) for v in hint.split(",")))
+            if e is None:
+                raise SystemExit(f"{name}: no road at the end hinted at {hint}")
+            if all(np.linalg.norm(e["point"] - o["point"]) > 2 for o in ends):
+                ends.append(e)
+        # where supports go under it (ends.spine): 4 numbers a point (x, z, road, underside), ';' between points
+        sp = spine(*load_obj(obj)) if ends else []
+        listing.append(f"{slot}\t{name}\tHOT WHEELS\t" + ";".join(",".join(f"{v:.4f}" for v in (*e["point"], *e["out"], *e["up"])) for e in ends)
+                       + "\t" + ";".join(",".join(f"{v:.3f}" for v in p) for p in sp) + "\t" + ("support" if support else ""))
+        print(f"   {len(ends)} ends, {len(sp)} support points" + (", a support" if support else ""))
     # the map's models whose textures the template's material uses, kept loaded with the pieces (src/packs.cpp)
+    if slots:
+        open(os.path.join(ev, "textures.txt"), "w").write(
+            "# the map's textures the pack gives pictures of its own (src/packs.cpp): hash, slot, package, width, height\n"
+            + "".join(f"{h:08X} {t} {textures.PACKAGE} {textures.SIZE} {textures.SIZE}\n" for t, h in slots.values()))
     open(os.path.join(ev, "texture_models.txt"), "w").write("# FH2 models to keep loaded for their textures (src/packs.cpp)\n8982\n")
-    open(os.path.join(ev, "pieces.tsv"), "w").write("# slot\tname\tlibrary tab (src/packs.cpp)\n" + "\n".join(listing) + "\n")
+    open(os.path.join(ev, "pieces.tsv"), "w").write("# slot\tname\tlibrary tab\tends\tspine\trole (src/packs.cpp)\n" + "\n".join(listing) + "\n")
     json.dump({"format_version": 1, "id": "eventlab-hot-wheels", "name": PACK, "author": "EventLab",
                "version": "0.1.0", "description": "FH3's Hot Wheels track pieces for EventLab's Blueprint Builder",
                "media": "media", "dependencies": []}, open(os.path.join(pack, "mod.json"), "w"), indent=2)

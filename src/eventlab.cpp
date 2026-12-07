@@ -1,6 +1,7 @@
 // EventLab: Forza Horizon 5/6-style EventLab for Forza Horizon 2 (PC, Azimuth), on the FH2 Mod Platform.
 // The plan, and what's known about the game, is in docs/design.md.
 #include "eventlab.hpp"
+#include "packs.hpp"
 #include "game.hpp"
 #include "drivatars.hpp"
 #include "editor.hpp"
@@ -262,6 +263,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     gamerace_init();   // the full race's route files, there when the game starts
     smoke_init();      // the blue start/finish flare (particle files, there when the game starts)
     pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
+    packs_install_files();   // the add-on packs' track files (the Hot Wheels textures' package), there when the track loads
     art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
     art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
     hub_register();
@@ -287,6 +289,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          if (m < 50) return reply_text(reply, size, "camrange <metres> (50 or more)");
                          editor_set_range(m);
                          reply_text(reply, size, "the camera may fly " + std::to_string(static_cast<int>(m)) + " m from the car");
+                     }, nullptr);
+    api->add_command(g_mod, "bumprec", "bumprec <seconds>: testing: the car's pose every frame to the log",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         world_bumprec(std::max(1, std::atoi(args)));
+                         reply_text(reply, size, "recording");
                      }, nullptr);
     api->add_command(g_mod, "trail", "trail: the car body's positions over the last 20 s (testing falls through objects)",
                      [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_trail()); }, nullptr);
@@ -344,6 +351,13 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "snaptest <name> x y z yaw pitch roll");
                          reply_text(reply, size, editor_snaptest(n, a, r));
                      }, nullptr);
+    api->add_command(g_mod, "put", "put <name> x y z yaw pitch roll: testing: a prop placed there, turned so",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         char n[64] = {};
+                         float a[3], r[3];
+                         if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "put <name> x y z yaw pitch roll");
+                         reply_text(reply, size, world_place_rot(n, a, r, true) >= 0 ? "placed" : "not placed");
+                     }, nullptr);
     api->add_command(g_mod, "aimtest", "aimtest <name> ox oy oz tx ty tz yaw pitch roll: testing: a held piece aimed from o towards t",
                      [](void*, const char*, const char* args, char* reply, size_t size) {
                          char n[64] = {};
@@ -360,6 +374,12 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          const std::string r = editor_raytest(x, z, top);
                          logf("%s", r.c_str());
                          reply_text(reply, size, r);
+                     }, nullptr);
+    api->add_command(g_mod, "wallscan", "wallscan <x> <z> [r]: testing: the world's collision surfaces around there",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         float x = 0, z = 0, r = 100;
+                         if (std::sscanf(args, "%f %f %f", &x, &z, &r) < 2) return reply_text(reply, size, "wallscan <x> <z> [r]");
+                         reply_text(reply, size, editor_wallscan(x, z, r));
                      }, nullptr);
     api->add_command(g_mod, "surfaces", "surfaces: testing: the ground's surfaces across the road at the car, to the log",
                      [](void*, const char*, const char*, char* reply, size_t size) {

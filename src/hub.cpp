@@ -424,6 +424,12 @@ std::string deleted_hidden(size_t i) {
     return " Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotFirstDeleted + i % 8) + "_Is_" + std::to_string(i + 1) +
            ", Converter={StaticResource FH2Mod_HideIf}}\"";
 }
+// In its place, the carousel's own empty tile (the look of the row's end): the row places tiles by their place in the
+// list, so a hidden one left a hole (the last one deleted: a gap before the row's faint tiles)
+std::string deleted_shown(size_t i) {
+    return " Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotFirstDeleted + i % 8) + "_Is_" + std::to_string(i + 1) +
+           ", Converter={StaticResource FH2Mod_ShowIf}}\"";
+}
 // The game fills a strip or grid with empty tiles where it has no items (Monthly Rivals, Vinyl Select): a layer of
 // them under the list, the tiles over them.
 std::string placeholders(int count, int w, int h, const char* margin) {
@@ -502,7 +508,9 @@ std::string showcase_view(int view, const std::vector<Item>& items, const char* 
                                  "}\" Template=\"{StaticResource EL_ShowcaseTile}\" Tag=\"" + name_text(view, i, false, it.shown(), true) + "\"" +
                                  anim_index(4 + static_cast<int>(std::min<size_t>(i, 6))) + "/>";
         // MY EVENTS' tiles in a Grid of the page's DataContext, which hides it once it's deleted (the tile's own is its item)
-        tiles += view == kViewMyEvents ? "<Grid" + deleted_hidden(i) + ">" + tile + "</Grid>" : tile;
+        tiles += view == kViewMyEvents ? "<Grid><Control Style=\"{StaticResource A_Style_Control_Carousel6EmptyItemStyle}\" Focusable=\"False\"" +
+                                             deleted_shown(i) + "/><Grid" + deleted_hidden(i) + ">" + tile + "</Grid></Grid>"
+                                       : tile;
     }
     if (items.empty())   // as the game's empty pages (Recommended Designs): nothing to pick, a message in the middle
         return "<StackPanel Visibility=\"" + shown(view) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">" + view_in(view) + title("EVENTLAB", name) +

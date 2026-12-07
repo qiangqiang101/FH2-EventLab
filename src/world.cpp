@@ -291,13 +291,16 @@ void spawn_one(void* a) {
     default_key(key);
     std::memcpy(obj + off::kObjKey, key, 16);
     *reinterpret_cast<int32_t*>(obj + off::kObjState) = 5;
-    // The point the game fades a loose piece from (~150 m from where it "broke", to the car): its own spot, or, if
-    // that's over 100 m from the car, 100 m from the car toward it. Set as it's made: left at its spot until the next
-    // world frame moved it, a copy further off (in CREATION MODE, or held) was gone by then, made again 2 s later,
-    // gone again: it blinked.
+    // The point the game fades a loose piece from (~150 m from where it "broke", to the player): its own spot, or, if
+    // that's over 100 m from the player, 100 m from the player toward it. The player: the editor's camera while it
+    // flies (the user's rule: the car doesn't move while building; the world follows the camera, and the game measured
+    // the fade from there: pieces the camera flew 300 m and more from the car faded, were made again, and blinked),
+    // else the car. Set as it's made: left at its spot until the next world frame moved it, a copy further off was
+    // gone by then, made again 2 s later, gone again: it blinked.
     {
-        float bx = p.pos[0], bz = p.pos[2];
-        const float dx = p.pos[0] - g_player[0], dz = p.pos[2] - g_player[2], d = std::hypot(dx, dz);
+        float bx = p.pos[0], bz = p.pos[2], ref[3] = {g_player[0], g_player[1], g_player[2]};
+        editor_camera(ref);
+        const float dx = p.pos[0] - ref[0], dz = p.pos[2] - ref[2], d = std::hypot(dx, dz);
         if (d > 100.f) bx = p.pos[0] - dx * (d - 100.f) / d, bz = p.pos[2] - dz * (d - 100.f) / d;
         std::memcpy(obj + off::kObjBrokeX, &bx, 4);
         std::memcpy(obj + off::kObjBrokeZ, &bz, 4);
@@ -410,6 +413,38 @@ void car_push(void* a) {
         reinterpret_cast<void (*)(uint8_t*)>(release)(car);
 }
 
+// The player's car put at a height (its x and z kept), stopped: its dynamics' position (+0x10) written and SetVelocity
+// (as car_push) given 0. For a race's grid on EventLab's objects (gamerace.cpp): the game's start puts the car on the
+// map's ground under them.
+struct LiftCall {
+    float y;
+    bool ok;
+};
+void car_lift(void* a) {
+    auto* c = static_cast<LiftCall*>(a);
+    using LocalPlayerFn = void* (*)(void* mgr, int index);
+    using PlayerCarFn   = void (*)(void* player, uint8_t** car);
+    void* pm = peek_or<void*>(reinterpret_cast<void*>(g_base + rva::kPlayerManager), 0, nullptr);
+    if (!pm) return;
+    void* player = reinterpret_cast<LocalPlayerFn>(g_base + rva::kLocalPlayer)(pm, 0);
+    if (!player) return;
+    uint8_t* car = nullptr;
+    reinterpret_cast<PlayerCarFn>(g_base + rva::kPlayerCar)(player, &car);
+    if (!car) return;
+    if (uint8_t* iface = peek_or<uint8_t*>(car, 0x4C08, nullptr)) {
+        void** dvt = peek_or<void**>(iface, 0, nullptr);
+        if (dvt && reinterpret_cast<uintptr_t>(dvt[0x290 / 8]) == g_base + 0x12E3CF0 && poke(iface - 0x3A0, 0x14, c->y)) {
+            alignas(16) float v[4] = {0, 0, 0, 0};
+            reinterpret_cast<void (*)(void*, const float*)>(dvt[0x290 / 8])(iface, v);
+            c->ok = true;
+        }
+    }
+    void** vt     = peek_or<void**>(car, 0, nullptr);
+    void* release = peek_or<void*>(vt, 0x18, nullptr);
+    if (release && reinterpret_cast<uintptr_t>(release) >= g_base && reinterpret_cast<uintptr_t>(release) < g_base + kGameImageSize)
+        reinterpret_cast<void (*)(uint8_t*)>(release)(car);
+}
+
 struct PoseCall {
     float pos[3], fwd[3];
     bool ok;
@@ -433,7 +468,31 @@ struct TrailPt {
 std::mutex g_trail_mu;
 std::deque<TrailPt> g_trail;
 DWORD g_drop_told = 0;
+std::atomic<DWORD> g_bumprec_until{0};   // (testing, "bumprec <s>") the car's pose every frame to the log until then
+void bumprec_frame() {
+    if (GetTickCount() > g_bumprec_until.load()) return;
+    using LocalPlayerFn = void* (*)(void* mgr, int index);
+    using PlayerCarFn   = void (*)(void* player, uint8_t** car);
+    void* pm = peek_or<void*>(reinterpret_cast<void*>(g_base + rva::kPlayerManager), 0, nullptr);
+    void* player = pm ? reinterpret_cast<LocalPlayerFn>(g_base + rva::kLocalPlayer)(pm, 0) : nullptr;
+    uint8_t* car = nullptr;
+    if (player) reinterpret_cast<PlayerCarFn>(g_base + rva::kPlayerCar)(player, &car);
+    if (!car) return;
+    if (uint8_t* body = peek_or<uint8_t*>(car, 0x4C08, nullptr)) {
+        float m[16] = {};
+        peek(body - 0x3A0, 0x10, &m);
+        logf("bump: %u pos %.3f %.3f %.3f r %.3f %.3f %.3f u %.3f %.3f %.3f f %.3f %.3f %.3f", static_cast<unsigned>(GetTickCount()), m[0], m[1], m[2], m[4],
+             m[5], m[6], m[8], m[9], m[10], m[12], m[13], m[14]);
+    }
+    void** vt     = peek_or<void**>(car, 0, nullptr);
+    void* release = peek_or<void*>(vt, 0x18, nullptr);
+    if (release && reinterpret_cast<uintptr_t>(release) >= g_base && reinterpret_cast<uintptr_t>(release) < g_base + kGameImageSize)
+        reinterpret_cast<void (*)(uint8_t*)>(release)(car);
+}
+void bumprec_start(int seconds) { g_bumprec_until = GetTickCount() + static_cast<DWORD>(seconds) * 1000; }
+
 void trail_frame() {
+    bumprec_frame();
     const DWORD now = GetTickCount();
     std::scoped_lock lk{g_trail_mu};
     g_trail.push_back({now, {g_car_body[0], g_car_body[1], g_car_body[2]}});
@@ -550,19 +609,22 @@ void keep_layout(uint8_t* mgr) {
         // editor's camera while it flies, to its edge, not its middle (a 450 m loop's middle is far from the player on
         // its end; a piece in front of the editor's camera can be far from the car). It's made within the spawn radius
         // of that, and kept on while it is: the point the game fades a loose piece from (~150 m from where it "broke",
-        // measured to the car) is kept 100 m from the car toward it, and the distance the world update switches loose
+        // measured to the player: the camera while it flies) is kept 100 m from it toward the copy, and the distance the world update switches loose
         // objects off at (car to middle, mgr+0x4E0) is raised to take it in (need_on, d_world_update).
         // In CREATION MODE (the user's rule), no prop is hidden: every one of the layout's is made and kept, however
-        // far from the car: its fade point kept 100 m from the car toward it, and the switch-off distance taking it in.
+        // far from the car: its fade point kept 100 m from the camera toward it, and the switch-off distance taking it in.
+        // While the editor's camera flies, the fade point's kept 100 m from the camera toward the copy (see spawn).
+        const float rx = have_cam ? p.pos[0] - cam[0] : dx, rz = have_cam ? p.pos[2] - cam[2] : dz, rd = std::hypot(rx, rz);
         if (k < g_layout.size() && have_cam) {
             const float d = std::sqrt(d2);
-            if (p.obj && alive(mgr, p) && d > 100.f) {
-                const float s = (d - 100.f) / d;
-                const float bx = p.pos[0] - dx * s, bz = p.pos[2] - dz * s;
+            if (p.obj && alive(mgr, p) && rd > 100.f) {
+                const float s = (rd - 100.f) / rd;
+                const float bx = p.pos[0] - rx * s, bz = p.pos[2] - rz * s;
                 std::memcpy(p.obj + off::kObjBrokeX, &bx, 4);
                 std::memcpy(p.obj + off::kObjBrokeZ, &bz, 4);
             }
-            need_on = std::max(need_on, d);
+            // the switch-off distance: the camera's too (the user's rule: in CREATION MODE distances are the camera's)
+            need_on = std::max({need_on, d, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2])});
             d2      = 0;
         } else if (k < g_layout.size() && world_model_of(p.name) >= 0) {
             const float rad  = worldmodels_radius(p.name);
@@ -570,15 +632,29 @@ void keep_layout(uint8_t* mgr) {
             float edge       = std::max(0.f, d - rad);
             if (have_cam) edge = std::min(edge, std::max(0.f, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]) - rad));
             if (edge < kSpawnRadius) {
-                if (p.obj && alive(mgr, p) && d > 100.f) {
-                    const float s = (d - 100.f) / d;
-                    const float bx = p.pos[0] - dx * s, bz = p.pos[2] - dz * s;
+                if (p.obj && alive(mgr, p) && rd > 100.f) {
+                    const float s = (rd - 100.f) / rd;
+                    const float bx = p.pos[0] - rx * s, bz = p.pos[2] - rz * s;
                     std::memcpy(p.obj + off::kObjBrokeX, &bx, 4);
                     std::memcpy(p.obj + off::kObjBrokeZ, &bz, 4);
                 }
                 need_on = std::max(need_on, d);
+                if (have_cam) need_on = std::max(need_on, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]));
             }
             d2 = edge * edge;
+        }
+        // A copy that's kept (in reach, or anywhere in CREATION MODE) the game has started fading anyway: the fade
+        // stopped. (The fade point above didn't hold for copies 350 m and more from the car: the game faded them, the
+        // layout made each again 2 s later while the faded one was still there, and the two blinked against each other.)
+        if (k < g_layout.size() && p.obj && d2 <= kSpawnRadius * kSpawnRadius && slot_obj(mgr, p.slot) == p.obj &&
+            peek_or<uint32_t>(p.obj, off::kObjDefId, 0) == p.id) {
+            if (const uint16_t f = peek_or<uint16_t>(p.obj, off::kObjFade, 0); f != 0) {
+                static int told = 0;
+                if (told++ < 3)
+                    logf("props: the game began fading %s (fade %04X, %.0f m from the car): stopped", p.name.c_str(), f,
+                         std::hypot(p.pos[0] - g_player[0], p.pos[2] - g_player[2]));
+                poke<uint16_t>(p.obj, off::kObjFade, 0);
+            }
         }
         if (alive(mgr, p)) {
             // a world model's copy: its body's "touches nothing" field kept set (d_make_body sets it as the body's made;
@@ -740,17 +816,24 @@ void ghost_frame(uint8_t* mgr) {
     }
     if (made) g_ghost_at = now;
     // the held copies, kept on however far the car is (the editor's camera flies): the switch-off distance takes them in
-    // (d_world_update), and the point the game fades a loose piece from (~150 m from where it "broke", to the car) is
-    // kept 100 m from the car toward it, as the layout's copies' (a held piece 205 m from the car, next to a loop, was
+    // (d_world_update), and the point the game fades a loose piece from (~150 m from where it "broke", to the player: the
+    // camera while it flies) is kept 100 m from it toward the copy, as the layout's copies' (a held piece 205 m from the car, next to a loop, was
     // there but faded: not drawn)
     float need = 0;
     for (size_t i = 0; i < kMaxGhosts && i < want.size(); ++i) {
         Prop& g = g_ghosts[i];
         if (!g.obj || slot_obj(mgr, g.slot) != g.obj) continue;
-        const float dx = g.pos[0] - g_player[0], dz = g.pos[2] - g_player[2], d = std::hypot(dx, dz);
-        need = std::max(need, d);
-        if (d > 100.f) {
-            const float k = (d - 100.f) / d, bx = g.pos[0] - dx * k, bz = g.pos[2] - dz * k;
+        // never faded (the user's rule: in CREATION MODE nothing goes): a fade the game began, stopped, as the
+        // layout's copies' (keep_layout)
+        if (peek_or<uint32_t>(g.obj, off::kObjDefId, 0) == g.id && peek_or<uint16_t>(g.obj, off::kObjFade, 0) != 0)
+            poke<uint16_t>(g.obj, off::kObjFade, 0);
+        float ref[3] = {g_player[0], g_player[1], g_player[2]};
+        editor_camera(ref);   // the camera, while it flies (the user's rule: distances are the camera's)
+        // the switch-off distance taking it in from the camera and from the car (the game's own check)
+        need = std::max({need, std::hypot(g.pos[0] - g_player[0], g.pos[2] - g_player[2]), std::hypot(g.pos[0] - ref[0], g.pos[2] - ref[2])});
+        const float dx = g.pos[0] - ref[0], dz = g.pos[2] - ref[2], rd = std::hypot(dx, dz);
+        if (rd > 100.f) {
+            const float k = (rd - 100.f) / rd, bx = g.pos[0] - dx * k, bz = g.pos[2] - dz * k;
             std::memcpy(g.obj + off::kObjBrokeX, &bx, 4);
             std::memcpy(g.obj + off::kObjBrokeZ, &bz, 4);
         }
@@ -818,7 +901,8 @@ void frame(void* a) {
 // MODE every one of the layout's copies is kept, however far.
 void d_world_update(uint8_t* mgr, float a, float b) {
     // (8 km at most: the map's across; in CREATION MODE every prop's kept, however far)
-    const float need = std::min(8000.f, std::max(g_need_layout.load(std::memory_order_relaxed), g_need_ghosts.load(std::memory_order_relaxed)));
+    // (no maximum: the user's rule in CREATION MODE)
+    const float need = std::max(g_need_layout.load(std::memory_order_relaxed), g_need_ghosts.load(std::memory_order_relaxed));
     if (need > 0) {
         const float want = (need + 20.f) * (need + 20.f);
         if (float cur; peek(mgr, 0x4E0, &cur) && cur < want) poke(mgr, 0x4E0, want);
@@ -1334,6 +1418,11 @@ void world_teleport(const float at[3]) {
     g_tp_want = true;
 }
 
+bool world_car_lift(float y) {
+    LiftCall c{y, false};
+    return call_guarded(car_lift, &c) && c.ok;
+}
+
 bool world_car_push(float speed) {
     PushCall c{speed, false};
     return call_guarded(car_push, &c) && c.ok;
@@ -1362,6 +1451,8 @@ std::string world_standin_radius(float r) {
     std::snprintf(b, sizeof b, "the stand-in's radius %.2f -> %.2f m", was, r);
     return b;
 }
+
+void world_bumprec(int seconds) { bumprec_start(seconds); }
 
 std::string world_trail() {
     std::scoped_lock lk{g_trail_mu};
@@ -1404,6 +1495,7 @@ std::string world_status() {
                       std::hypot(cam[0] - g_car_body[0], cam[2] - g_car_body[2]));
         out += buf;
     }
+    if (const std::string h = editor_held_info(); !h.empty()) out += "; " + h;
     if (uint8_t* g = g_ghosts[0].obj) {   // racy (the game thread's), but only read
         float at[3] = {};
         peek(g, off::kObjPos, &at);

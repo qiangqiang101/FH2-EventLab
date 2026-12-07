@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <wincodec.h>
 
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <map>
@@ -134,7 +135,7 @@ DWORD WINAPI props_thread(LPVOID) {
     const size_t per = static_cast<size_t>(kAtlasCols) * kAtlasRows;
     int bad = 0, written = 0;
     for (size_t a = 0; a * per < files.size(); ++a) {
-        std::vector<uint8_t> atlas(static_cast<size_t>(kAtlasW) * kAtlasH * 4, 0);
+        std::vector<uint8_t> atlas(static_cast<size_t>(kStoreW) * kStoreH * 4, 0);
         std::vector<std::pair<std::string, Cell>> cells;
         for (size_t k = 0; k < per && a * per + k < files.size(); ++k) {
             const auto& [name, file] = files[a * per + k];
@@ -145,12 +146,23 @@ DWORD WINAPI props_thread(LPVOID) {
                 continue;
             }
             const int col = static_cast<int>(k) % kAtlasCols, row = static_cast<int>(k) / kAtlasCols;
-            for (int y = 0; y < kCellH; ++y)
-                std::memcpy(&atlas[(static_cast<size_t>(row * kCellH + y) * kAtlasW + col * kCellW) * 4], &rgba[static_cast<size_t>(y) * kCellW * 4],
-                            static_cast<size_t>(kCellW) * 4);
+            // the picture made the stored cell's size (bilinear)
+            for (int y = 0; y < kStoreCellH; ++y)
+                for (int x = 0; x < kStoreCellW; ++x) {
+                    const float sx = (x + 0.5f) * kCellW / kStoreCellW - 0.5f, sy = (y + 0.5f) * kCellH / kStoreCellH - 0.5f;
+                    const int x0 = std::clamp(static_cast<int>(sx), 0, kCellW - 1), y0 = std::clamp(static_cast<int>(sy), 0, kCellH - 1);
+                    const int x1 = std::min(x0 + 1, kCellW - 1), y1 = std::min(y0 + 1, kCellH - 1);
+                    const float fx = std::clamp(sx - x0, 0.f, 1.f), fy = std::clamp(sy - y0, 0.f, 1.f);
+                    uint8_t* out = &atlas[(static_cast<size_t>(row * kStoreCellH + y) * kStoreW + col * kStoreCellW + x) * 4];
+                    for (int c = 0; c < 4; ++c) {
+                        auto at = [&](int px, int py) { return static_cast<float>(rgba[(static_cast<size_t>(py) * kCellW + px) * 4 + c]); };
+                        const float v = (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
+                        out[c] = static_cast<uint8_t>(std::lround(std::clamp(v, 0.f, 255.f)));
+                    }
+                }
             cells.push_back({name, Cell{static_cast<int>(a), col, row}});
         }
-        const std::vector<uint8_t> sw = swatchbin_rgba(kAtlasW, kAtlasH, atlas.data());
+        const std::vector<uint8_t> sw = swatchbin_rgba(kStoreW, kStoreH, atlas.data());
         const bool ok = g_api->set_file(g_mod, ("media\\ui\\textures\\Anthem\\EventLab\\props\\atlas" + std::to_string(a) + ".swatchbin").c_str(), sw.data(),
                                         sw.size()) != 0;
         std::scoped_lock lk{g_props_mu};

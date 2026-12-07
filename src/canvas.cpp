@@ -6,6 +6,7 @@
 //
 // What shows is set by numbers (a group's Opacity) and switches (a help item's Visibility, which collapses it in the
 // bar). Every screen starts from clear(), so one screen's leftovers never show on another's.
+#include "sounds.hpp"
 #include "canvas.hpp"
 
 #include "editor.hpp"
@@ -301,27 +302,34 @@ std::string library() {
     // game's yellow (A_Color_AnthemYellow); a grey panel on the right with the chosen object's name and the count;
     // light, see-through tiles, the chosen one (always the second) white, raised, with the orange bar under it
     constexpr const char* kYellow = "#FFFFFF4B";
-    constexpr const char* kBar    = "#E6141414";
+    constexpr const char* kBar    = "#F00B121B";   // the pause menu's tab bar: dark navy
+    constexpr const char* kTabLine = "#FF3E454E";  // its lines between the tabs
     constexpr const char* kGrey   = "#B3505A63";
     constexpr const char* kLight  = "#E6E6E2DA";
     std::string x = "<Canvas Opacity=\"" + N(nLib) + "\">";
     x += "<Grid Canvas.Left=\"60\" Canvas.Top=\"698\" Height=\"50\">" + box(kBar) + "<StackPanel Orientation=\"Horizontal\">";
-    x += "<Grid Width=\"64\">" + glyph("LBumper") + "</Grid>";
+    // as the pause menu's tab bar: LB and RB with room either side, a full-height grey line between every two items (LB
+    // and RB too, and either side of the current tab's yellow)
+    const std::string line = "<Grid Width=\"2\">" + box(kTabLine) + "</Grid>";
+    x += "<Grid Width=\"96\"><Grid HorizontalAlignment=\"Center\">" + glyph("LBumper") + "</Grid></Grid>" + line;
     for (int i = 0; i < 4; ++i) {
         const bool cur = i == 1;
         x += "<Grid Width=\"230\">" + (cur ? box(kYellow) : std::string()) +
-             text("A_Style_FZTextBlock_HudMedium", cur ? kDark : kWhite, T(tTab0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") + "</Grid>";
+             text("A_Style_FZTextBlock_HudMedium", cur ? kDark : kWhite, T(tTab0 + i), "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"") + "</Grid>" + line;
     }
-    x += "<Grid Width=\"64\">" + glyph("RBumper") + "</Grid></StackPanel></Grid>";
+    x += "<Grid Width=\"96\"><Grid HorizontalAlignment=\"Center\">" + glyph("RBumper") + "</Grid></Grid></StackPanel></Grid>";
     x += "<Grid Canvas.Left=\"1400\" Canvas.Top=\"698\" Width=\"460\" Height=\"50\">" + box(kGrey) +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tTag), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"18,0,120,0\" TextTrimming=\"CharacterEllipsis\"") +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tLibCount), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,18,0\"") + "</Grid>";
     // the tiles: slot s at 60 + (s - 1) * 226, all moved together by nLibSlide as the row slides (the chosen one, slot 2,
     // moves with them: its look is the tile's own, so it never sits apart from it); an empty slot is a faint tile
-    x += "<Canvas><Canvas.RenderTransform><TranslateTransform X=\"" + N(nLibSlide) + "\" /></Canvas.RenderTransform>";
+    // clipped to the bar's ends (x 60 to 1862, the tab bar's left and the name panel's right): sliding, tiles go under
+    // the edges instead of past them
+    x += "<Grid Canvas.Left=\"60\" Canvas.Top=\"0\" Width=\"1802\" Height=\"1080\" ClipToBounds=\"True\"><Canvas Margin=\"-60,0,0,0\">"
+         "<Canvas.RenderTransform><TranslateTransform X=\"" + N(nLibSlide) + "\" /></Canvas.RenderTransform>";
     for (int i = 0; i < kTiles; ++i) {
         const bool end = i == 0 || i == kTiles - 1, cur = i == 2;
-        x += "<Grid Canvas.Left=\"" + num(60 + (i - 1) * 226) + "\" Canvas.Top=\"760\" Width=\"220\" Height=\"176\" RenderTransformOrigin=\"0.5,1\"" +
+        x += "<Grid Canvas.Left=\"" + num(60 + (i - 1) * 226) + "\" Canvas.Top=\"760\" Width=\"220\" Height=\"196\" RenderTransformOrigin=\"0.5,1\"" +
              (end ? " Opacity=\"" + N(nLibEdge) + "\"" : std::string()) + ">" +
              (cur ? "<Grid.RenderTransform><ScaleTransform ScaleX=\"1.06\" ScaleY=\"1.1\" /></Grid.RenderTransform>" : std::string()) +
              "<Grid Opacity=\"" + N(nTileOp0 + i) + "\">" + box(cur ? kTile : kLight) +
@@ -330,14 +338,15 @@ std::string library() {
              T(tTilePic0 + i) + "\" Stretch=\"Fill\" Width=\"" + num(1920 * kTilePicScale) + "\" Height=\"" + num(1824 * kTilePicScale) +
              "\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><local:FZMaterial.RenderTransform><TranslateTransform X=\"" + N(nTileCellX0 + i) +
              "\" Y=\"" + N(nTileCellY0 + i) + "\" /></local:FZMaterial.RenderTransform></local:FZMaterial></Grid>" +
+             // its name under it on up to two lines (the tile's 196 high: the picture's 4 + 137, two lines below)
              text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
-                  "HorizontalAlignment=\"Center\" VerticalAlignment=\"Bottom\" Margin=\"8,0,8,6\"") + "</Grid>" +
+                  "TextWrapping=\"Wrap\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Top\" Margin=\"8,143,8,0\"") + "</Grid>" +
              text("A_Style_FZTextBlock_HudSmall", kDark, T(tile_t(i)),
                   "TextWrapping=\"Wrap\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"10\" Opacity=\"" + N(nTileName0 + i) + "\"") +
              (cur ? "<Grid Height=\"8\" VerticalAlignment=\"Bottom\" Margin=\"0,0,0,-8\">" + box(kOrange) + "</Grid>" : std::string()) +
              "</Grid></Grid>";
     }
-    x += "</Canvas>";
+    x += "</Canvas></Grid>";
     return x + "</Canvas>";
 }
 
@@ -657,6 +666,7 @@ void dialog_open(const std::string& title, const std::string& message, std::vect
     const DWORD now = GetTickCount();
     g_dlg_in_at     = (g_dlg.open || now - g_dlg_closed_at < 250) ? now + 220 : now;
     g_dlg.open      = true;
+    play_sound(Sound::PopUpOpen);   // the game's pop-up menu opening
     logf("dialog: %s", title.c_str());
 }
 bool dialog_is_open() {
@@ -684,10 +694,15 @@ bool dialog_frame(uint16_t press) {
             return true;
         }
         const int n = static_cast<int>(g_dlg.choices.size());
+        const int sel_was = g_dlg.sel;
         if (n && (press & 0x1)) g_dlg.sel = (g_dlg.sel + n - 1) % n;   // d-pad up
         if (n && (press & 0x2)) g_dlg.sel = (g_dlg.sel + 1) % n;       // d-pad down
         if (n && (press & 0x1000)) chosen = g_dlg.sel;                  // A
         else if (g_dlg.back && (press & 0x2000)) chosen = -1;           // B
+        // the game's pop-up menu sounds: a row move, A, B
+        if (chosen == -1) play_sound(Sound::Back);
+        else if (chosen >= 0) play_sound(Sound::Select);
+        else if (g_dlg.sel != sel_was) play_sound(Sound::Move);
         // drawing
         set_b(bDlg, true);
         set_t(tDlgTitle, g_dlg.title);

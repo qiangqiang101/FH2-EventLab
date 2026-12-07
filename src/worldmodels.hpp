@@ -8,6 +8,7 @@
 namespace el {
 
 bool worldmodels_install();                                 // hooks; after wait_for_code
+int worldmodels_filter_walls(int n, uint8_t** tris, uint8_t** verts);   // the invisible walls taken out (Hot Wheels pieces out)
 int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller, int qflags = 0); // after GetPolys (any thread)
 void worldmodels_world_frame();                             // each world update (the game's thread)
 void worldmodels_pick_at(const float at[3]);                // copy the world object there (done in the world update)

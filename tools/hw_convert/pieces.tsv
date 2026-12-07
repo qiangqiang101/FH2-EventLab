@@ -3,10 +3,194 @@
 382	5	Orange Straight 100m	1
 385	6	One-Sided Track	1
 27630	7	Split	1
-5220	8	Junction Cyan	1
-6961	9	Halfpipe Rib	0
-13591	10	Strut Small	0
-386	11	Strut Tall	0
-337	12	Connector Clip Blue	1
+5220	8	Junction Cyan	1	--end 17.8,30.7,39.3
+13103	9	Halfpipe Rib	0
+13591	10	Strut Small	0	--support
+386	11	Strut Tall	0	--support
+27628	12	Connector Clip Blue	1
 6759	13	Connector Bolt	0
-2736	14	Orange Track Run	1
+45343	3	Straight 125m	0	--align
+44388	15	Straight 88m	0	--align
+42897	16	Platform 28m	0	--align
+42686	17	Platform 25m	0	--align
+37934	18	Ramp Up 4m	0	--align
+19690	24	Ramp Up 5m	0	--align
+36026	27	Ramp Up 13m	0	--align
+45966	28	Ramp Down 23m Bend	0	--align
+6281	29	Hump 6m	0	--align
+44420	34	Gentle Bend 109m	0	--align
+34587	37	Split Section 122m	0	--align
+42871	38	Sharp Bend	0	--align
+30974	40	Straight 121m	0	--align
+45966	43	Ramp Down 23m Bend Mirrored	0	--align --mirror
+44420	45	Gentle Bend 109m Mirrored	0	--align --mirror
+42871	48	Sharp Bend Mirrored	0	--align --mirror
+384	14	Blue Junction 200x74m	0	--align
+3881	33	Orange Wide 199m Down 9m	0	--align
+3885	35	Flat 288m Bend R 73 Down 5m	0	--align
+4346	36	Flat Junction 512x86m	0	--align
+4467	39	Blue Junction 727x182m	0	--align
+4528	41	One-Sided 175m Down 12m	0	--align
+4718	42	Orange Junction 553x187m	0	--align
+5255	44	One-Sided 88m Bend L 27 Up 8m	0	--align
+5348	46	Orange Wide Curve 583x146m	0	--align
+5384	47	Orange 60m Down 3m	0	--align
+5426	49	Orange Curve 195x70m	0	--align
+5606	50	Orange 386m Bend R 24 Down 19m	0	--align
+6118	51	Orange 41m Down 6m	0	--align
+6337	52	Flat 148m Bend L 3	0	--align
+6665	53	Orange 47m	0	--align
+6737	54	Orange 37m	0	--align
+6739	55	One-Sided Junction 294x51m	0	--align
+6760	56	Cyan Junction 80x28m	0	--align
+6795	61	Flat Curve 368x150m	0	--align
+7376	65	Orange 166m Bend L 16	0	--align
+7685	66	Orange Wide Junction 641x292m	0	--align
+8283	67	Flat 238m Bend L 3 Down 2m	0	--align
+8284	68	Orange 86m Up 2m	0	--align
+8286	69	One-Sided Junction 348x76m	0	--align
+8881	70	Orange Junction 688x22m	0	--align
+9859	71	Orange Wide 186m Bend R 71 Up 5m	0	--align
+10597	72	One-Sided Junction 272x95m	0	--align
+10728	73	Orange Junction 462x88m	0	--align
+12110	74	Flat Curve 384x221m	0	--align
+12228	75	Orange Junction 496x184m	0	--align
+13204	76	Flat 87m Bend L 13	0	--align
+13205	77	Flat 73m Bend R 17	0	--align
+13541	78	Orange Wide Junction 364x175m	0	--align
+13561	79	Orange Curve 543x379m	0	--align
+14711	80	Blue Junction 1281x22m	0	--align
+15192	81	Flat Junction 239x30m	0	--align
+15469	89	One-Sided 197m Down 31m	0	--align
+16032	90	Orange Curve 21x7m	0	--align
+16455	91	Orange 29m Up 3m	0	--align
+16786	92	Orange Junction 368x64m	0	--align
+17653	93	Orange Wide Junction 840x139m	0	--align
+18276	94	Orange 243m Bend R 57 Up 8m	0	--align
+18631	95	Flat 124m Bend L 33	0	--align
+19601	96	Orange Junction 72x29m	0	--align
+19602	97	Orange 27m	0	--align
+19742	98	Blue Junction 362x171m	0	--align --keep-ends 1,2
+19896	101	Flat 52m Bend R 20	0	--align
+20030	102	Orange Wide Junction 431x179m	0	--align
+20091	103	Flat 77m Bend R 82	0	--align
+20161	106	Orange 129m Bend R 53 Up 4m	0	--align
+20913	107	Orange Wide Junction 536x152m	0	--align
+21167	108	Orange Narrow Curve 529x159m	0	--align
+22490	109	Blue Curve 544x412m	0	--align
+24648	110	Orange 21m	0	--align
+25159	111	Orange Wide Junction 371x288m	0	--align
+25401	112	Orange Wide Junction 324x235m	0	--align --keep-ends 0,1,2,5
+25969	113	Blue 260m Bend R 15 Down 13m	0	--align
+26501	114	Orange 507m Up 3m	0	--align
+26862	115	Cyan Junction 80x28m	0	--align
+26872	116	Blue 450m	0	--align
+26875	117	Blue Junction 450x21m	0	--align
+26957	119	Orange 138m Bend L 51	0	--align
+27008	120	Flat Curve 120x93m	0	--align
+28309	121	One-Sided Curve 248x80m	0	--align
+28422	133	One-Sided 132m Bend R 4	0	--align
+28508	134	Orange 64m Bend L 6	0	--align
+28509	135	Flat 226m Bend R 94	0	--align
+28546	138	Orange 186m Down 23m	0	--align
+28605	140	Orange 114m Bend L 22 Up 3m	0	--align
+28636	141	Orange Wide Curve 261x134m	0	--align
+28914	142	Orange 151m Up 13m	0	--align
+29084	143	One-Sided Curve 242x80m	0	--align
+29153	144	Orange Wide Junction 330x297m	0	--align
+29154	148	Blue 88m Bend R 6 Down 7m	0	--align
+29716	149	Orange 61m	0	--align
+29763	150	One-Sided 200m Bend R 10	0	--align
+29812	151	One-Sided Curve 377x133m	0	--align
+30975	152	Orange Curve 203x110m	0	--align
+30976	153	Orange Wide Junction 354x77m	0	--align
+31136	154	Orange 235m Bend L 50	0	--align
+31163	155	Orange Junction 181x42m	0	--align
+31936	156	One-Sided Curve 298x127m	0	--align
+31937	159	Flat 236m Bend R 86	0	--align
+31940	208	Orange Wide 191m Bend R 18 Up 10m	0	--align
+32936	209	Orange 70m	0	--align
+33193	210	One-Sided Curve 184x63m	0	--align
+33242	219	One-Sided Junction 234x45m	0	--align
+33559	220	One-Sided Junction 312x66m	0	--align
+33600	221	One-Sided Junction 267x46m	0	--align
+34537	222	Orange 257m Bend L 29	0	--align
+34598	225	Orange Narrow 357m Bend R 14 Down 20m	0	--align
+34599	226	Orange Narrow 354m Bend R 4 Down 14m	0	--align
+34768	231	Orange Junction 656x531m	0	--align --keep-ends 1,2
+35164	232	Orange Narrow Curve 346x251m	0	--align
+35463	233	One-Sided Curve 186x92m	0	--align
+35499	238	Orange Wide Junction 228x90m	0	--align
+35541	239	One-Sided 228m Bend L 36 Up 40m	0	--align
+35876	240	Orange Wide 198m Bend R 3 Down 28m	0	--align
+35914	241	Flat 225m Bend R 58 Down 4m	0	--align
+36015	264	One-Sided Curve 206x89m	0	--align
+36016	265	Orange Wide Curve 345x99m	0	--align
+36064	266	Orange Wide Curve 390x109m	0	--align
+36067	269	Orange 127m Bend R 33 Up 8m	0	--align
+36171	272	Orange Junction 320x21m	0	--align
+36185	273	Orange Narrow Curve 232x100m	0	--align
+36186	274	Orange Narrow Curve 235x108m	0	--align
+36211	277	One-Sided Curve 251x77m	0	--align
+36868	283	Orange Curve 210x71m	0	--align
+37260	302	Orange Wide Junction 720x464m	0	--align
+37271	303	Orange Wide Junction 491x219m	0	--align
+37532	305	One-Sided 272m Bend L 64	0	--align
+37774	306	Orange 39m Up 5m	0	--align
+37925	307	Flat Junction 292x56m	0	--align
+37935	309	Blue 44m Up 7m	0	--align
+37954	312	Flat 37m	0	--align
+38096	313	Orange 209m Bend R 55 Up 3m	0	--align
+38156	314	One-Sided 215m Bend R 47 Up 28m	0	--align
+38192	315	One-Sided Curve 235x94m	0	--align
+38272	316	Orange 191m Bend R 51 Down 6m	0	--align
+39480	317	Orange 177m Bend R 18 Up 6m	0	--align
+39483	318	One-Sided 210m Bend L 18 Down 2m	0	--align
+39649	321	Orange Wide 156m Bend L 53 Down 106m	0	--align
+39659	322	Orange Narrow Curve 485x164m	0	--align
+39876	323	Orange Wide Junction 562x273m	0	--align
+39975	326	One-Sided Curve 234x60m	0	--align
+40190	327	Flat 146m Bend R 71 Down 5m	0	--align
+40564	328	Flat 273m Bend R 5 Down 16m	0	--align
+40617	329	Orange Wide Junction 682x373m	0	--align
+40640	330	Orange Narrow Junction 179x39m	0	--align
+40726	331	One-Sided Junction 289x26m	0	--align
+40749	332	Orange 64m	0	--align
+40750	333	Blue 251m Down 29m	0	--align
+41793	334	One-Sided 195m Bend L 42	0	--align
+41834	335	Orange 197m Bend L 20 Up 19m	0	--align
+42679	336	One-Sided 188m Bend L 7 Down 16m	0	--align
+42680	337	Orange 107m Down 6m	0	--align
+42716	338	Flat 162m Bend L 45 Up 5m	0	--align
+42782	339	One-Sided 122m Bend L 28	0	--align
+42847	340	Orange 144m Down 6m	0	--align
+42856	341	Flat 109m Bend L 84	0	--align
+42857	342	Flat Curve 175x57m	0	--align
+42872	343	Orange Curve 112x78m	0	--align
+42874	344	Orange 50m	0	--align
+42899	345	One-Sided Curve 117x50m	0	--align
+42900	359	One-Sided Curve 115x50m	0	--align
+43272	360	Orange 101m Down 6m	0	--align
+43273	361	Orange 184m Bend R 10 Up 7m	0	--align
+43274	362	Orange 128m Bend L 74	0	--align
+43337	363	Orange 68m Bend R 9	0	--align
+44274	364	One-Sided Curve 260x115m	0	--align
+44467	365	Orange Curve 218x86m	0	--align
+44502	372	Flat 180m Bend R 76	0	--align
+44571	373	Orange Wide Junction 109x28m	0	--align
+45105	374	Flat 237m Bend R 19	0	--align
+45196	375	Orange Wide Junction 550x338m	0	--align
+45359	385	Orange 57m Up 4m	0	--align
+45396	392	One-Sided Curve 239x111m	0	--align
+45419	400	Orange Wide Junction 505x272m	0	--align
+45474	407	Orange 32m Down 3m	0	--align
+45967	408	Orange Wide 303m Bend L 30 Down 5m	0	--align
+46042	409	One-Sided 160m Bend R 44 Up 14m	0	--align
+46152	414	Flat 99m Bend L 56 Up 4m	0	--align
+46323	415	One-Sided Junction 516x118m	0	--align
+46334	445	One-Sided 71m Bend R 34 Down 4m	0	--align
+46769	446	One-Sided Junction 242x78m	0	--align
+47011	447	Orange 113m Bend L 46 Down 8m	0	--align
+47037	448	One-Sided Curve 132x85m	0	--align
+47082	449	One-Sided 93m Bend L 27	0	--align
+6278	450	Loop	0
