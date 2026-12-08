@@ -10,9 +10,11 @@ namespace el {
 bool worldmodels_install();                                 // hooks; after wait_for_code
 int worldmodels_filter_walls(int n, uint8_t** tris, uint8_t** verts);   // the invisible walls taken out (Hot Wheels pieces out)
 int worldmodels_polys(const float* box, int max, uint8_t** tris, uint8_t** verts, int n, void* caller, int qflags = 0); // after GetPolys (any thread)
+void worldmodels_install_files();   // from fh2mod_init: Storm Island's missing models, as loose files (see worldmodels.cpp)
 void worldmodels_world_frame();                             // each world update (the game's thread)
 void worldmodels_pick_at(const float at[3]);                // copy the world object there (done in the world update)
 bool worldmodels_take_pick(std::string* name, std::string* note); // its outcome, once: the copy's name ("" none) and a note
+int worldmodels_track();   // the map the player's on (the game's track id: 542 the mainland, 549 Storm Island), 0 before one's loaded
 std::vector<std::string> worldmodels_names();               // the copied models this map has
 int worldmodels_model_of(const std::string& name);
 std::vector<std::pair<std::string, std::string>> worldmodels_catalog(); // the library's world models: name, tab (this map's)

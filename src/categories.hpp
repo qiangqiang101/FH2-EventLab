@@ -18,8 +18,11 @@ std::vector<Category> library_categories(const std::vector<std::string>& props, 
 // Whether a prop placed from the library is knockable (Gameplay, Roads & Racing and Natural, as in FH5 where those
 // smash), or solid (the rest).
 bool library_knockable(const std::string& prop);
-// A prop's name for people: "Traffic Cone Medium".
+// A prop's name for people, in the game's language: "Traffic Cone (Medium)" (l10n/objects).
 std::string library_name(const std::string& item);
+// Its English name as made from the model's ("Traffic Cone Medium"): what it's looked up by, and what snapping goes
+// by ("" for a prefab or a world model with no name).
+std::string library_key(const std::string& item);
 int library_tab_index(const std::string& item); // the library tab it's in (its order), for grouping pictures
 
 } // namespace el

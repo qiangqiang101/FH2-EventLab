@@ -1,0 +1,2403 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: EventLab\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:161
+#, max-length:26
+msgctxt "help.PlaceObject"
+msgid "Place Object"
+msgstr "Object plaatsen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:163
+#, max-length:26
+msgctxt "help.PlaceStartLine"
+msgid "Place Start Line"
+msgstr "Startlijn plaatsen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:165
+#, max-length:26
+msgctxt "help.Back"
+msgid "Back"
+msgstr "Terug"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:167
+#, max-length:26
+msgctxt "help.BlueprintBuilderLibrary"
+msgid "Blueprint Builder Library"
+msgstr "Blueprint-bibliotheek"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:169
+#, max-length:26
+msgctxt "help.MoreOptions"
+msgid "More Options"
+msgstr "Meer opties"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:171
+#, max-length:26
+msgctxt "help.SelectionMode"
+msgid "Selection Mode"
+msgstr "Selectiemodus"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:173
+#, max-length:26
+msgctxt "help.CreationMode"
+msgid "Creation Mode"
+msgstr "Bouwmodus"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:175
+#, max-length:26
+msgctxt "help.ExitBlueprintBuilder"
+msgid "Exit Blueprint Builder"
+msgstr "Blueprint Builder verlaten"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:177
+#, max-length:26
+msgctxt "help.EditObject"
+msgid "Edit Object"
+msgstr "Object bewerken"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:179
+#, max-length:26
+msgctxt "help.DeleteObject"
+msgid "Delete Object"
+msgstr "Object wissen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:181
+#, max-length:26
+msgctxt "help.CloneObject"
+msgid "Clone Object"
+msgstr "Object klonen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:183
+#, max-length:26
+msgctxt "help.AddToSelection"
+msgid "Add to Selection"
+msgstr "Aan selectie toevoegen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:185
+#, max-length:26
+msgctxt "help.HoldForSphereSelection"
+msgid "Hold for Sphere Selection"
+msgstr "Vasthouden: bolselectie"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:187
+#, max-length:26
+msgctxt "help.RemoveFromSelection"
+msgid "Remove from Selection"
+msgstr "Uit selectie halen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:189
+#, max-length:26
+msgctxt "help.SaveAsPrefab"
+msgid "Save as Prefab"
+msgstr "Opslaan als prefab"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:191
+#, max-length:26
+msgctxt "help.Height"
+msgid "Height"
+msgstr "Hoogte"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:193
+#, max-length:26
+msgctxt "help.Rotate"
+msgid "Rotate"
+msgstr "Draaien"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:195
+#, max-length:26
+msgctxt "help.Pitch"
+msgid "Pitch"
+msgstr "Kantelen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#. photo mode's help bar: the d-pad leans the camera to the side
+#: src/canvas.cpp:197 src/canvas.cpp:679
+#, max-length:26
+msgctxt "help.Roll"
+msgid "Roll"
+msgstr "Rollen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:199
+#, max-length:26
+msgctxt "help.ResetObject"
+msgid "Reset Object"
+msgstr "Object resetten"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:201
+#, max-length:26
+msgctxt "help.Select"
+msgid "Select"
+msgstr "Selecteren"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:203
+#, max-length:26
+msgctxt "help.Confirm"
+msgid "Confirm"
+msgstr "Bevestigen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:205
+#, max-length:26
+msgctxt "help.Cancel"
+msgid "Cancel"
+msgstr "Annuleren"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:207
+#, max-length:26
+msgctxt "help.PlaceCheckpoint"
+msgid "Place Checkpoint"
+msgstr "Checkpoint plaatsen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:209
+#, max-length:26
+msgctxt "help.Rewind"
+msgid "Rewind"
+msgstr "Terugspoelen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:211
+#, max-length:26
+msgctxt "help.BlueprintBuilder"
+msgid "Blueprint Builder"
+msgstr "Blueprint Builder"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:213
+#, max-length:26
+msgctxt "help.RouteOptions"
+msgid "Route Options"
+msgstr "Route-opties"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:215
+#, max-length:26
+msgctxt "help.MoveCheckpoint"
+msgid "Move Checkpoint"
+msgstr "Checkpoint verplaatsen"
+
+#. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:217
+#, max-length:26
+msgctxt "help.NarrowWiden"
+msgid "Narrow / Widen"
+msgstr "Smaller / breder"
+
+#. the Blueprint Builder's HUD, top right: over the bar of how much of the object budget is used
+#: src/canvas.cpp:249
+#, max-length:20
+msgctxt "hud.Objects"
+msgid "OBJECTS"
+msgstr "OBJECTEN"
+
+#. the Blueprint Builder's HUD, top right: followed by the number of objects selected
+#: src/canvas.cpp:257
+#, max-length:20
+msgctxt "hud.PropsSelected"
+msgid "Props Selected:"
+msgstr "Props geselecteerd:"
+
+#. the Blueprint Builder's HUD, bottom left: beside the L3 button and the orbit camera's on/off switch
+#: src/canvas.cpp:275
+#, max-length:20
+msgctxt "hud.CameraMode"
+msgid "CAMERA MODE"
+msgstr "CAMERAMODUS"
+
+#. a prompt in the middle of the Blueprint Builder's screen; {button} is the Menu button's picture
+#: src/canvas.cpp:382
+#, max-length:50
+msgctxt "hud.TipLibrary"
+msgid "Press {button} to open Blueprint Builder Library"
+msgstr "Druk op {button} voor de Blueprint-bibliotheek"
+
+#. a prompt in the middle of the Blueprint Builder's screen; {button} is the Y button's picture
+#: src/canvas.cpp:384
+#, max-length:50
+msgctxt "hud.TipClone"
+msgid "Press {button} to clone highlighted object"
+msgstr "Druk op {button} om het object te klonen"
+
+#. the route creator's HUD, top right: over the bar of the route's length
+#: src/canvas.cpp:519
+#, max-length:20
+msgctxt "hud.RouteLength"
+msgid "ROUTE LENGTH"
+msgstr "ROUTELENGTE"
+
+#. the route creator's HUD, top right: followed by the number of checkpoints
+#: src/canvas.cpp:527
+#, max-length:20
+msgctxt "hud.Checkpoints"
+msgid "Checkpoints:"
+msgstr "Checkpoints:"
+
+#. the heading of the screen that shows the finished route's outline big, before it's saved
+#: src/canvas.cpp:561
+#, max-length:24
+msgctxt "hud.SaveRoute"
+msgid "SAVE ROUTE"
+msgstr "ROUTE OPSLAAN"
+
+#. the event page, over the small outline of the event's route
+#: src/canvas.cpp:596
+#, max-length:24
+msgctxt "hud.RoutePreview"
+msgid "ROUTE PREVIEW"
+msgstr "ROUTEVOORBEELD"
+
+#. photo mode's camera panel, top left: the camera's height above the ground (shrunk to fit)
+#: src/canvas.cpp:646
+#, max-length:14
+msgctxt "hud.photo.Altitude"
+msgid "ALTITUDE"
+msgstr "HOOGTE"
+
+#. photo mode's camera panel: the camera's zoom (shrunk to fit)
+#: src/canvas.cpp:648
+#, max-length:14
+msgctxt "hud.photo.Zoom"
+msgid "ZOOM"
+msgstr "ZOOMEN"
+
+#. photo mode's camera panel: the camera's tilt up and down (beside its value; shrunk to fit)
+#: src/canvas.cpp:650
+#, max-length:8
+msgctxt "hud.photo.Pitch"
+msgid "Pitch"
+msgstr "Helling"
+
+#. photo mode's camera panel: the camera's turn left and right (beside its value; shrunk to fit)
+#: src/canvas.cpp:652
+#, max-length:8
+msgctxt "hud.photo.Yaw"
+msgid "Yaw"
+msgstr "Zwenking"
+
+#. photo mode's camera panel: the camera's lean to the side (beside its value; shrunk to fit)
+#: src/canvas.cpp:654
+#, max-length:8
+msgctxt "hud.photo.Roll"
+msgid "Roll"
+msgstr "Rolhoek"
+
+#. photo mode's help bar: A takes the photo
+#: src/canvas.cpp:673
+#, max-length:26
+msgctxt "help.TakePhoto"
+msgid "Take photo"
+msgstr "Foto nemen"
+
+#. photo mode's help bar: B leaves photo mode
+#: src/canvas.cpp:675
+#, max-length:26
+msgctxt "help.Exit"
+msgid "Exit"
+msgstr "Stoppen"
+
+#. photo mode's help bar: LB and RB zoom the camera
+#: src/canvas.cpp:677
+#, max-length:26
+msgctxt "help.Zoom"
+msgid "Zoom"
+msgstr "Zoomen"
+
+#. photo mode's help bar: View hides the panel, help bar and reticle
+#: src/canvas.cpp:681
+#, max-length:26
+msgctxt "help.HideUI"
+msgid "Hide UI"
+msgstr "Interface verbergen"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:55
+#, max-length:18
+msgctxt "cat.RampsPlatforms"
+msgid "RAMPS & PLATFORMS"
+msgstr "SCHANSEN/PLATFORMS"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:57
+#, max-length:18
+msgctxt "cat.Shapes"
+msgid "SHAPES"
+msgstr "VORMEN"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:59
+#, max-length:18
+msgctxt "cat.RoadsRacing"
+msgid "ROADS & RACING"
+msgstr "WEGEN & RACEN"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:61
+#, max-length:18
+msgctxt "cat.WallsFences"
+msgid "WALLS & FENCES"
+msgstr "MUREN & HEKKEN"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:63
+#, max-length:18
+msgctxt "cat.SignsFlags"
+msgid "SIGNS & FLAGS"
+msgstr "BORDEN & VLAGGEN"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:65
+#, max-length:18
+msgctxt "cat.Gameplay"
+msgid "GAMEPLAY"
+msgstr "GAMEPLAY"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:67
+#, max-length:18
+msgctxt "cat.Decoration"
+msgid "DECORATION"
+msgstr "DECORATIE"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:69
+#, max-length:18
+msgctxt "cat.Lighting"
+msgid "LIGHTING"
+msgstr "VERLICHTING"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:71
+#, max-length:18
+msgctxt "cat.CarPark"
+msgid "CAR PARK"
+msgstr "PARKEERPLAATS"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:73
+#, max-length:18
+msgctxt "cat.Vehicles"
+msgid "VEHICLES"
+msgstr "VOERTUIGEN"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:75
+#, max-length:18
+msgctxt "cat.Industrial"
+msgid "INDUSTRIAL"
+msgstr "INDUSTRIEEL"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:77
+#, max-length:18
+msgctxt "cat.Urban"
+msgid "URBAN"
+msgstr "STEDELIJK"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:79
+#, max-length:18
+msgctxt "cat.Rural"
+msgid "RURAL"
+msgstr "LANDELIJK"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:81
+#, max-length:18
+msgctxt "cat.Natural"
+msgid "NATURAL"
+msgstr "NATUUR"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:83
+#, max-length:18
+msgctxt "cat.Festival"
+msgid "FESTIVAL"
+msgstr "FESTIVAL"
+
+#. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:85
+#, max-length:18
+msgctxt "cat.HotWheels"
+msgid "HOT WHEELS"
+msgstr "HOT WHEELS"
+
+#. a tab of the Blueprint Builder's object library: the player's own saved prefabs (shown in capitals)
+#: src/categories.cpp:155
+#, max-length:18
+msgctxt "cat.MyPrefabs"
+msgid "MY PREFABS"
+msgstr "MIJN PREFABS"
+
+#. a tab of the Blueprint Builder's object library: objects copied from the game's world (shown in capitals)
+#: src/categories.cpp:163
+#, max-length:18
+msgctxt "cat.WorldObjects"
+msgid "WORLD OBJECTS"
+msgstr "WERELDOBJECTEN"
+
+#. the name of an object copied from the game's world that has no name of its own; {number} is its number
+#: src/categories.cpp:188
+#, max-length:24
+msgctxt "cat.WorldObjectNumbered"
+msgid "World object {number}"
+msgstr "Wereldobject {number}"
+
+#. a note at the bottom of the screen once the Blueprint Builder's photo (of a saved blueprint or prefab) is taken
+#: src/editor.cpp:408
+#, max-length:90
+msgctxt "editor.photo.taken"
+msgid "Photo taken"
+msgstr "Foto genomen"
+
+#. a note at the bottom of the screen when B skips the photo of a saved blueprint or prefab; its picture in the hub is then the view as it was saved
+#: src/editor.cpp:419
+#, max-length:90
+msgctxt "editor.photo.skipped"
+msgid "No photo: the picture is the view as it was saved"
+msgstr "Geen foto: de afbeelding is het beeld zoals het werd opgeslagen"
+
+#. on the held object's card, in capitals: a part of the world (road, ramp, building) cars can't smash
+#: src/editor.cpp:511
+#, max-length:24
+msgctxt "editor.card.smash.never"
+msgid "CAN'T BE SMASHED"
+msgstr "ONBREEKBAAR"
+
+#. on the held object's card, in capitals: some of the held objects can be smashed by cars, some not; (X) is the button that changes it
+#: src/editor.cpp:513
+#, max-length:24
+msgctxt "editor.card.smash.some"
+msgid "SMASHABLE: SOME  (X)"
+msgstr "BREEKBAAR: DEELS  (X)"
+
+#. on the held object's card, in capitals: cars can smash the held object; (X) is the button that changes it
+#: src/editor.cpp:515
+#, max-length:24
+msgctxt "editor.card.smash.on"
+msgid "SMASHABLE: ON  (X)"
+msgstr "BREEKBAAR: AAN  (X)"
+
+#. on the held object's card, in capitals: cars can't smash the held object; (X) is the button that changes it
+#: src/editor.cpp:517
+#, max-length:24
+msgctxt "editor.card.smash.off"
+msgid "SMASHABLE: OFF  (X)"
+msgstr "BREEKBAAR: UIT  (X)"
+
+#. a note at the bottom of the screen when X is pressed holding a part of the world (road, ramp, building)
+#: src/editor.cpp:525
+#, max-length:90
+msgctxt "editor.toast.smash_world"
+msgid "This object is part of the world: it can't be smashed"
+msgstr "Dit object hoort bij de wereld: het kan niet kapot"
+
+#. a note at the bottom of the screen: X made the held object smashable by cars
+#: src/editor.cpp:529
+#, max-length:90
+msgctxt "editor.toast.smash_on"
+msgid "Smashable: On"
+msgstr "Breekbaar: aan"
+
+#. a note at the bottom of the screen: X made the held object no longer smashable by cars
+#: src/editor.cpp:531
+#, max-length:90
+msgctxt "editor.toast.smash_off"
+msgid "Smashable: Off"
+msgstr "Breekbaar: uit"
+
+#. on the held object's card when several objects (a selection) are held; {n} is how many
+#: src/editor.cpp:538
+#, max-length:40
+msgctxt "editor.card.objects"
+msgid "{n} object"
+msgid_plural "{n} objects"
+msgstr[0] "{n} object"
+msgstr[1] "{n} objecten"
+
+#. a note at the bottom of the screen when a prefab picked in the library can't be read from its file
+#: src/editor.cpp:555
+#, max-length:90
+msgctxt "editor.toast.prefab_load_failed"
+msgid "That prefab couldn't be loaded"
+msgstr "Die prefab kon niet worden geladen"
+
+#. on the held object's card while a prefab is held; {name} is the prefab's name, as the player typed it
+#: src/editor.cpp:567
+#, max-length:40
+msgctxt "editor.card.prefab"
+msgid "Prefab: {name}"
+msgstr "Prefab: {name}"
+
+#. a note at the bottom of the screen when A is pressed to place the held object with the crosshair on nothing
+#: src/editor.cpp:1225
+#, max-length:90
+msgctxt "editor.toast.place_no_ground"
+msgid "Point the crosshair at the ground to place it"
+msgstr "Richt het vizier op de grond om het te plaatsen"
+
+#. a note at the bottom of the screen when the blueprint's object budget is full
+#: src/editor.cpp:1228
+#, max-length:90
+msgctxt "editor.toast.budget_full"
+msgid "The blueprint has as many objects as it can take"
+msgstr "De blueprint heeft het maximale aantal objecten"
+
+#. a note at the bottom of the screen when saving the selection as a prefab fails
+#: src/editor.cpp:1268
+#, max-length:90
+msgctxt "editor.toast.prefab_save_failed"
+msgid "The prefab couldn't be saved"
+msgstr "De prefab kon niet worden opgeslagen"
+
+#. the on-screen keyboard's title, in capitals, after a selection is saved as a prefab
+#: src/editor.cpp:1286
+#, max-length:28
+msgctxt "editor.prefab_name.title"
+msgid "NAME YOUR PREFAB"
+msgstr "GEEF JE PREFAB EEN NAAM"
+
+#. under the on-screen keyboard's title; PREFABS is the hub's list of prefabs (keep it as the hub's tile says it)
+#: src/editor.cpp:1288
+#, max-length:90
+msgctxt "editor.prefab_name.description"
+msgid "PREFABS in the hub lists it by this name."
+msgstr "PREFABS in de hub toont hem onder deze naam."
+
+#. a note at the bottom of the screen when the typed prefab name is taken; {name} is the name it keeps (prefab-<date>-<time>)
+#: src/editor.cpp:1317
+#, max-length:90
+msgctxt "editor.toast.prefab_name_taken"
+msgid "A prefab already has that name; it keeps {name}"
+msgstr "Er is al een prefab met die naam; hij houdt {name}"
+
+#. a note at the bottom of the screen once a prefab is named; {name} is the name typed
+#: src/editor.cpp:1324
+#, max-length:90
+msgctxt "editor.toast.prefab_saved"
+msgid "Prefab saved: {name}"
+msgstr "Prefab opgeslagen: {name}"
+
+#. a note at the bottom of the screen when saving the blueprint (the layout of objects) fails
+#: src/editor.cpp:1348
+#, max-length:90
+msgctxt "editor.toast.blueprint_save_failed"
+msgid "The blueprint couldn't be saved"
+msgstr "De blueprint kon niet worden opgeslagen"
+
+#. the heading of the dialog B opens in the Blueprint Builder, in capitals
+#: src/editor.cpp:1455 src/editor.cpp:1495
+#, max-length:28
+msgctxt "editor.exit.title"
+msgid "EXIT BLUEPRINT BUILDER"
+msgstr "BLUEPRINT BUILDER VERLATEN"
+
+#. the dialog's message when the Blueprint Builder was opened from an Event's page (EDIT BLUEPRINT); "it" is that Event
+#: src/editor.cpp:1457
+#, max-length:200
+msgctxt "editor.exit_event.message"
+msgid "Do you want to save your Event's objects before you go back to it?"
+msgstr "Wil je de objecten van je event opslaan voordat je ernaar teruggaat?"
+
+#. a button of the exit dialog, in capitals
+#: src/editor.cpp:1459 src/editor.cpp:1499
+#, max-length:24
+msgctxt "editor.exit.save"
+msgid "SAVE AND EXIT"
+msgstr "OPSLAAN EN STOPPEN"
+
+#. a button of the exit dialog, in capitals
+#: src/editor.cpp:1461 src/editor.cpp:1501
+#, max-length:24
+msgctxt "editor.exit.discard"
+msgid "EXIT WITHOUT SAVING"
+msgstr "STOPPEN ZONDER OPSLAAN"
+
+#. a note at the bottom of the screen when saving an Event's objects (SAVE AND EXIT) fails
+#: src/editor.cpp:1471
+#, max-length:90
+msgctxt "editor.toast.event_save_failed"
+msgid "The Event's objects couldn't be saved"
+msgstr "De objecten van het event konden niet worden opgeslagen"
+
+#. the heading of the dialog B opens in the Blueprint Builder while a route is being made, in capitals
+#: src/editor.cpp:1482
+#, max-length:28
+msgctxt "editor.resume_route.title"
+msgid "RESUME ROUTE"
+msgstr "ROUTE HERVATTEN"
+
+#. the message of the RESUME ROUTE dialog: YES goes back to driving the route being made
+#: src/editor.cpp:1484
+#, max-length:200
+msgctxt "editor.resume_route.message"
+msgid "Are you ready to continue creating your custom route?"
+msgstr "Ben je klaar om verder te gaan met je eigen route?"
+
+#. a button of the RESUME ROUTE dialog, in capitals
+#: src/editor.cpp:1486
+#, max-length:24
+msgctxt "editor.resume_route.yes"
+msgid "YES"
+msgstr "JA"
+
+#. a button of the RESUME ROUTE dialog, in capitals
+#: src/editor.cpp:1488
+#, max-length:24
+msgctxt "editor.resume_route.no"
+msgid "NO"
+msgstr "NEE"
+
+#. the exit dialog's message; MY EVENTS is the hub's list of saved blueprints (keep it as the hub's tile says it)
+#: src/editor.cpp:1497
+#, max-length:200
+msgctxt "editor.exit.message"
+msgid "Do you want to save your blueprint before you leave? MY EVENTS in the hub lists it."
+msgstr "Wil je je blueprint opslaan voordat je gaat? MIJN EVENTS in de hub toont hem."
+
+#. MORE OPTIONS' description of STEP ROTATION, under the list
+#: src/editor.cpp:1516
+#, max-length:300
+msgctxt "opt.StepRotation.description"
+msgid "Step Rotation allows objects to be rotated in fixed increments, such as 45° or 90°, depending on the value you choose as the Step Amount."
+msgstr "Met Stapsgewijs draaien draai je objecten in vaste stappen, zoals 45° of 90°, afhankelijk van de waarde die je als Stapgrootte kiest."
+
+#. MORE OPTIONS' description of STEP AMOUNT (DEGREES), under the list
+#: src/editor.cpp:1520
+#, max-length:300
+msgctxt "opt.StepAmount.description"
+msgid "The angle Step Rotation turns an object by with each press."
+msgstr "De hoek waarover Stapsgewijs draaien een object per druk draait."
+
+#. MORE OPTIONS' description of CAMERA MODE, under the list
+#: src/editor.cpp:1522
+#, max-length:300
+msgctxt "opt.CameraMode.description"
+msgid "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera rotates, whereas in Free Cam mode you control the camera directly in first-person."
+msgstr "Kies hoe je de camera bestuurt in Blueprint Builder. Met Orbit-cam verplaats je het ankerpunt waar de camera omheen draait, met Vrije cam bestuur je de camera direct vanuit de eerste persoon."
+
+#. MORE OPTIONS' description of CAMERA SPEED, under the list; Slow, Fast and Turbo are its choices
+#: src/editor.cpp:1526
+#, max-length:300
+msgctxt "opt.CameraSpeed.description"
+msgid "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed for greater precision when placing objects, and Fast speed for travelling over large distances. Turbo flies much faster still, for big builds, with objects rotating as at Fast."
+msgstr "Kies hoe snel de camera beweegt en draait in Blueprint Builder. Dit bepaalt ook hoe snel objecten draaien. Gebruik Langzaam voor precisie bij het plaatsen en Snel voor grote afstanden. Turbo vliegt nog veel sneller, voor grote bouwwerken; objecten draaien dan als bij Snel."
+
+#. MORE OPTIONS' description of ATTACHMENT NODES, under the list; Off is its choice
+#: src/editor.cpp:1531
+#, max-length:300
+msgctxt "opt.AttachmentNodes.description"
+msgid "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to disable the automatic snapping behaviour."
+msgstr "Sommige objecten hebben koppelpunten die automatisch aan elkaar vastklikken als je ze dicht bij elkaar brengt. Zet dit op Uit om het automatisch vastklikken uit te schakelen."
+
+#. MORE OPTIONS' description of TIME OF DAY, under the list
+#: src/editor.cpp:1535
+#, max-length:300
+msgctxt "opt.TimeOfDay.description"
+msgid "Select a time of day to preview within the Blueprint Builder."
+msgstr "Kies een tijdstip om te bekijken in Blueprint Builder."
+
+#. MORE OPTIONS' description of WEATHER, under the list
+#: src/editor.cpp:1537
+#, max-length:300
+msgctxt "opt.Weather.description"
+msgid "Select a weather to preview within the Blueprint Builder."
+msgstr "Kies het weer om te bekijken in Blueprint Builder."
+
+#. MORE OPTIONS' description of SMASHABLE OBJECTS, under the list; X is the pad's button
+#: src/editor.cpp:1539
+#, max-length:300
+msgctxt "opt.SmashableObjects.description"
+msgid "Choose whether the objects you add from the Blueprint Builder Library can be knocked over and smashed by cars. Press X while holding an object to change it for that object. Parts of the world (roads, ramps, buildings) can't be smashed."
+msgstr "Kies of objecten uit de Blueprint-bibliotheek door auto’s omver kunnen worden gereden en kapot kunnen gaan. Druk op X terwijl je een object vasthoudt om dit voor dat object te wijzigen. Delen van de wereld (wegen, schansen, gebouwen) kunnen niet kapot."
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1549
+#, max-length:30
+msgctxt "opt.StepRotation.label"
+msgid "STEP ROTATION"
+msgstr "STAPSGEWIJS DRAAIEN"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals: the angle STEP ROTATION turns by
+#: src/editor.cpp:1551
+#, max-length:30
+msgctxt "opt.StepAmount.label"
+msgid "STEP AMOUNT (DEGREES)"
+msgstr "STAPGROOTTE (GRADEN)"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1553
+#, max-length:30
+msgctxt "opt.CameraMode.label"
+msgid "CAMERA MODE"
+msgstr "CAMERAMODUS"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1555
+#, max-length:30
+msgctxt "opt.CameraSpeed.label"
+msgid "CAMERA SPEED"
+msgstr "CAMERASNELHEID"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals: objects' snapping points
+#: src/editor.cpp:1557
+#, max-length:30
+msgctxt "opt.AttachmentNodes.label"
+msgid "ATTACHMENT NODES"
+msgstr "KOPPELPUNTEN"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1559
+#, max-length:30
+msgctxt "opt.TimeOfDay.label"
+msgid "TIME OF DAY"
+msgstr "TIJDSTIP"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1561
+#, max-length:30
+msgctxt "opt.Weather.label"
+msgid "WEATHER"
+msgstr "WEER"
+
+#. a row of the Blueprint Builder's MORE OPTIONS, in capitals: whether new objects can be smashed by cars
+#: src/editor.cpp:1563
+#, max-length:30
+msgctxt "opt.SmashableObjects.label"
+msgid "SMASHABLE OBJECTS"
+msgstr "BREEKBARE OBJECTEN"
+
+#. CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera turns round a point
+#: src/editor.cpp:1570
+#, max-length:12
+msgctxt "opt.CameraMode.choice.OrbitCam"
+msgid "ORBIT CAM"
+msgstr "ORBIT-CAM"
+
+#. CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera flies freely
+#: src/editor.cpp:1572
+#, max-length:12
+msgctxt "opt.CameraMode.choice.FreeCam"
+msgid "FREE CAM"
+msgstr "VRIJE CAM"
+
+#. STEP ROTATION's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1578
+#, max-length:12
+msgctxt "opt.StepRotation.choice.On"
+msgid "ON"
+msgstr "AAN"
+
+#. STEP ROTATION's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1580
+#, max-length:12
+msgctxt "opt.StepRotation.choice.Off"
+msgid "OFF"
+msgstr "UIT"
+
+#. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1586
+#, max-length:12
+msgctxt "opt.CameraSpeed.choice.Slow"
+msgid "SLOW"
+msgstr "LANGZAAM"
+
+#. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1588
+#, max-length:12
+msgctxt "opt.CameraSpeed.choice.Medium"
+msgid "MEDIUM"
+msgstr "GEMIDDELD"
+
+#. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1590
+#, max-length:12
+msgctxt "opt.CameraSpeed.choice.Fast"
+msgid "FAST"
+msgstr "SNEL"
+
+#. CAMERA SPEED's value in MORE OPTIONS, in capitals: faster than FAST
+#: src/editor.cpp:1592
+#, max-length:12
+msgctxt "opt.CameraSpeed.choice.Turbo"
+msgid "TURBO"
+msgstr "TURBO"
+
+#. ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1595
+#, max-length:12
+msgctxt "opt.AttachmentNodes.choice.On"
+msgid "ON"
+msgstr "AAN"
+
+#. ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1597
+#, max-length:12
+msgctxt "opt.AttachmentNodes.choice.Off"
+msgid "OFF"
+msgstr "UIT"
+
+#. SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1607
+#, max-length:12
+msgctxt "opt.SmashableObjects.choice.On"
+msgid "ON"
+msgstr "AAN"
+
+#. SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1609
+#, max-length:12
+msgctxt "opt.SmashableObjects.choice.Off"
+msgid "OFF"
+msgstr "UIT"
+
+#. the heading of the Blueprint Builder's options (View), in capitals
+#: src/editor.cpp:1644
+#, max-length:28
+msgctxt "editor.options.title"
+msgid "MORE OPTIONS"
+msgstr "MEER OPTIES"
+
+#. a note at the bottom of the screen when the library (Menu) has no objects for this map
+#: src/editor.cpp:1656
+#, max-length:90
+msgctxt "lib.toast.empty"
+msgid "Nothing to place on this map yet"
+msgstr "Nog niets te plaatsen op deze kaart"
+
+#. a note at the bottom of the screen when the selection is full and A tries to add another object
+#: src/editor.cpp:1852
+#, max-length:90
+msgctxt "editor.toast.selection_full"
+msgid "That's the most props a selection can have"
+msgstr "Meer props kan een selectie niet bevatten"
+
+#. the Blueprint Builder's mode, top left in large capitals: picking objects to group (R3 changes it)
+#: src/editor.cpp:1993
+#, max-length:20
+msgctxt "editor.mode.selection"
+msgid "SELECTION MODE"
+msgstr "SELECTIEMODUS"
+
+#. the Blueprint Builder's mode, top left in large capitals: placing and editing objects (R3 changes it)
+#: src/editor.cpp:1995
+#, max-length:20
+msgctxt "editor.mode.creation"
+msgid "CREATION MODE"
+msgstr "BOUWMODUS"
+
+#. the name of the pad shortcut (LB + RB + D-pad up) that opens and closes the Blueprint Builder, in the platform's controls list
+#: src/editor.cpp:2856
+#, max-length:45
+msgctxt "editor.hotkey.label"
+msgid "EventLab Blueprint Builder on / off"
+msgstr "EventLab Blueprint Builder aan/uit"
+
+#. the Blueprint Builder's Time of Day option, in capitals: the game's own time, not changed
+#: src/env.cpp:164
+#, max-length:16
+msgctxt "misc.tod.unchanged"
+msgid "UNCHANGED"
+msgstr "ONGEWIJZIGD"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:166
+#, max-length:16
+msgctxt "misc.tod.sunrise"
+msgid "SUNRISE"
+msgstr "ZONSOPGANG"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:168
+#, max-length:16
+msgctxt "misc.tod.morning"
+msgid "MORNING"
+msgstr "OCHTEND"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:170
+#, max-length:16
+msgctxt "misc.tod.midday"
+msgid "MIDDAY"
+msgstr "MIDDAG"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:172
+#, max-length:16
+msgctxt "misc.tod.early_afternoon"
+msgid "EARLY AFTERNOON"
+msgstr "VROEGE MIDDAG"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:174
+#, max-length:16
+msgctxt "misc.tod.late_afternoon"
+msgid "LATE AFTERNOON"
+msgstr "NAMIDDAG"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:176
+#, max-length:16
+msgctxt "misc.tod.sunset"
+msgid "SUNSET"
+msgstr "ZONSONDERGANG"
+
+#. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:178
+#, max-length:16
+msgctxt "misc.tod.night"
+msgid "NIGHT"
+msgstr "NACHT"
+
+#. the Blueprint Builder's Weather option, in capitals: the game's own weather, not changed
+#: src/env.cpp:185
+#, max-length:16
+msgctxt "misc.weather.unchanged"
+msgid "UNCHANGED"
+msgstr "ONGEWIJZIGD"
+
+#. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:187
+#, max-length:16
+msgctxt "misc.weather.clear"
+msgid "CLEAR"
+msgstr "HELDER"
+
+#. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:189
+#, max-length:16
+msgctxt "misc.weather.cloudy"
+msgid "CLOUDY"
+msgstr "BEWOLKT"
+
+#. the Blueprint Builder's Weather option, in capitals: dark clouds, a storm coming
+#: src/env.cpp:191
+#, max-length:16
+msgctxt "misc.weather.threatening"
+msgid "THREATENING"
+msgstr "DREIGEND"
+
+#. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:193
+#, max-length:16
+msgctxt "misc.weather.storm"
+msgid "STORM"
+msgstr "STORM"
+
+#: src/eventlab.cpp:249
+#, max-length:450
+msgctxt "mod.description"
+msgid "Build your own events: place props, design race routes and race them against Drivatars."
+msgstr "Bouw je eigen events: plaats props, ontwerp raceroutes en race erop tegen Drivatars."
+
+#. the race intro's title panel, under EVENTLAB (the mod's name): a sprint race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:945
+#, max-length:24
+msgctxt "race.intro.sprint"
+msgid "SPRINT"
+msgstr "SPRINT"
+
+#. the race intro's title panel, under EVENTLAB (the mod's name): a circuit race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:947
+#, max-length:24
+msgctxt "race.intro.circuit"
+msgid "CIRCUIT"
+msgstr "CIRCUIT"
+
+#. a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:1315 src/race.cpp:204
+#, max-length:24
+msgctxt "race.title.circuit"
+msgid "EVENTLAB CIRCUIT"
+msgstr "EVENTLAB CIRCUIT"
+
+#. a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:1317 src/race.cpp:206
+#, max-length:24
+msgctxt "race.title.sprint"
+msgid "EVENTLAB SPRINT"
+msgstr "EVENTLAB SPRINT"
+
+#. an event blueprint's name (a message box's title)
+#: src/hub.cpp:121
+#, max-length:28
+msgctxt "hub.blueprint.freeroam.title"
+msgid "FREE ROAM"
+msgstr "VRIJ RIJDEN"
+
+#. an event blueprint's name (a message box's title)
+#: src/hub.cpp:123
+#, max-length:28
+msgctxt "hub.blueprint.timetrial.title"
+msgid "TIME TRIAL"
+msgstr "TIJDRIT"
+
+#. an event blueprint's name (a message box's title)
+#: src/hub.cpp:125
+#, max-length:28
+msgctxt "hub.blueprint.circuit.title"
+msgid "CIRCUIT"
+msgstr "CIRCUIT"
+
+#. an event blueprint's name (a message box's title)
+#: src/hub.cpp:129
+#, max-length:28
+msgctxt "hub.blueprint.sprint.title"
+msgid "SPRINT"
+msgstr "SPRINT"
+
+#. what the FREE ROAM blueprint is, in a message box
+#: src/hub.cpp:134
+#, max-length:120
+msgctxt "hub.blueprint.freeroam.description"
+msgid "Props anywhere in the world, placed with the editor"
+msgstr "Props overal in de wereld, geplaatst met de editor"
+
+#. what the TIME TRIAL blueprint is, in a message box
+#: src/hub.cpp:136
+#, max-length:120
+msgctxt "hub.blueprint.timetrial.description"
+msgid "Your own checkpoints, against the clock"
+msgstr "Je eigen checkpoints, tegen de klok"
+
+#. what the CIRCUIT blueprint is, in a message box
+#: src/hub.cpp:138
+#, max-length:120
+msgctxt "hub.blueprint.circuit.description"
+msgid "Laps of your own route, against Drivatars"
+msgstr "Rondes op je eigen route, tegen Drivatars"
+
+#. what the SPRINT blueprint is, in a message box
+#: src/hub.cpp:142
+#, max-length:120
+msgctxt "hub.blueprint.sprint.description"
+msgid "From A to B on your own route, against Drivatars"
+msgstr "Van A naar B op je eigen route, tegen Drivatars"
+
+#. a tile heading on the EVENTLAB hub page (not shown at present)
+#: src/hub.cpp:331
+#, max-length:18
+msgctxt "hub.tile.blueprints"
+msgid "EVENT BLUEPRINTS"
+msgstr "EVENT-BLUEPRINTS"
+
+#. the hub's big tile heading, opening the player's saved events
+#: src/hub.cpp:333 src/hub.cpp:334
+#, max-length:18
+msgctxt "hub.tile.myevents"
+msgid "MY EVENTS"
+msgstr "MIJN EVENTS"
+
+#. a tile heading on the hub page (the prefabs grid)
+#: src/hub.cpp:336
+#, max-length:18
+msgctxt "hub.tile.prefabs"
+msgid "PREFABS"
+msgstr "PREFABS"
+
+#. a tile heading on the hub page: starts driving a new race route
+#: src/hub.cpp:338
+#, max-length:18
+msgctxt "hub.tile.createroute"
+msgid "CREATE ROUTE"
+msgstr "ROUTE MAKEN"
+
+#. a tile heading on the hub page (not shown at present)
+#: src/hub.cpp:340
+#, max-length:18
+msgctxt "hub.tile.findprefabs"
+msgid "FIND PREFABS"
+msgstr "PREFABS ZOEKEN"
+
+#. the small heading over the hub page's title EVENTLAB: the pause menu tab it's under
+#: src/hub.cpp:534
+#, max-length:22
+msgctxt "hub.title.community"
+msgid "COMMUNITY"
+msgstr "COMMUNITY"
+
+#. a prefab's size in metres; {metres} is the number
+#: src/hub.cpp:551
+#, max-length:12
+msgctxt "hub.prefabs.metres"
+msgid "{metres} m"
+msgstr "{metres} m"
+
+#. MY EVENTS' description panel for the chosen layout; {n} is how many props it has
+#: src/hub.cpp:555
+#, max-length:250
+msgctxt "hub.myevents.description"
+msgid "A layout of {n} prop. Press A to put it in the world; it replaces the props there now. Press X to delete it."
+msgid_plural "A layout of {n} props. Press A to put it in the world; it replaces the props there now. Press X to delete it."
+msgstr[0] "Een layout met {n} prop. Druk op A om hem in de wereld te zetten; hij vervangt de props die er nu staan. Druk op X om hem te wissen."
+msgstr[1] "Een layout met {n} props. Druk op A om hem in de wereld te zetten; hij vervangt de props die er nu staan. Druk op X om hem te wissen."
+
+#. PREFABS' description panel for the chosen prefab; {n} is how many props it has, {size} its size ("12 m")
+#: src/hub.cpp:561
+#, max-length:250
+msgctxt "hub.prefabs.description"
+msgid "A prefab of {n} prop, {size} across. Press A to put it down with the editor's A."
+msgid_plural "A prefab of {n} props, {size} across. Press A to put it down with the editor's A."
+msgstr[0] "Een prefab met {n} prop, {size} breed. Druk op A en zet hem neer met A in de editor."
+msgstr[1] "Een prefab met {n} props, {size} breed. Druk op A en zet hem neer met A in de editor."
+
+#. a stat label in MY EVENTS / PREFABS' stats panel: how many props the layout has
+#: src/hub.cpp:578
+#, max-length:16
+msgctxt "hub.stat.props"
+msgid "PROPS"
+msgstr "PROPS"
+
+#. a stat label in the stats panel: how many different props the layout uses
+#: src/hub.cpp:580
+#, max-length:16
+msgctxt "hub.stat.kinds"
+msgid "KINDS OF PROP"
+msgstr "SOORTEN PROPS"
+
+#. a stat label in the stats panel: the prop the layout has most of (its name stays English)
+#: src/hub.cpp:582
+#, max-length:16
+msgctxt "hub.stat.mostused"
+msgid "MOST USED"
+msgstr "MEEST GEBRUIKT"
+
+#. the heading of MY EVENTS' stats panel
+#: src/hub.cpp:604
+#, max-length:22
+msgctxt "hub.myevents.stats"
+msgid "LAYOUT STATS"
+msgstr "LAYOUTSTATISTIEKEN"
+
+#. the heading of PREFABS' stats panel
+#: src/hub.cpp:606
+#, max-length:22
+msgctxt "hub.prefabs.stats"
+msgid "PREFAB STATS"
+msgstr "PREFABSTATISTIEKEN"
+
+#. the second line on a prefab's tile in the PREFABS grid; {n} is how many props it has
+#: src/hub.cpp:634
+#, max-length:20
+msgctxt "hub.find.tile.props"
+msgid "{n} PROP"
+msgid_plural "{n} PROPS"
+msgstr[0] "{n} PROP"
+msgstr[1] "{n} PROPS"
+
+#. a prefab's size in the PREFABS info panel; {metres} is the number
+#: src/hub.cpp:636
+#, max-length:30
+msgctxt "hub.find.size"
+msgid "{metres} m across"
+msgstr "{metres} m breed"
+
+#. a label in the PREFABS info panel, over the prefab's file name
+#: src/hub.cpp:645
+#, max-length:16
+msgctxt "hub.find.row.filename"
+msgid "FILENAME"
+msgstr "BESTANDSNAAM"
+
+#. a label in the PREFABS info panel, over the name of who made the prefab
+#: src/hub.cpp:647
+#, max-length:16
+msgctxt "hub.find.row.creator"
+msgid "CREATOR"
+msgstr "MAKER"
+
+#. a label in the PREFABS info panel, over how many props the prefab has
+#: src/hub.cpp:649
+#, max-length:16
+msgctxt "hub.find.row.props"
+msgid "PROPS"
+msgstr "PROPS"
+
+#. a label in the PREFABS info panel, over the prefab's size
+#: src/hub.cpp:651
+#, max-length:16
+msgctxt "hub.find.row.size"
+msgid "SIZE"
+msgstr "GROOTTE"
+
+#. a label in the PREFABS info panel, over the prop it has most of (its name stays English)
+#: src/hub.cpp:653
+#, max-length:16
+msgctxt "hub.find.row.mostused"
+msgid "MOST USED"
+msgstr "MEEST GEBRUIKT"
+
+#. PREFABS with no prefabs yet, in the middle of the page; SAVE PREFAB is the editor menu's item; {folder} is a folder name
+#: src/hub.cpp:667
+#, max-length:250
+msgctxt "hub.find.empty"
+msgid "Your prefabs show here. In the editor, select props with X, then save them with SAVE PREFAB in its menu. Prefabs others have shared go in {folder}."
+msgstr "Je prefabs verschijnen hier. Selecteer in de editor props met X en sla ze op met Opslaan als prefab. Prefabs die anderen hebben gedeeld, horen in {folder}."
+
+#. under the PREFABS info panel; {folder} is a folder name
+#: src/hub.cpp:676
+#, max-length:120
+msgctxt "hub.find.shared"
+msgid "Shared prefabs are .json files: put them in {folder}."
+msgstr "Gedeelde prefabs zijn .json-bestanden: zet ze in {folder}."
+
+#. the PREFABS grid page's title
+#: src/hub.cpp:685
+#, max-length:22
+msgctxt "hub.prefabs.title"
+msgid "PREFABS"
+msgstr "PREFABS"
+
+#. the MY EVENTS page's title
+#: src/hub.cpp:707
+#, max-length:22
+msgctxt "hub.myevents.title"
+msgid "MY EVENTS"
+msgstr "MIJN EVENTS"
+
+#. MY EVENTS with no events yet, in the middle of the page; CREATE ROUTE is the hub's tile, Blueprint Builder EventLab's editor
+#: src/hub.cpp:709
+#, max-length:250
+msgctxt "hub.myevents.empty"
+msgid "Your events show here. Drive a route of your own with CREATE ROUTE, or build in the Blueprint Builder (F9, or LB + RB + D-pad up) and save it as you leave."
+msgstr "Je events verschijnen hier. Rijd een eigen route met ROUTE MAKEN, of bouw in Blueprint Builder (F9, of LB + RB + D-pad omhoog) en sla op als je stopt."
+
+#. the help bar's Y prompt on MY EVENTS and PREFABS: rename the chosen layout or prefab
+#: src/hub.cpp:728
+#, max-length:20
+msgctxt "hub.prompt.rename"
+msgid "Rename"
+msgstr "Andere naam"
+
+#. the help bar's X prompt on MY EVENTS: delete the chosen layout
+#: src/hub.cpp:734
+#, max-length:20
+msgctxt "hub.prompt.delete"
+msgid "Delete"
+msgstr "Wissen"
+
+#. a message box when EventLab's screens didn't load; platform.log is a file name
+#: src/hub.cpp:751
+#, max-length:200
+msgctxt "hub.box.screensoff"
+msgid "EventLab's screens didn't load this session (the mod platform's HUD layer isn't in the game's HUD; platform.log says why). Restart the game to create or edit events."
+msgstr "De schermen van EventLab zijn deze sessie niet geladen (de HUD-laag van het modplatform ontbreekt in de HUD van de game; zie platform.log). Start de game opnieuw om events te maken of bewerken."
+
+#. a message box's title, after the hub's CREATE ROUTE tile
+#: src/hub.cpp:758
+#, max-length:28
+msgctxt "hub.box.createroute.title"
+msgid "CREATE ROUTE"
+msgstr "ROUTE MAKEN"
+
+#. a message box's title, over an event chosen in MY EVENTS
+#: src/hub.cpp:762
+#, max-length:28
+msgctxt "hub.box.myevents.title"
+msgid "MY EVENTS"
+msgstr "MIJN EVENTS"
+
+#. an event's name with its file's name after it ({title} the event's, {file} the file's)
+#: src/hub.cpp:768
+#, max-length:60
+msgctxt "hub.box.eventandfile"
+msgid "{title} ({file})"
+msgstr "{title} ({file})"
+
+#. a choice in the box over an event: race it (the box's message names it too)
+#: src/hub.cpp:772
+#, max-length:20
+msgctxt "hub.box.enterevent"
+msgid "Enter Event"
+msgstr "Event starten"
+
+#. a choice in the box over an event: open its event page (the box's message names it too)
+#: src/hub.cpp:776
+#, max-length:20
+msgctxt "hub.box.editevent"
+msgid "Edit Event"
+msgstr "Event bewerken"
+
+#. a message box over an event when EventLab's screens didn't load; Enter Event and Edit Event are the box's choices (hub.box.enterevent, hub.box.editevent)
+#: src/hub.cpp:780
+#, max-length:200
+msgctxt "hub.box.editoff"
+msgid "Enter Event: the game's own race on this route. Edit Event comes back after a restart: EventLab's screens didn't load this session."
+msgstr "Event starten: de eigen race van de game op deze route. Event bewerken komt terug na een herstart: de schermen van EventLab zijn deze sessie niet geladen."
+
+#. a message box's only button
+#: src/hub.cpp:793 src/hub.cpp:908
+#, max-length:20
+msgctxt "hub.box.ok"
+msgid "OK"
+msgstr "OK"
+
+#. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:896
+#, max-length:200
+msgctxt "hub.box.deletefailed.gone"
+msgid "Couldn't delete {name}: its file isn't there any more (it was deleted or moved)."
+msgstr "Kan {name} niet wissen: het bestand is er niet meer (gewist of verplaatst)."
+
+#. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:899
+#, max-length:200
+msgctxt "hub.box.deletefailed.readonly"
+msgid "Couldn't delete {name}: its file is read-only, or Windows won't let it be changed."
+msgstr "Kan {name} niet wissen: het bestand is alleen-lezen, of Windows staat geen wijziging toe."
+
+#. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:902
+#, max-length:200
+msgctxt "hub.box.deletefailed.inuse"
+msgid "Couldn't delete {name}: another program has its file open."
+msgstr "Kan {name} niet wissen: een ander programma heeft het bestand open."
+
+#. a message box when a layout can't be deleted; {name} is its file's name, {code} a Windows error number
+#: src/hub.cpp:904
+#, max-length:200
+msgctxt "hub.box.deletefailed.error"
+msgid "Couldn't delete {name}: Windows error {code}."
+msgstr "Kan {name} niet wissen: Windows-fout {code}."
+
+#. the title of the box asking to delete a layout, or saying it couldn't be
+#: src/hub.cpp:914 src/hub.cpp:935
+#, max-length:28
+msgctxt "hub.box.delete.title"
+msgid "DELETE LAYOUT"
+msgstr "LAYOUT WISSEN"
+
+#. the box asking to delete a layout; {name} is the event's or file's name
+#: src/hub.cpp:925
+#, max-length:200
+msgctxt "hub.box.delete.message"
+msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
+msgstr "Weet je zeker dat je {name} wilt wissen? Het bestand en de afbeelding worden definitief gewist."
+
+#. a choice in the box asking to delete a layout
+#: src/hub.cpp:929
+#, max-length:20
+msgctxt "hub.box.delete.yes"
+msgid "YES"
+msgstr "JA"
+
+#. a choice in the box asking to delete a layout
+#: src/hub.cpp:931
+#, max-length:20
+msgctxt "hub.box.delete.no"
+msgid "NO"
+msgstr "NEE"
+
+#. the on-screen keyboard's title, renaming an event
+#: src/hub.cpp:1052
+#, max-length:28
+msgctxt "hub.keyboard.renameevent.title"
+msgid "RENAME EVENT"
+msgstr "EVENT HERNOEMEN"
+
+#. the line under the keyboard's title, renaming an event
+#: src/hub.cpp:1054
+#, max-length:90
+msgctxt "hub.keyboard.renameevent.description"
+msgid "Your event's name: the game's race shows it."
+msgstr "De naam van je event: de race van de game toont hem."
+
+#. the on-screen keyboard's title, renaming a layout's file
+#: src/hub.cpp:1059
+#, max-length:28
+msgctxt "hub.keyboard.renamelayout.title"
+msgid "RENAME LAYOUT"
+msgstr "LAYOUT HERNOEMEN"
+
+#. the on-screen keyboard's title, renaming a prefab's file
+#: src/hub.cpp:1061
+#, max-length:28
+msgctxt "hub.keyboard.renameprefab.title"
+msgid "RENAME PREFAB"
+msgstr "PREFAB HERNOEMEN"
+
+#. the line under the keyboard's title, renaming a file: only these characters are kept (- and _ are the characters themselves)
+#: src/hub.cpp:1063
+#, max-length:90
+msgctxt "hub.keyboard.rename.description"
+msgid "Its file's new name: letters, digits, spaces, - and _."
+msgstr "Nieuwe bestandsnaam: letters, cijfers, spaties, - en _."
+
+#. the on-screen keyboard's title, searching the PREFABS grid
+#: src/hub.cpp:1091
+#, max-length:28
+msgctxt "hub.keyboard.search.title"
+msgid "SEARCH PREFABS"
+msgstr "PREFABS ZOEKEN"
+
+#. the line under the keyboard's title, searching the PREFABS grid
+#: src/hub.cpp:1093
+#, max-length:90
+msgctxt "hub.keyboard.search.description"
+msgid "Enter text to search for in prefab names and creators (nothing shows them all)."
+msgstr "Voer tekst in om te zoeken in prefabnamen en makers (leeg toont ze allemaal)."
+
+#. in the PREFABS info panel when a search finds nothing; {text} is what the player typed (in lower case)
+#: src/hub.cpp:1116
+#, max-length:120
+msgctxt "hub.find.nothingfound"
+msgid "No prefab's name or creator has \"{text}\" in it."
+msgstr "Geen prefabnaam of maker bevat ‘{text}’."
+
+#. a message box after CREATE ROUTE when the menus can't be closed for the player
+#: src/hub.cpp:1155
+#, max-length:200
+msgctxt "hub.box.createroute.pressb"
+msgid "Press B twice to go back to the road and drive your route."
+msgstr "Druk twee keer op B om terug te gaan naar de weg en je route te rijden."
+
+#. a message box for an event blueprint not made yet; {blueprint} is what it is (hub.blueprint.*.description)
+#: src/hub.cpp:1174
+#, max-length:200
+msgctxt "hub.box.comingsoon"
+msgid "{blueprint}: coming in a later EventLab build."
+msgstr "{blueprint}: komt in een latere versie van EventLab."
+
+#. the choice in the FREE ROAM LAYOUT box
+#: src/hub.cpp:1180
+#, max-length:20
+msgctxt "hub.box.newlayout.start"
+msgid "Start a new layout"
+msgstr "Nieuwe layout"
+
+#. the title of the box starting a new free roam layout
+#: src/hub.cpp:1185
+#, max-length:28
+msgctxt "hub.box.newlayout.title"
+msgid "FREE ROAM LAYOUT"
+msgstr "LAYOUT VOOR VRIJ RIJDEN"
+
+#. the box starting a new free roam layout; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
+#: src/hub.cpp:1187
+#, max-length:200
+msgctxt "hub.box.newlayout.message"
+msgid "Takes the props in the world away for a new, empty layout (save the one you have first in the editor's menu). Then open the editor with F9, or LB + RB + D-pad up, while driving."
+msgstr "Haalt de props uit de wereld voor een nieuwe, lege layout (sla de huidige eerst op in het menu van de editor). Open dan tijdens het rijden de editor met F9, of LB + RB + D-pad omhoog."
+
+#. a message box when a layout can't be loaded; {name} is its file's name, {error} why
+#: src/hub.cpp:1201
+#, max-length:200
+msgctxt "hub.box.loadfailed"
+msgid "Couldn't load {name}: {error}"
+msgstr "Kan {name} niet laden: {error}"
+
+#. a message box after loading a layout with no route; {name} is its file's name
+#: src/hub.cpp:1215
+#, max-length:200
+msgctxt "hub.box.inworld"
+msgid "{name} is in the world now."
+msgstr "{name} staat nu in de wereld."
+
+#. a choice in the box over an event with no route: leave its objects in the world
+#: src/hub.cpp:1221
+#, max-length:20
+msgctxt "hub.box.keepinworld"
+msgid "Keep in the World"
+msgstr "In de wereld houden"
+
+#. {event} is the event's name; Edit Event and Keep in the World are the box's choices (hub.box.editevent, hub.box.keepinworld); CREATE/CHOOSE ROUTE is a button on the event page
+#: src/hub.cpp:1225
+#, max-length:200
+msgctxt "hub.box.noroute"
+msgid "{event}: its objects, no route yet. Edit Event: the event page; CREATE/CHOOSE ROUTE there draws its route. Keep in the World: the objects stay where they are, to drive around."
+msgstr "{event}: objecten, nog geen route. Event bewerken: de eventpagina; ROUTE MAKEN/KIEZEN daar tekent de route. In de wereld houden: de objecten blijven staan om omheen te rijden."
+
+#. the start of the box over an event; {event} is its name
+#: src/hub.cpp:1281
+#, max-length:60
+msgctxt "hub.box.race.circuit"
+msgid "{event}: a circuit."
+msgstr "{event}: een circuit."
+
+#. the start of the box over an event; {event} is its name
+#: src/hub.cpp:1283
+#, max-length:60
+msgctxt "hub.box.race.sprint"
+msgid "{event}: a sprint."
+msgstr "{event}: een sprint."
+
+#. a sentence in the box over an event; Enter Event is the box's choice (hub.box.enterevent)
+#: src/hub.cpp:1287
+#, max-length:150
+msgctxt "hub.box.race.enter"
+msgid "Enter Event: the game's own solo race on this route (event options, your car, Drivatars, results; no championship); it starts straight away."
+msgstr "Event starten: de eigen solorace van de game op deze route (eventopties, je auto, Drivatars, uitslag; geen kampioenschap); start meteen."
+
+#. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#: src/hub.cpp:1291
+#, max-length:150
+msgctxt "hub.box.race.needsextra"
+msgid "The full race needs Extra Options with its Show All Events switched on."
+msgstr "Voor de volledige race is Extra Options nodig, met Show All Events aan."
+
+#. a sentence in the box over an old event; CREATE ROUTE is the hub's tile
+#: src/hub.cpp:1295
+#, max-length:150
+msgctxt "hub.box.race.oldroute"
+msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again in CREATE ROUTE for a full race off the road."
+msgstr "Route van vóór EventLab de gereden lijn opsloeg: Drivatars volgen alleen wegen. Rijd hem opnieuw in ROUTE MAKEN voor een volledige race offroad."
+
+#. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
+#: src/hub.cpp:1301
+#, max-length:120
+msgctxt "hub.box.race.edit"
+msgid "Edit Event: the event page, with its name, description, settings, flyer, test drive and publishing."
+msgstr "Event bewerken: de eventpagina, met naam, beschrijving, instellingen, flyer, proefrit en publiceren."
+
+#. a message box's title, after choosing a prefab
+#: src/hub.cpp:1329
+#, max-length:28
+msgctxt "hub.box.prefabs.title"
+msgid "PREFABS"
+msgstr "PREFABS"
+
+#. a message box after choosing a prefab; {name} is its file's name; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
+#: src/hub.cpp:1331
+#, max-length:200
+msgctxt "hub.box.prefabchosen"
+msgid "{name} is what the editor puts down next: open it with F9, or LB + RB + D-pad up, and press A."
+msgstr "{name} is wat de editor hierna neerzet: open hem met F9, of LB + RB + D-pad omhoog, en druk op A."
+
+#. a hint on MY EVENTS when deleting a layout's file failed
+#: src/hub.cpp:1353
+#, max-length:60
+msgctxt "hub.hint.deletefailed"
+msgid "Couldn't delete that layout's file"
+msgstr "Kan het bestand van die layout niet wissen"
+
+#. the hub page's description on EventLab's page under MODS
+#: src/hub.cpp:1386
+#, max-length:120
+msgctxt "hub.page.description"
+msgid "Your events, layouts and prefabs."
+msgstr "Je events, layouts en prefabs."
+
+#. why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
+#: src/layout.cpp:262 src/layout.cpp:308
+#, max-length:90
+msgctxt "misc.layout.bad_name"
+msgid "a name is letters, digits, spaces, - and _ (up to 64)"
+msgstr "een naam bestaat uit letters, cijfers, spaties, - en _ (max. 64)"
+
+#. why a prefab couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the prefab's name
+#: src/layout.cpp:314
+#, max-length:90
+msgctxt "misc.layout.no_prefab"
+msgid "no prefab called {name}"
+msgstr "geen prefab met de naam {name}"
+
+#. why an event couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the event's file name
+#: src/layout.cpp:316
+#, max-length:90
+msgctxt "misc.layout.no_layout"
+msgid "no layout called {name}"
+msgstr "geen layout met de naam {name}"
+
+#. a place in the race (11th, 12th, 13th, 4th...): {n} is the number
+#: src/race.cpp:99 src/race.cpp:103
+#, max-length:8
+msgctxt "race.place.th"
+msgid "{n}th"
+msgstr "{n}e"
+
+#. a place in the race ending in 1 (1st, 21st...): {n} is the number
+#: src/race.cpp:100
+#, max-length:8
+msgctxt "race.place.st"
+msgid "{n}st"
+msgstr "{n}e"
+
+#. a place in the race ending in 2 (2nd, 22nd...): {n} is the number
+#: src/race.cpp:101
+#, max-length:8
+msgctxt "race.place.nd"
+msgid "{n}nd"
+msgstr "{n}e"
+
+#. a place in the race ending in 3 (3rd, 23rd...): {n} is the number
+#: src/race.cpp:102
+#, max-length:8
+msgctxt "race.place.rd"
+msgid "{n}rd"
+msgstr "{n}e"
+
+#. the race HUD's tip at the start line, before the clock starts
+#: src/race.cpp:132
+#, max-length:48
+msgctxt "race.tip.cross_start"
+msgid "Drive across the start line to start the clock"
+msgstr "Rijd over de startlijn om de klok te starten"
+
+#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
+#: src/race.cpp:138
+#, max-length:60
+msgctxt "race.tip.start_ahead"
+msgid "Start line {distance} m ahead: follow the red smoke"
+msgstr "Startlijn {distance} m vooruit: volg de rode rook"
+
+#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
+#: src/race.cpp:140
+#, max-length:60
+msgctxt "race.tip.start_behind"
+msgid "Start line {distance} m behind you: follow the red smoke"
+msgstr "Startlijn {distance} m achter je: volg de rode rook"
+
+#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
+#: src/race.cpp:142
+#, max-length:60
+msgctxt "race.tip.start_right"
+msgid "Start line {distance} m to the right: follow the red smoke"
+msgstr "Startlijn {distance} m naar rechts: volg de rode rook"
+
+#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
+#: src/race.cpp:144
+#, max-length:60
+msgctxt "race.tip.start_left"
+msgid "Start line {distance} m to the left: follow the red smoke"
+msgstr "Startlijn {distance} m naar links: volg de rode rook"
+
+#. the race HUD's second line: the player's place {pos} of {field} cars ("POS 3/6")
+#: src/race.cpp:165
+#, max-length:12
+msgctxt "race.hud.position"
+msgid "POS {pos}/{field}"
+msgstr "POS {pos}/{field}"
+
+#. the race HUD's second line: checkpoints passed {done} of {total}
+#: src/race.cpp:168
+#, max-length:20
+msgctxt "race.hud.checkpoints"
+msgid "Checkpoint {done}/{total}"
+msgstr "Checkpoint {done}/{total}"
+
+#. the race HUD's second line: the lap {lap} of {laps}
+#: src/race.cpp:172
+#, max-length:12
+msgctxt "race.hud.lap"
+msgid "Lap {lap}/{laps}"
+msgstr "Ronde {lap}/{laps}"
+
+#. the race HUD's second line: this route's fastest lap ever, {time} as 01:23.456
+#: src/race.cpp:177
+#, max-length:20
+msgctxt "race.hud.best_lap"
+msgid "Best lap {time}"
+msgstr "Beste ronde {time}"
+
+#. the race HUD's second line: this route's best time ever, {time} as 01:23.456
+#: src/race.cpp:179
+#, max-length:20
+msgctxt "race.hud.best_time"
+msgid "Best {time}"
+msgstr "Beste {time}"
+
+#. the race HUD's tip: where to drive next
+#: src/race.cpp:186
+#, max-length:48
+msgctxt "race.tip.next_finish"
+msgid "Next: the finish line"
+msgstr "Volgende: de finish"
+
+#. the race HUD's tip: where to drive next; {lap} is the lap it starts
+#: src/race.cpp:190
+#, max-length:48
+msgctxt "race.tip.next_start_lap"
+msgid "Next: the start line, lap {lap}"
+msgstr "Volgende: de startlijn, ronde {lap}"
+
+#. the race HUD's tip: where to drive next; {n} is the checkpoint's number
+#: src/race.cpp:193
+#, max-length:48
+msgctxt "race.tip.next_checkpoint"
+msgid "Next: checkpoint {n}"
+msgstr "Volgende: checkpoint {n}"
+
+#. the race HUD's button prompt: leave the race
+#: src/race.cpp:211
+#, max-length:12
+msgctxt "race.prompt.quit"
+msgid "Quit"
+msgstr "Stoppen"
+
+#. the race HUD's button prompt: start the race again
+#: src/race.cpp:213
+#, max-length:12
+msgctxt "race.prompt.restart"
+msgid "Restart"
+msgstr "Opnieuw"
+
+#. the race HUD's tip at the finish, before the time: the player's place ({place}: 1st, 2nd...) of {field} cars
+#: src/race.cpp:241
+#, max-length:20
+msgctxt "race.note.place"
+msgid "{place} of {field}"
+msgstr "{place} van {field}"
+
+#. the race HUD's tip at a circuit's finish: {time} the race's time, {lap} its fastest lap (01:23.456), a record for this route
+#: src/race.cpp:247
+#, max-length:60
+msgctxt "race.note.finished_circuit_new_best"
+msgid "Finished: {time}    New best lap! {lap}"
+msgstr "Gefinisht: {time}    Nieuwe beste ronde! {lap}"
+
+#. the race HUD's tip at a circuit's finish: {time} the race's time, {lap} its fastest lap (01:23.456)
+#: src/race.cpp:249
+#, max-length:60
+msgctxt "race.note.finished_circuit"
+msgid "Finished: {time}    Best lap {lap}"
+msgstr "Gefinisht: {time}    Beste ronde {lap}"
+
+#. the race HUD's tip at a sprint's finish: {time} the race's time (01:23.456), a record for this route
+#: src/race.cpp:255
+#, max-length:40
+msgctxt "race.note.new_best_time"
+msgid "New best time! {time}"
+msgstr "Nieuwe beste tijd! {time}"
+
+#. the race HUD's tip at a sprint's finish: {time} the race's time (01:23.456)
+#: src/race.cpp:257
+#, max-length:40
+msgctxt "race.note.finished"
+msgid "Finished: {time}"
+msgstr "Gefinisht: {time}"
+
+#. the race HUD's tip as the clock starts: {n} Drivatars (the game's AI drivers) race the player
+#: src/race.cpp:275
+#, max-length:48
+msgctxt "race.note.go_rivals"
+msgid "Go! {n} Drivatar is racing you"
+msgid_plural "Go! {n} Drivatars are racing you"
+msgstr[0] "Start! {n} Drivatar racet tegen je"
+msgstr[1] "Start! {n} Drivatars racen tegen je"
+
+#. the race HUD's tip as the clock starts, with no other cars
+#: src/race.cpp:278
+#, max-length:48
+msgctxt "race.note.go"
+msgid "Go!"
+msgstr "Start!"
+
+#. the race HUD's tip as a lap starts: lap {lap} of {laps}; {time} the lap just driven (01:23.456)
+#: src/race.cpp:294
+#, max-length:48
+msgctxt "race.note.lap"
+msgid "Lap {lap} of {laps}    last lap {time}"
+msgstr "Ronde {lap} van {laps}    vorige {time}"
+
+#. the race HUD's tip at a checkpoint: {n} its number, {time} the time since the last one (01:23.456)
+#: src/race.cpp:302
+#, max-length:48
+msgctxt "race.note.checkpoint"
+msgid "Checkpoint {n}    +{time}"
+msgstr "Checkpoint {n}    +{time}"
+
+#. the race HUD's tip before the start: {n} Drivatars (the game's AI drivers) drive to the start line
+#: src/race.cpp:358
+#, max-length:48
+msgctxt "race.note.gathering"
+msgid "{n} Drivatar is heading to the start line"
+msgid_plural "{n} Drivatars are heading to the start line"
+msgstr[0] "{n} Drivatar rijdt naar de startlijn"
+msgstr[1] "{n} Drivatars rijden naar de startlijn"
+
+#. the race HUD's tip after the player restarts the race
+#: src/race.cpp:369
+#, max-length:48
+msgctxt "race.note.restarted"
+msgid "Restarted: drive back across the start line"
+msgstr "Opnieuw gestart: rijd terug over de startlijn"
+
+#. a route's length in kilometres, in capitals (the event page and the route's save screen); {km} is the number, one decimal
+#: src/route.cpp:164
+#, max-length:12
+msgctxt "route.length.km"
+msgid "{km} KM"
+msgstr "{km} KM"
+
+#. a message at the bottom of the screen in route mode
+#: src/route.cpp:221
+#, max-length:90
+msgctxt "route.toast.saveFailed"
+msgid "The route couldn't be saved"
+msgstr "De route kon niet worden opgeslagen"
+
+#. a message at the bottom of the screen as route mode starts; X is the pad's X button
+#: src/route.cpp:388
+#, max-length:90
+msgctxt "route.toast.driveToStart"
+msgid "Drive to where your route starts and press X to place the start line"
+msgstr "Rijd naar het begin van je route en druk op X om de startlijn te plaatsen"
+
+#. a message at the bottom of the screen; X is the pad's X button
+#: src/route.cpp:395
+#, max-length:90
+msgctxt "route.toast.startFirst"
+msgid "Place the start line first (X)"
+msgstr "Plaats eerst de startlijn (X)"
+
+#. a message at the bottom of the screen, when the finish line is asked for too soon
+#: src/route.cpp:398
+#, max-length:90
+msgctxt "route.toast.tooShort"
+msgid "Place a checkpoint or drive on a little first"
+msgstr "Plaats eerst een checkpoint of rijd nog wat verder"
+
+#. a dialog's title, in capitals
+#: src/route.cpp:400
+#, max-length:28
+msgctxt "route.finish.title"
+msgid "FINISH ROUTE"
+msgstr "ROUTE AFRONDEN"
+
+#. the FINISH ROUTE dialog's message; Blueprint Builder is EventLab's object editor
+#: src/route.cpp:402
+#, max-length:200
+msgctxt "route.finish.message"
+msgid "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added in Blueprint Builder."
+msgstr "Weet je zeker dat je de finishlijn wilt plaatsen en verder wilt gaan? Je kunt je route later bewerken, inclusief objecten die je in Blueprint Builder hebt toegevoegd."
+
+#. a dialog's choice, in capitals
+#: src/route.cpp:406 src/route.cpp:532 src/route.cpp:546 src/route.cpp:694 src/route.cpp:706 src/route.cpp:772
+#, max-length:24
+msgctxt "route.choice.yes"
+msgid "YES"
+msgstr "JA"
+
+#. a dialog's choice, in capitals
+#: src/route.cpp:408 src/route.cpp:534 src/route.cpp:548 src/route.cpp:696 src/route.cpp:708 src/route.cpp:774
+#, max-length:24
+msgctxt "route.choice.no"
+msgid "NO"
+msgstr "NEE"
+
+#. a message at the bottom of the screen (REDRAW ROUTE with no start line); X is the pad's X button
+#: src/route.cpp:448
+#, max-length:90
+msgctxt "route.toast.noStartLine"
+msgid "There's no start line yet: drive there and press X"
+msgstr "Er is nog geen startlijn: rijd erheen en druk op X"
+
+#. a message at the bottom of the screen (QUIT, SAVE AND QUIT)
+#: src/route.cpp:485
+#, max-length:90
+msgctxt "route.toast.objectsSaveFailed"
+msgid "The objects couldn't be saved"
+msgstr "De objecten konden niet worden opgeslagen"
+
+#. the route mode menu's title (Start button), in capitals
+#: src/route.cpp:506
+#, max-length:28
+msgctxt "route.options.title"
+msgid "ROUTE OPTIONS"
+msgstr "ROUTE-OPTIES"
+
+#. a choice in ROUTE OPTIONS, in capitals
+#: src/route.cpp:508
+#, max-length:24
+msgctxt "route.options.finish"
+msgid "PLACE FINISH LINE"
+msgstr "FINISHLIJN PLAATSEN"
+
+#. a choice in ROUTE OPTIONS (opens the game's map), in capitals
+#: src/route.cpp:510
+#, max-length:24
+msgctxt "route.options.map"
+msgid "VIEW MAP"
+msgstr "KAART BEKIJKEN"
+
+#. a choice in ROUTE OPTIONS (EventLab's object editor), in capitals
+#: src/route.cpp:512
+#, max-length:24
+msgctxt "route.options.builder"
+msgid "BLUEPRINT BUILDER"
+msgstr "BLUEPRINT BUILDER"
+
+#. a choice in ROUTE OPTIONS and its dialog's title, in capitals
+#: src/route.cpp:514 src/route.cpp:527
+#, max-length:24
+msgctxt "route.options.deleteAll"
+msgid "DELETE ALL OBJECTS"
+msgstr "ALLE OBJECTEN WISSEN"
+
+#. a choice in ROUTE OPTIONS and its dialog's title, in capitals
+#: src/route.cpp:516 src/route.cpp:541
+#, max-length:24
+msgctxt "route.options.redraw"
+msgid "REDRAW ROUTE"
+msgstr "ROUTE OPNIEUW TEKENEN"
+
+#. a choice in ROUTE OPTIONS and its dialog's title, in capitals
+#. a choice in ROUTE CREATION COMPLETE, in capitals
+#: src/route.cpp:518 src/route.cpp:554 src/route.cpp:583
+#, max-length:24
+msgctxt "route.options.quit"
+msgid "QUIT"
+msgstr "STOPPEN"
+
+#. the DELETE ALL OBJECTS dialog's message
+#: src/route.cpp:529
+#, max-length:200
+msgctxt "route.deleteAll.message"
+msgid "Are you sure you want to delete all of the objects placed in Blueprint Builder?"
+msgstr "Weet je zeker dat je alle objecten wilt wissen die in Blueprint Builder zijn geplaatst?"
+
+#. a message at the bottom of the screen
+#: src/route.cpp:537
+#, max-length:90
+msgctxt "route.toast.allDeleted"
+msgid "All objects deleted"
+msgstr "Alle objecten gewist"
+
+#. the REDRAW ROUTE dialog's message
+#: src/route.cpp:543
+#, max-length:200
+msgctxt "route.redraw.message"
+msgid "Are you sure you want to redraw your route? You'll go back to the start line."
+msgstr "Weet je zeker dat je je route opnieuw wilt tekenen? Je gaat terug naar de startlijn."
+
+#. the QUIT dialog's message; MY EVENTS and Edit Event are EventLab's menu and its choice
+#: src/route.cpp:556
+#, max-length:200
+msgctxt "route.quit.message"
+msgid "Do you want to save your objects before you quit? A route that isn't finished isn't saved: MY EVENTS keeps the objects, and Edit Event there draws the route later."
+msgstr "Wil je je objecten opslaan voordat je stopt? Een onvoltooide route wordt niet opgeslagen: MIJN EVENTS bewaart de objecten en met Event bewerken daar teken je later de route."
+
+#. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:560
+#, max-length:24
+msgctxt "route.quit.save"
+msgid "SAVE AND QUIT"
+msgstr "OPSLAAN EN STOPPEN"
+
+#. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:562
+#, max-length:24
+msgctxt "route.quit.discard"
+msgid "QUIT WITHOUT SAVING"
+msgstr "STOPPEN ZONDER OPSLAAN"
+
+#. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:564
+#, max-length:24
+msgctxt "route.quit.cancel"
+msgid "CANCEL"
+msgstr "ANNULEREN"
+
+#. a dialog's title once the finish line's placed and the route named, in capitals
+#: src/route.cpp:575
+#, max-length:28
+msgctxt "route.complete.title"
+msgid "ROUTE CREATION COMPLETE"
+msgstr "ROUTE MAKEN VOLTOOID"
+
+#. the ROUTE CREATION COMPLETE dialog's message
+#: src/route.cpp:577
+#, max-length:200
+msgctxt "route.complete.message"
+msgid "What would you like to do next?"
+msgstr "Wat wil je nu doen?"
+
+#. a choice in ROUTE CREATION COMPLETE, in capitals (opens the event page); keep it as short as you can
+#: src/route.cpp:579
+#, max-length:32
+msgctxt "route.complete.createEvent"
+msgid "CREATE EVENT WITH THIS ROUTE"
+msgstr "EVENT MAKEN MET DEZE ROUTE"
+
+#. a choice in ROUTE CREATION COMPLETE, in capitals
+#: src/route.cpp:581
+#, max-length:24
+msgctxt "route.complete.edit"
+msgid "EDIT ROUTE"
+msgstr "ROUTE BEWERKEN"
+
+#. the event page's row (renames the event), in capitals; also the name keyboard's title
+#: src/route.cpp:597
+#, max-length:24
+msgctxt "event.Name.label"
+msgid "EDIT NAME"
+msgstr "NAAM WIJZIGEN"
+
+#. the event page's row, in capitals; also the description keyboard's title
+#: src/route.cpp:599
+#, max-length:24
+msgctxt "event.Description.label"
+msgid "DESCRIPTION"
+msgstr "BESCHRIJVING"
+
+#. the event page's row (draws the event's route), in capitals; also its dialog's title
+#: src/route.cpp:601
+#, max-length:24
+msgctxt "event.Route.label"
+msgid "CREATE/CHOOSE ROUTE"
+msgstr "ROUTE MAKEN/KIEZEN"
+
+#. the event page's row (the event's objects in Blueprint Builder), in capitals
+#: src/route.cpp:603
+#, max-length:24
+msgctxt "event.Blueprint.label"
+msgid "EDIT BLUEPRINT"
+msgstr "BLUEPRINT BEWERKEN"
+
+#. the event page's row (takes the event's flyer photo), in capitals
+#: src/route.cpp:605
+#, max-length:24
+msgctxt "event.Flyer.label"
+msgid "CUSTOM FLYER"
+msgstr "EIGEN FLYER"
+
+#. the event page's row (drives the event as a race), in capitals; also its dialog's title
+#: src/route.cpp:607
+#, max-length:24
+msgctxt "event.TestDrive.label"
+msgid "TEST DRIVE"
+msgstr "PROEFRIT"
+
+#. the event page's row, in capitals; also its dialog's title
+#: src/route.cpp:609
+#, max-length:24
+msgctxt "event.Publish.label"
+msgid "PUBLISH"
+msgstr "PUBLICEREN"
+
+#. the EDIT NAME row's description on the event page
+#: src/route.cpp:617
+#, max-length:300
+msgctxt "event.Name.description"
+msgid "Change the name of your Event."
+msgstr "Wijzig de naam van je event."
+
+#. the DESCRIPTION row's description on the event page
+#: src/route.cpp:619
+#, max-length:300
+msgctxt "event.Description.description"
+msgid "Add a description of your Event."
+msgstr "Voeg een beschrijving toe aan je event."
+
+#. the CREATE/CHOOSE ROUTE row's description on the event page
+#: src/route.cpp:621
+#, max-length:300
+msgctxt "event.Route.description"
+msgid "Drive your route again."
+msgstr "Rijd je route opnieuw."
+
+#. the EDIT BLUEPRINT row's description on the event page
+#: src/route.cpp:624
+#, max-length:300
+msgctxt "event.Blueprint.description"
+msgid "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it."
+msgstr "Voeg objecten van je event toe in Blueprint Builder, of verplaats of verwijder ze. Als je die verlaat, kom je hier terug."
+
+#. the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
+#: src/route.cpp:627
+#, max-length:300
+msgctxt "event.Flyer.description"
+msgid "Take a photo for your Event's flyer: MY EVENTS shows it."
+msgstr "Maak een foto voor de flyer van je event: MIJN EVENTS toont hem."
+
+#. the TEST DRIVE row's description on the event page
+#: src/route.cpp:630
+#, max-length:300
+msgctxt "event.TestDrive.description"
+msgid "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish."
+msgstr "Rijd je event om te controleren of het uit te rijden is. Je moet een proefrit voltooien voordat je kunt publiceren."
+
+#. the PUBLISH row's description on the event page; keep the folder name as it is
+#: src/route.cpp:633
+#, max-length:300
+msgctxt "event.Publish.description"
+msgid "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share."
+msgstr "Publiceer je event: het komt in fh2-mods\\EventLab\\published, klaar om te delen."
+
+#. a dialog's title after PUBLISH, in capitals
+#: src/route.cpp:658
+#, max-length:28
+msgctxt "event.published.title"
+msgid "EVENT PUBLISHED"
+msgstr "EVENT GEPUBLICEERD"
+
+#. the EVENT PUBLISHED dialog's message; keep the folder and file names (.json, .swatchbin, layouts) as they are
+#: src/route.cpp:660
+#, max-length:200
+msgctxt "event.published.message"
+msgid "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder."
+msgstr "Je event staat in fh2-mods\\EventLab\\published. Deel de .json- en .swatchbin-bestanden; anderen zetten ze in hun map layouts."
+
+#. a dialog's only choice, in capitals
+#: src/route.cpp:663 src/route.cpp:670 src/route.cpp:746 src/route.cpp:753 src/route.cpp:767
+#, max-length:24
+msgctxt "route.choice.ok"
+msgid "OK"
+msgstr "OK"
+
+#. a dialog's title when PUBLISH fails, in capitals
+#: src/route.cpp:666
+#, max-length:28
+msgctxt "event.publishFailed.title"
+msgid "COULDN'T PUBLISH"
+msgstr "PUBLICEREN MISLUKT"
+
+#. the COULDN'T PUBLISH dialog's message; keep the folder name as it is
+#: src/route.cpp:668
+#, max-length:200
+msgctxt "event.publishFailed.message"
+msgid "The Event's file couldn't be copied to fh2-mods\\EventLab\\published."
+msgstr "Het bestand van het event kon niet naar fh2-mods\\EventLab\\published worden gekopieerd."
+
+#. the on-screen keyboard's description when renaming the event (EDIT NAME)
+#: src/route.cpp:683
+#, max-length:200
+msgctxt "event.Name.keyboard"
+msgid "The game's race shows this name."
+msgstr "De race van de game toont deze naam."
+
+#. the on-screen keyboard's description when typing the event's description
+#: src/route.cpp:687
+#, max-length:200
+msgctxt "event.Description.keyboard"
+msgid "What your Event is about."
+msgstr "Waar je event over gaat."
+
+#. the CREATE/CHOOSE ROUTE dialog's message on an event with no route yet
+#: src/route.cpp:692
+#, max-length:200
+msgctxt "event.Route.create"
+msgid "Create your route? Drive to where it starts and place its start line."
+msgstr "Je route maken? Rijd naar het begin en plaats de startlijn."
+
+#. the CREATE/CHOOSE ROUTE dialog's message on an event with a route; X is the pad's X button
+#: src/route.cpp:702
+#, max-length:200
+msgctxt "event.Route.recreate"
+msgid "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it started: place the new start line with X."
+msgstr "Je route opnieuw maken? De start-/finishlijn en checkpoints worden weggehaald en je gaat naar het oude begin: plaats de nieuwe startlijn met X."
+
+#. the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
+#: src/route.cpp:744
+#, max-length:200
+msgctxt "event.TestDrive.noRoute"
+msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
+msgstr "Je event heeft nog geen route: maak die eerst (ROUTE MAKEN/KIEZEN)."
+
+#. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#: src/route.cpp:750
+#, max-length:200
+msgctxt "event.TestDrive.needsExtraOptions"
+msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
+msgstr "De proefrit is de eigen race van de game, waarvoor Extra Options nodig is met Show All Events aan."
+
+#. the PUBLISH dialog's message before a test drive's been completed
+#: src/route.cpp:765
+#, max-length:200
+msgctxt "event.Publish.untested"
+msgid "Complete a test drive of your Event before you publish it."
+msgstr "Voltooi een proefrit van je event voordat je het publiceert."
+
+#. the PUBLISH dialog's message
+#: src/route.cpp:770
+#, max-length:200
+msgctxt "event.Publish.confirm"
+msgid "Are you sure you want to publish your Event?"
+msgstr "Weet je zeker dat je je event wilt publiceren?"
+
+#. the DESCRIPTION row's value on the event page when there's none
+#: src/route.cpp:797
+#, max-length:30
+msgctxt "event.Description.value.none"
+msgid "No description"
+msgstr "Geen beschrijving"
+
+#. the CREATE/CHOOSE ROUTE row's value on the event page when the event has no route
+#: src/route.cpp:800
+#, max-length:30
+msgctxt "event.Route.value.none"
+msgid "No route yet"
+msgstr "Nog geen route"
+
+#. the CREATE/CHOOSE ROUTE row's value for a circuit (laps); {length} is its length, as 1.2 KM
+#: src/route.cpp:803
+#, max-length:30
+msgctxt "event.Route.value.circuit"
+msgid "Circuit, {length}"
+msgstr "Circuit, {length}"
+
+#. the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
+#: src/route.cpp:805
+#, max-length:30
+msgctxt "event.Route.value.sprint"
+msgid "Sprint, {length}"
+msgstr "Sprint, {length}"
+
+#. the EDIT BLUEPRINT row's value on the event page: how many objects the event has
+#: src/route.cpp:807
+#, max-length:30
+msgctxt "event.Blueprint.value"
+msgid "{n} object"
+msgid_plural "{n} objects"
+msgstr[0] "{n} object"
+msgstr[1] "{n} objecten"
+
+#. the CUSTOM FLYER row's value on the event page
+#: src/route.cpp:809
+#, max-length:30
+msgctxt "event.Flyer.value"
+msgid "Photo"
+msgstr "Foto"
+
+#. the TEST DRIVE row's value: a test drive's been completed / not yet
+#: src/route.cpp:811
+#, max-length:30
+msgctxt "event.TestDrive.value.done"
+msgid "Completed"
+msgstr "Voltooid"
+
+#. the TEST DRIVE row's value: no test drive completed yet
+#: src/route.cpp:813
+#, max-length:30
+msgctxt "event.TestDrive.value.notYet"
+msgid "Not driven yet"
+msgstr "Nog niet gereden"
+
+#. the PUBLISH row's value once published
+#: src/route.cpp:815
+#, max-length:30
+msgctxt "event.Publish.value.published"
+msgid "Published"
+msgstr "Gepubliceerd"
+
+#. the PUBLISH row's value: test driven, can be published
+#: src/route.cpp:817
+#, max-length:30
+msgctxt "event.Publish.value.ready"
+msgid "Ready"
+msgstr "Klaar"
+
+#. the PUBLISH row's value: can't be published before a test drive
+#: src/route.cpp:819
+#, max-length:30
+msgctxt "event.Publish.value.locked"
+msgid "Locked"
+msgstr "Vergrendeld"
+
+#. the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
+#: src/route.cpp:827
+#, max-length:40
+msgctxt "event.flyer.presents"
+msgid "{name} PRESENTS"
+msgstr "{name} PRESENTEERT"
+
+#. the event page's flyer when the event has no route, in capitals
+#: src/route.cpp:831
+#, max-length:30
+msgctxt "event.flyer.noRoute"
+msgid "NO ROUTE YET"
+msgstr "NOG GEEN ROUTE"
+
+#. the event page's flyer for a circuit, in capitals; {length} is its length, as 1.2 KM
+#: src/route.cpp:834
+#, max-length:30
+msgctxt "event.flyer.circuit"
+msgid "CIRCUIT  {length}"
+msgstr "CIRCUIT  {length}"
+
+#. the event page's flyer for a sprint, in capitals; {length} is its length, as 1.2 KM
+#: src/route.cpp:836
+#, max-length:30
+msgctxt "event.flyer.sprint"
+msgid "SPRINT  {length}"
+msgstr "SPRINT  {length}"
+
+#. the route's save screen (after the finish line), its name before it has one, in capitals
+#: src/route.cpp:886
+#, max-length:30
+msgctxt "route.save.newFile"
+msgid "NEW FILE"
+msgstr "NIEUW BESTAND"
+
+#. the route's save screen, in capitals; {length} is the route's length, as 1.2 KM
+#: src/route.cpp:888
+#, max-length:30
+msgctxt "route.save.length"
+msgid "ROUTE LENGTH  {length}"
+msgstr "ROUTELENGTE  {length}"
+
+#. route mode's HUD, the route's length so far out of the most it can be; {km} and {max} are kilometres, one decimal
+#: src/route.cpp:901
+#, max-length:20
+msgctxt "route.hud.length"
+msgid "{km}/{max} km"
+msgstr "{km}/{max} km"
+
+#. the on-screen keyboard's title for MY EVENTS' Rename race, in capitals
+#: src/route.cpp:965
+#, max-length:28
+msgctxt "route.rename.title"
+msgid "NAME YOUR RACE"
+msgstr "GEEF JE RACE EEN NAAM"
+
+#. the on-screen keyboard's description for Rename race; Enter and Esc are keyboard keys
+#: src/route.cpp:967
+#, max-length:200
+msgctxt "route.rename.description"
+msgid "The game's race shows this name. Enter saves it; Esc keeps the one it had."
+msgstr "De race van de game toont deze naam. Enter slaat hem op; Esc houdt de oude naam."
+
+#. a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
+#: src/route.cpp:1051
+#, max-length:90
+msgctxt "route.toast.circuitNeedsCheckpoint"
+msgid "Place a checkpoint (X) before you come back to the start line: a circuit needs one"
+msgstr "Plaats een checkpoint (X) vóór je terug bent bij de start: een circuit heeft er één nodig"
+
+#. a message at the bottom of the screen when there's no room for another checkpoint
+#: src/route.cpp:1065
+#, max-length:90
+msgctxt "route.toast.maxCheckpoints"
+msgid "That's the most checkpoints a route can have"
+msgstr "Meer checkpoints kan een route niet hebben"
+
+#. the on-screen keyboard's title after the finish line, in capitals
+#: src/route.cpp:1131
+#, max-length:28
+msgctxt "route.name.title"
+msgid "NAME YOUR ROUTE"
+msgstr "GEEF JE ROUTE EEN NAAM"
+
+#. the on-screen keyboard's description after the finish line
+#: src/route.cpp:1133
+#, max-length:200
+msgctxt "route.name.description"
+msgid "Your Event's name: the game's race shows it."
+msgstr "De naam van je event: de race van de game toont hem."

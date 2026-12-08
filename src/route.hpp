@@ -19,7 +19,6 @@ void route_probe_surfaces();     // testing: the ground's surfaces across the ro
 void route_input_tick(bool driving, bool editor_has_input); // each input update: the pad layers open or closed
 
 struct Gate;
-uint32_t route_take_presses();   // FH2_PAD_ bits (d-pad, View, LB) newly pressed, the pad's and the hotkeys' (world update)
 bool route_crossed(const Gate& g, const float a[3], const float b[3]); // forward across g, within its width
 
 } // namespace el

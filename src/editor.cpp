@@ -60,6 +60,7 @@
 #include <immintrin.h>
 
 #include <algorithm>
+#include <functional>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -404,7 +405,8 @@ void photo_frame(uint16_t press, uint16_t held, float dt, float altitude, float 
     Edit& e         = g_edit;
     const DWORD now = GetTickCount();
     if (e.photo_shot_at) {   // the panel and bar are hidden: the picture, then back to editing
-        if (now - e.photo_shot_at > 1200) photo_end("Photo taken");
+        // L10N(max=90): a note at the bottom of the screen once the Blueprint Builder's photo (of a saved blueprint or prefab) is taken
+        if (now - e.photo_shot_at > 1200) photo_end(FH2_TR(g_api, g_mod, "editor.photo.taken", "Photo taken"));
         return;
     }
     if (press & kA) {
@@ -414,7 +416,8 @@ void photo_frame(uint16_t press, uint16_t held, float dt, float altitude, float 
         pictures_take(e.photo_kind.c_str(), e.photo_name, 300, true);   // once they're gone from the screen
         return;
     }
-    if (press & kB) return photo_end("No photo: the picture is the view as it was saved");
+    // L10N(max=90): a note at the bottom of the screen when B skips the photo of a saved blueprint or prefab; its picture in the hub is then the view as it was saved
+    if (press & kB) return photo_end(FH2_TR(g_api, g_mod, "editor.photo.skipped", "No photo: the picture is the view as it was saved"));
     if (g_photo_wait_up) {
         if (!(held & (kLB | kRB | kLeft | kRight))) g_photo_wait_up = false;
         held = 0;
@@ -505,23 +508,36 @@ std::string smash_text(const Held& h) {
     int on = 0, off = 0;
     for (const auto& p : h.parts)
         if (!is_world_model(p.name)) (p.solid ? off : on)++;
-    if (!on && !off) return "CAN'T BE SMASHED";
-    return std::string("SMASHABLE: ") + (on && off ? "SOME" : on ? "ON" : "OFF") + "  (X)";
+    // L10N(max=24): on the held object's card, in capitals: a part of the world (road, ramp, building) cars can't smash
+    if (!on && !off) return FH2_TR(g_api, g_mod, "editor.card.smash.never", "CAN'T BE SMASHED");
+    // L10N(max=24): on the held object's card, in capitals: some of the held objects can be smashed by cars, some not; (X) is the button that changes it
+    if (on && off) return FH2_TR(g_api, g_mod, "editor.card.smash.some", "SMASHABLE: SOME  (X)");
+    // L10N(max=24): on the held object's card, in capitals: cars can smash the held object; (X) is the button that changes it
+    if (on) return FH2_TR(g_api, g_mod, "editor.card.smash.on", "SMASHABLE: ON  (X)");
+    // L10N(max=24): on the held object's card, in capitals: cars can't smash the held object; (X) is the button that changes it
+    return FH2_TR(g_api, g_mod, "editor.card.smash.off", "SMASHABLE: OFF  (X)");
 }
 // X while holding: all of it smashable, or (all smashable already) none of it
 void toggle_smash(Held& h) {
     bool any_solid = false, any = false;
     for (const auto& p : h.parts)
         if (!is_world_model(p.name)) any = true, any_solid = any_solid || p.solid;
-    if (!any) return ui::toast("This object is part of the world: it can't be smashed");
+    // L10N(max=90): a note at the bottom of the screen when X is pressed holding a part of the world (road, ramp, building)
+    if (!any) return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.smash_world", "This object is part of the world: it can't be smashed"));
     for (auto& p : h.parts)
         if (!is_world_model(p.name)) p.solid = !any_solid;
-    ui::toast(any_solid ? "Smashable: On" : "Smashable: Off");
+    // L10N(max=90): a note at the bottom of the screen: X made the held object smashable by cars
+    if (any_solid) ui::toast(FH2_TR(g_api, g_mod, "editor.toast.smash_on", "Smashable: On"));
+    // L10N(max=90): a note at the bottom of the screen: X made the held object no longer smashable by cars
+    else ui::toast(FH2_TR(g_api, g_mod, "editor.toast.smash_off", "Smashable: Off"));
 }
 
 std::string card_for(const Held& h) {
     if (h.parts.size() == 1) return library_name(h.parts[0].name);
-    return h.label.empty() ? std::to_string(h.parts.size()) + " objects" : h.label;
+    if (!h.label.empty()) return h.label;
+    // L10N(max=40): on the held object's card when several objects (a selection) are held; {n} is how many
+    return fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "editor.card.objects", "{n} object", "{n} objects", static_cast<int64_t>(h.parts.size())),
+                    {{"n", std::to_string(h.parts.size())}});
 }
 
 void drop_held();
@@ -536,7 +552,8 @@ bool hold_item(const std::string& item) {
         std::vector<Prop> props;
         const std::string err = prefab_load(item.substr(std::strlen(kPrefab)), &props);
         if (!err.empty() || props.empty()) {
-            ui::toast("That prefab couldn't be loaded");
+            // L10N(max=90): a note at the bottom of the screen when a prefab picked in the library can't be read from its file
+            ui::toast(FH2_TR(g_api, g_mod, "editor.toast.prefab_load_failed", "That prefab couldn't be loaded"));
             logf("editor: prefab %s: %s", item.c_str(), err.c_str());
             return false;
         }
@@ -547,7 +564,8 @@ bool hold_item(const std::string& item) {
             std::memcpy(q.rot, p.rot, sizeof q.rot);
             h.parts.push_back(q);
         }
-        h.label = "Prefab: " + item.substr(std::strlen(kPrefab));
+        // L10N(max=40): on the held object's card while a prefab is held; {name} is the prefab's name, as the player typed it
+        h.label = fh2_fill(FH2_TR(g_api, g_mod, "editor.card.prefab", "Prefab: {name}"), {{"name", item.substr(std::strlen(kPrefab))}});
     } else {
         Part q;
         q.name  = item;
@@ -665,7 +683,7 @@ std::vector<GhostPart> held_parts_at(const Held& h, const float at[3]) {
 // of it. The cursor's side of the prop picks the end; an end that's taken already goes on down the line.
 bool snappable(const std::string& n) {
     // a world model by its library name ("Temporary Road"), a prop by its own
-    const std::string s = n.rfind("model:", 0) == 0 ? library_name(n) : n;
+    const std::string s = n.rfind("model:", 0) == 0 ? library_key(n) : n;
     for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Road", "Kerb", "Curb", "Bridge",
                           "Platform", "Ramp", "Gate", "Bollard"})
         if (s.find(k) != std::string::npos) return true;
@@ -679,7 +697,7 @@ const std::vector<PackEnd>* track_ends(const std::string& name);
 }
 int snap_family(const std::string& n) {
     if (track_ends(n)) return 0;   // a track piece joins track pieces only, end to end (attach_track)
-    const std::string s = n.rfind("model:", 0) == 0 ? library_name(n) : n;
+    const std::string s = n.rfind("model:", 0) == 0 ? library_key(n) : n;
     for (const char* k : {"Fence", "Fencing", "Barrier", "Wall", "Rail", "Mesh", "Chainlink", "Concrete_Block", "Kerb", "Curb", "Gate", "Bollard"})
         if (s.find(k) != std::string::npos) return 1;
     for (const char* k : {"Road", "Bridge", "Platform", "Ramp"})
@@ -776,7 +794,10 @@ constexpr float kSnapReach = 2.0f;   // metres between a held piece's node and a
 //   a thin piece's ends only) meet.
 //   A fence, wall or barrier to a road, ramp or platform: its foot's middle goes onto the nearest point of the other's
 //   top edges (along a ramp's side, anywhere on it).
-bool attach_box(const std::string& name, const float at[3], const float rot[3], float out_pos[3], float out_rot[3]) {
+// Of the snaps within reach, the nearest in 3D wins (a deck over another: the one at the held piece's height, not the
+// one under it, as far away across the ground). `ok` (a group's: snap_group) can refuse a move.
+bool attach_box(const std::string& name, const float at[3], const float rot[3], float out_pos[3], float out_rot[3],
+                const std::function<bool(const float move[3])>& ok = nullptr) {
     float hh[3], hc[3], hm[3][3];
     if (!worldmodels_extent(name, hh, hc)) return false;
     rot_matrix(rot, hm);
@@ -790,15 +811,22 @@ bool attach_box(const std::string& name, const float at[3], const float rot[3], 
     float best = 1e9f, move[3] = {};
     bool found = false;
     bool flat  = true;
-    auto consider = [&](const float from[3], const float to[3]) {
-        float d2 = 0;
-        for (int k = 0; k < 3; ++k)
-            if (!flat || k != 1) d2 += (to[k] - from[k]) * (to[k] - from[k]);
-        const float reach = flat ? flat_reach : kSnapReach;
-        if (d2 < reach * reach && d2 < best) {
-            best = d2, found = true;
-            for (int k = 0; k < 3; ++k) move[k] = to[k] - from[k];
+    auto consider = [&](const float from[3], const float to[3], float node_reach = 0) {
+        float d2 = 0, d3 = 0;
+        for (int k = 0; k < 3; ++k) {
+            const float d = (to[k] - from[k]) * (to[k] - from[k]);
+            d3 += d;
+            if (!flat || k != 1) d2 += d;
         }
+        const float reach = flat ? std::max(flat_reach, node_reach) : kSnapReach;
+        if (d2 >= reach * reach || d3 >= best) return;
+        const float m[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+        for (const PropPose& q : poses)   // a spot that's taken already (a piece there): not this one
+            if (std::fabs(q.pos[0] - at[0] - m[0]) < 0.5f && std::fabs(q.pos[1] - at[1] - m[1]) < 0.5f && std::fabs(q.pos[2] - at[2] - m[2]) < 0.5f)
+                return;
+        if (ok && !ok(m)) return;
+        best = d3, found = true;
+        std::memcpy(move, m, sizeof move);
     };
     float foot[3];   // the held piece's foot's middle
     for (int k = 0; k < 3; ++k) foot[k] = at[k] + hm[0][k] * hc[0] + hm[1][k] * (hc[1] - hh[1]) + hm[2][k] * hc[2];
@@ -824,7 +852,10 @@ bool attach_box(const std::string& name, const float at[3], const float rot[3], 
                             if (sg * tg * dot3(pm[a], hm[b]) > -0.7f) continue;
                             float mine[3];
                             box_node(at, hm, hh, hc, b, tg, mine);
-                            consider(mine, other);
+                            // along the held piece's own side b: up to three quarters of its length that way (4 m
+                            // at most), so a piece (a prefab) held overlapping another's end by half or more snaps
+                            // out to the flush spot (2 m wasn't half a temporary road piece's 4.6 m)
+                            consider(mine, other, std::min(4.f, 1.5f * hh[b]));
                         }
                 }
         } else {   // the foot onto the nearest point of one of its top edges
@@ -844,9 +875,6 @@ bool attach_box(const std::string& name, const float at[3], const float rot[3], 
         }
     }
     if (!found) return false;
-    for (const PropPose& q : poses)   // a spot that's taken already (a piece there): no snap
-        if (std::fabs(q.pos[0] - at[0] - move[0]) < 0.5f && std::fabs(q.pos[1] - at[1] - move[1]) < 0.5f && std::fabs(q.pos[2] - at[2] - move[2]) < 0.5f)
-            return false;
     for (int k = 0; k < 3; ++k) out_pos[k] = at[k] + move[k];
     for (int k = 0; k < 3; ++k) out_rot[k] = rot_keep[k];
     return true;
@@ -1105,6 +1133,98 @@ bool snap_to_aimed(const std::string& name, const float rot[3], float out_pos[3]
     return snap_aimed_ray(name, rot, pose, out_pos);
 }
 
+// a group: first turned to the placed piece nearest any of its world model pieces (within 20 m, the same kind), snapped
+// or not, as one block about that piece of the group: the other's own turn in the world (its tilt; its heading to the
+// quarter turn nearest the way it's held, so rotate picks it), unless the player has pitched or rolled it with the
+// buttons while holding it (`adjust`: theirs is kept). A prefab is held turned as the camera looks, so it was hardly ever lined up
+// with what's there. Then each of its snapping pieces is tried as one would snap, and the one that moves least snaps,
+// the rest of the group going with it (not only the piece nearest the crosshair: that's the group's middle, whose ends
+// were rarely near the other piece's). A world model snaps by its nodes; a prop to another of its own, when it's lined
+// up with it already (within a few degrees, either way round).
+// `lift`: the triggers' change since it was held. False if none snaps (turned all the same).
+bool snap_group(std::vector<GhostPart>& parts, float lift, const float adjust[3]) {
+    float ext[3], ctr[3];
+    const auto poses = world_poses();
+    {   // lined up with what's there
+        const PropPose* other = nullptr;
+        size_t pivot = 0;
+        float nd     = 20.f;
+        for (size_t i = 0; i < parts.size(); ++i) {
+            if (!snappable(parts[i].name) || track_ends(parts[i].name) || !worldmodels_extent(parts[i].name, ext, ctr)) continue;
+            const int family = snap_family(parts[i].name);
+            for (const PropPose& q : poses)
+                if (snap_family(q.name) == family || (family == 1 && snap_family(q.name) == 2))
+                    if (const float d = std::hypot(q.pos[0] - parts[i].pos[0], q.pos[2] - parts[i].pos[2]); d < nd) nd = d, other = &q, pivot = i;
+        }
+        // pitched or rolled with the buttons while held: the player's own turn is kept, all of it (a part of the
+        // other's would tilt it wrong: its pitch and roll on another heading tilt the other way in the world). Turned
+        // round (rotate): it still lines up, the quarter turn nearest the way they've turned it.
+        if (other && adjust[1] == 0 && adjust[2] == 0) {
+            const GhostPart was = parts[pivot];
+            float from[3][3], to[3][3], q[3][3];
+            rot_matrix(was.rot, from);
+            rot_matrix(other->rot, q);
+            // the other's own turn in the world (its tilt as it is), a quarter turn round its own up at a time: the one
+            // whose forward is nearest the held piece's. Its surface lies in the other's plane.
+            float bestd = -2.f;
+            for (int k = 0; k < 4; ++k) {
+                const float a = k * 1.5707963f, c = std::cos(a), sn = std::sin(a);
+                float r[3], f[3];
+                for (int j = 0; j < 3; ++j) r[j] = q[0][j] * c - q[2][j] * sn, f[j] = q[2][j] * c + q[0][j] * sn;
+                if (const float d = dot3(f, from[2]); d > bestd) {
+                    bestd = d;
+                    for (int j = 0; j < 3; ++j) to[0][j] = r[j], to[1][j] = q[1][j], to[2][j] = f[j];
+                }
+            }
+            for (GhostPart& h : parts) {   // the turn taking that piece's axes to `to`, for the whole group, about it
+                const float rel[3] = {h.pos[0] - was.pos[0], h.pos[1] - was.pos[1], h.pos[2] - was.pos[2]};
+                float moved[3];
+                turn_by(from, to, rel, moved);
+                for (int k = 0; k < 3; ++k) h.pos[k] = was.pos[k] + moved[k];
+                turn_rot(from, to, h.rot);
+            }
+        }
+    }
+    // a move that would put any of the group's pieces where a piece is already (as a single piece's own spot) isn't taken
+    const std::function<bool(const float*)> on_free = [&](const float* m) {
+        for (const GhostPart& g : parts)
+            for (const PropPose& q : poses)
+                if (std::fabs(q.pos[0] - g.pos[0] - m[0]) < 0.5f && std::fabs(q.pos[1] - g.pos[1] - m[1]) < 0.5f &&
+                    std::fabs(q.pos[2] - g.pos[2] - m[2]) < 0.5f)
+                    return false;
+        return true;
+    };
+    float best = 1e9f, move[3] = {};
+    bool found = false;
+    for (const GhostPart& g : parts) {
+        if (!snappable(g.name) || track_ends(g.name)) continue;
+        float to[3] = {g.pos[0], g.pos[1], g.pos[2]};
+        if (worldmodels_extent(g.name, ext, ctr)) {
+            float rot[3];
+            if (!attach_box(g.name, g.pos, g.rot, to, rot, on_free)) continue;
+        } else {
+            float yaw = g.rot[0];
+            if (!attach(g.name, to, &yaw)) continue;
+            const float turn = std::fabs(std::remainder(yaw - g.rot[0], 180.f));   // 0 or 180 apart: lined up
+            if (turn > 2.5f || std::fabs(std::remainder(g.rot[1], 360.f)) > 0.5f || std::fabs(std::remainder(g.rot[2], 360.f)) > 0.5f)
+                continue;   // (level with the other, as a single prop: attach)
+        }
+        const float d = std::sqrt((to[0] - g.pos[0]) * (to[0] - g.pos[0]) + (to[1] - g.pos[1]) * (to[1] - g.pos[1]) +
+                                  (to[2] - g.pos[2]) * (to[2] - g.pos[2]));
+        if (d < best) {
+            best = d, found = true;
+            for (int k = 0; k < 3; ++k) move[k] = to[k] - g.pos[k];
+        }
+    }
+    if (!found) return false;
+    // level with the other piece: the triggers' change isn't added (the crosshair goes through the pieces to the ground,
+    // so a prefab is lifted to a deck's height with them, and that lift on top of the deck's height floated it above it)
+    (void)lift;
+    for (GhostPart& g : parts)
+        for (int k = 0; k < 3; ++k) g.pos[k] += move[k];
+    return true;
+}
+
 // The held parts where they'd go now (the cursor, snapped), or none without the ground.
 std::vector<GhostPart> held_now(const Cursor& cur) {
     const Edit& e = g_edit;
@@ -1156,38 +1276,8 @@ std::vector<GhostPart> held_now(const Cursor& cur) {
             parts[0].pos[1] += e.held.height - e.held.picked;
         return parts;
     }
-    // a group: its snapping piece nearest the crosshair snaps as one would, and the rest of the group goes with it, but
-    // only moved, never turned: it snaps when it's lined up with the other piece already (the way it's turned, as the
-    // player has it, within a few degrees). Turned by snapping as a single piece is (squared to the other, its slope
-    // taken), a group flipped between pieces and quarter turns as it was turned or moved.
-    if (e.nodes && parts.size() > 1) {
-        int lead = -1;
-        float best = 1e9f;
-        for (size_t i = 0; i < parts.size(); ++i) {
-            if (!snappable(parts[i].name) || track_ends(parts[i].name) || !worldmodels_extent(parts[i].name, ext, ctr)) continue;
-            const float d = std::hypot(parts[i].pos[0] - cur.pos[0], parts[i].pos[2] - cur.pos[2]);
-            if (d < best) best = d, lead = static_cast<int>(i);
-        }
-        if (lead >= 0) {
-            const GhostPart was = parts[static_cast<size_t>(lead)];
-            GhostPart now       = was;
-            if (attach_box(was.name, was.pos, was.rot, now.pos, now.rot)) {
-                now.pos[1] += e.held.height - e.held.picked;
-                float from[3][3], to[3][3];
-                rot_matrix(was.rot, from);
-                rot_matrix(now.rot, to);
-                bool lined_up = true;
-                for (int i = 0; i < 3; ++i) lined_up = lined_up && dot3(from[i], to[i]) > 0.999f;   // within about 2.5 degrees
-                if (!lined_up) return parts;
-                for (GhostPart& g : parts) {
-                    const float rel[3] = {g.pos[0] - was.pos[0], g.pos[1] - was.pos[1], g.pos[2] - was.pos[2]};
-                    float moved[3];
-                    turn_by(from, to, rel, moved);
-                    for (int k = 0; k < 3; ++k) g.pos[k] = now.pos[k] + moved[k];
-                    turn_rot(from, to, g.rot);
-                }
-            }
-        }
+    if (e.nodes && parts.size() > 1) {   // a group: snap_group
+        snap_group(parts, e.held.height - e.held.picked, e.held.adjust);
         return parts;
     }
     if (e.nodes && parts.size() == 1 && snappable(parts[0].name)) {
@@ -1204,8 +1294,11 @@ std::vector<GhostPart> held_now(const Cursor& cur) {
 void place_held(const Cursor& cur) {
     Edit& e = g_edit;
     const std::vector<GhostPart> parts = held_now(cur);
-    if (parts.empty()) return ui::toast("Point the crosshair at the ground to place it");
-    if (world_prop_count() + parts.size() > kBudget) return ui::toast("The blueprint has as many objects as it can take");
+    // L10N(max=90): a note at the bottom of the screen when A is pressed to place the held object with the crosshair on nothing
+    if (parts.empty()) return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.place_no_ground", "Point the crosshair at the ground to place it"));
+    if (world_prop_count() + parts.size() > kBudget)
+        // L10N(max=90): a note at the bottom of the screen when the blueprint's object budget is full
+        return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.budget_full", "The blueprint has as many objects as it can take"));
     e.last_placed.clear();
     for (size_t i = 0; i < parts.size(); ++i) {
         const int at = world_place_rot(parts[i].name, parts[i].pos, parts[i].rot, e.held.parts[i].solid);
@@ -1244,7 +1337,8 @@ void save_prefab(const std::vector<int>& which) {
     const std::string err = prefab_save(name, props);
     if (!err.empty()) {
         logf("editor: couldn't save the prefab: %s", err.c_str());
-        return ui::toast("The prefab couldn't be saved");
+        // L10N(max=90): a note at the bottom of the screen when saving the selection as a prefab fails
+        return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.prefab_save_failed", "The prefab couldn't be saved"));
     }
     logf("editor: saved %zu props as prefab %s", props.size(), name);
     pictures_take("prefabs", name);   // the hub's picture of it: the view as it's saved, until...
@@ -1261,7 +1355,11 @@ void prefab_name_ask(const std::string& name) {
         g_kb_prefab = name;
     }
     g_kb_state = 1;
-    if (!keyboard_open("NAME YOUR PREFAB", "PREFABS in the hub lists it by this name.", "", [](void*, bool typed, const char* text) {
+    // L10N(max=28): the on-screen keyboard's title, in capitals, after a selection is saved as a prefab
+    const char* title = FH2_TR(g_api, g_mod, "editor.prefab_name.title", "NAME YOUR PREFAB");
+    // L10N(max=90): under the on-screen keyboard's title; PREFABS is the hub's list of prefabs (keep it as the hub's tile says it)
+    const char* desc = FH2_TR(g_api, g_mod, "editor.prefab_name.description", "PREFABS in the hub lists it by this name.");
+    if (!keyboard_open(title, desc, "", [](void*, bool typed, const char* text) {
             {
                 std::scoped_lock lk{g_kb_mu};
                 g_kb_text = text ? text : "";
@@ -1288,13 +1386,15 @@ void prefab_name_frame() {
     if (to.empty() || to == from) return;
     const std::string dir = eventlab_folder("prefabs");
     if (!MoveFileExA((dir + "\\" + from + ".json").c_str(), (dir + "\\" + to + ".json").c_str(), 0)) {
-        ui::toast("A prefab already has that name; it keeps " + from);
+        // L10N(max=90): a note at the bottom of the screen when the typed prefab name is taken; {name} is the name it keeps (prefab-<date>-<time>)
+        ui::toast(fh2_fill(FH2_TR(g_api, g_mod, "editor.toast.prefab_name_taken", "A prefab already has that name; it keeps {name}"), {{"name", from}}));
         return;
     }
     MoveFileExA((dir + "\\" + from + ".swatchbin").c_str(), (dir + "\\" + to + ".swatchbin").c_str(), MOVEFILE_REPLACE_EXISTING);   // its picture
     pictures_rename("prefabs", from, to);
     logf("editor: prefab %s named %s", from.c_str(), to.c_str());
-    ui::toast("Prefab saved: " + to);
+    // L10N(max=90): a note at the bottom of the screen once a prefab is named; {name} is the name typed
+    ui::toast(fh2_fill(FH2_TR(g_api, g_mod, "editor.toast.prefab_saved", "Prefab saved: {name}"), {{"name", to}}));
     load_library();
 }
 
@@ -1317,7 +1417,8 @@ void save_layout() {
     if (!err.empty()) {
         logf("editor: couldn't save the layout: %s", err.c_str());
         g_edit.exit_saving = false;
-        return ui::toast("The blueprint couldn't be saved");
+        // L10N(max=90): a note at the bottom of the screen when saving the blueprint (the layout of objects) fails
+        return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.blueprint_save_failed", "The blueprint couldn't be saved"));
     }
     pictures_take("layouts", name);   // the hub's picture of it: the view as it's saved, until...
     photo_start("layouts", name);     // ...the photo taken now (PHOTO)
@@ -1423,8 +1524,15 @@ void end() {
 // B with nothing held: leaving asks first.
 void ask_exit() {
     if (route_on_event_page()) {   // EDIT BLUEPRINT: back to the event page
-        ui::dialog_open("EXIT BLUEPRINT BUILDER", "Do you want to save your Event's objects before you go back to it?",
-                        {"SAVE AND EXIT", "EXIT WITHOUT SAVING"}, [](int c) {
+        // L10N(max=28): the heading of the dialog B opens in the Blueprint Builder, in capitals
+        const char* title = FH2_TR(g_api, g_mod, "editor.exit.title", "EXIT BLUEPRINT BUILDER");
+        // L10N(max=200): the dialog's message when the Blueprint Builder was opened from an Event's page (EDIT BLUEPRINT); "it" is that Event
+        const char* message = FH2_TR(g_api, g_mod, "editor.exit_event.message", "Do you want to save your Event's objects before you go back to it?");
+        // L10N(max=24): a button of the exit dialog, in capitals
+        const char* save = FH2_TR(g_api, g_mod, "editor.exit.save", "SAVE AND EXIT");
+        // L10N(max=24): a button of the exit dialog, in capitals
+        const char* discard = FH2_TR(g_api, g_mod, "editor.exit.discard", "EXIT WITHOUT SAVING");
+        ui::dialog_open(title, message, {save, discard}, [](int c) {
                             if (c == 0) {
                                 std::string err, name;
                                 {
@@ -1432,7 +1540,8 @@ void ask_exit() {
                                     name = g_layout_name;
                                     err  = layout_save(name);
                                 }
-                                if (!err.empty()) return ui::toast("The Event's objects couldn't be saved");
+                                // L10N(max=90): a note at the bottom of the screen when saving an Event's objects (SAVE AND EXIT) fails
+                                if (!err.empty()) return ui::toast(FH2_TR(g_api, g_mod, "editor.toast.event_save_failed", "The Event's objects couldn't be saved"));
                                 logf("editor: the event's objects saved (%s)", name.c_str());
                             } else {
                                 world_restore(g_event_props);
@@ -1442,13 +1551,28 @@ void ask_exit() {
         return;
     }
     if (route_is_on()) {   // FH5: back to the route being driven
-        ui::dialog_open("RESUME ROUTE", "Are you ready to continue creating your custom route?", {"YES", "NO"}, [](int c) {
+        // L10N(max=28): the heading of the dialog B opens in the Blueprint Builder while a route is being made, in capitals
+        const char* title = FH2_TR(g_api, g_mod, "editor.resume_route.title", "RESUME ROUTE");
+        // L10N(max=200): the message of the RESUME ROUTE dialog: YES goes back to driving the route being made
+        const char* message = FH2_TR(g_api, g_mod, "editor.resume_route.message", "Are you ready to continue creating your custom route?");
+        // L10N(max=24): a button of the RESUME ROUTE dialog, in capitals
+        const char* yes = FH2_TR(g_api, g_mod, "editor.resume_route.yes", "YES");
+        // L10N(max=24): a button of the RESUME ROUTE dialog, in capitals
+        const char* no = FH2_TR(g_api, g_mod, "editor.resume_route.no", "NO");
+        ui::dialog_open(title, message, {yes, no}, [](int c) {
             if (c == 0) end();
         });
         return;
     }
-    ui::dialog_open("EXIT BLUEPRINT BUILDER", "Do you want to save your blueprint before you leave? MY EVENTS in the hub lists it.",
-                    {"SAVE AND EXIT", "EXIT WITHOUT SAVING"}, [](int c) {
+    // L10N(max=28): the heading of the dialog B opens in the Blueprint Builder, in capitals
+    const char* title = FH2_TR(g_api, g_mod, "editor.exit.title", "EXIT BLUEPRINT BUILDER");
+    // L10N(max=200): the exit dialog's message; MY EVENTS is the hub's list of saved blueprints (keep it as the hub's tile says it)
+    const char* message = FH2_TR(g_api, g_mod, "editor.exit.message", "Do you want to save your blueprint before you leave? MY EVENTS in the hub lists it.");
+    // L10N(max=24): a button of the exit dialog, in capitals
+    const char* save = FH2_TR(g_api, g_mod, "editor.exit.save", "SAVE AND EXIT");
+    // L10N(max=24): a button of the exit dialog, in capitals
+    const char* discard = FH2_TR(g_api, g_mod, "editor.exit.discard", "EXIT WITHOUT SAVING");
+    ui::dialog_open(title, message, {save, discard}, [](int c) {
                         if (c == 1) world_unload_all(), end();   // discarded: what was placed goes
                         if (c == 0) {
                             g_edit.exit_saving = true;
@@ -1458,41 +1582,104 @@ void ask_exit() {
 }
 
 // ---- MORE OPTIONS ---------------------------------------------------------------------------------------------
-const char* const kOptDesc[ui::kListRows] = {
-    "Step Rotation allows objects to be rotated in fixed increments, such as 45\xC2\xB0 or 90\xC2\xB0, depending on the value you choose as "
-    "the Step Amount.",
-    "The angle Step Rotation turns an object by with each press.",
-    "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera "
-    "rotates, whereas in Free Cam mode you control the camera directly in first-person.",
-    "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed "
-    "for greater precision when placing objects, and Fast speed for travelling over large distances. Turbo flies much faster "
-    "still, for big builds, with objects rotating as at Fast.",
-    "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to "
-    "disable the automatic snapping behaviour.",
-    "Select a time of day to preview within the Blueprint Builder.",
-    "Select a weather to preview within the Blueprint Builder.",
-    "Choose whether the objects you add from the Blueprint Builder Library can be knocked over and smashed by cars. Press X while "
-    "holding an object to change it for that object. Parts of the world (roads, ramps, buildings) can't be smashed.",
-};
+// The rows' descriptions, beside the list (looked up as they're shown, so they're in the game's language).
+const char* opt_desc(int row) {
+    switch (row) {
+        // L10N(max=300): MORE OPTIONS' description of STEP ROTATION, under the list
+        case 0: return FH2_TR(g_api, g_mod, "opt.StepRotation.description",
+                              "Step Rotation allows objects to be rotated in fixed increments, such as 45\xC2\xB0 or 90\xC2\xB0, depending on the value you choose as "
+                              "the Step Amount.");
+        // L10N(max=300): MORE OPTIONS' description of STEP AMOUNT (DEGREES), under the list
+        case 1: return FH2_TR(g_api, g_mod, "opt.StepAmount.description", "The angle Step Rotation turns an object by with each press.");
+        // L10N(max=300): MORE OPTIONS' description of CAMERA MODE, under the list
+        case 2: return FH2_TR(g_api, g_mod, "opt.CameraMode.description",
+                              "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera "
+                              "rotates, whereas in Free Cam mode you control the camera directly in first-person.");
+        // L10N(max=300): MORE OPTIONS' description of CAMERA SPEED, under the list; Slow, Fast and Turbo are its choices
+        case 3: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.description",
+                              "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed "
+                              "for greater precision when placing objects, and Fast speed for travelling over large distances. Turbo flies much faster "
+                              "still, for big builds, with objects rotating as at Fast.");
+        // L10N(max=300): MORE OPTIONS' description of ATTACHMENT NODES, under the list; Off is its choice
+        case 4: return FH2_TR(g_api, g_mod, "opt.AttachmentNodes.description",
+                              "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to "
+                              "disable the automatic snapping behaviour.");
+        // L10N(max=300): MORE OPTIONS' description of TIME OF DAY, under the list
+        case 5: return FH2_TR(g_api, g_mod, "opt.TimeOfDay.description", "Select a time of day to preview within the Blueprint Builder.");
+        // L10N(max=300): MORE OPTIONS' description of WEATHER, under the list
+        case 6: return FH2_TR(g_api, g_mod, "opt.Weather.description", "Select a weather to preview within the Blueprint Builder.");
+        // L10N(max=300): MORE OPTIONS' description of SMASHABLE OBJECTS, under the list; X is the pad's button
+        case 7: return FH2_TR(g_api, g_mod, "opt.SmashableObjects.description",
+                              "Choose whether the objects you add from the Blueprint Builder Library can be knocked over and smashed by cars. Press X while "
+                              "holding an object to change it for that object. Parts of the world (roads, ramps, buildings) can't be smashed.");
+    }
+    return "";
+}
+// The rows' labels, in capitals.
+const char* opt_label(int row) {
+    switch (row) {
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals
+        case 0: return FH2_TR(g_api, g_mod, "opt.StepRotation.label", "STEP ROTATION");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals: the angle STEP ROTATION turns by
+        case 1: return FH2_TR(g_api, g_mod, "opt.StepAmount.label", "STEP AMOUNT (DEGREES)");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals
+        case 2: return FH2_TR(g_api, g_mod, "opt.CameraMode.label", "CAMERA MODE");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals
+        case 3: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.label", "CAMERA SPEED");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals: objects' snapping points
+        case 4: return FH2_TR(g_api, g_mod, "opt.AttachmentNodes.label", "ATTACHMENT NODES");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals
+        case 5: return FH2_TR(g_api, g_mod, "opt.TimeOfDay.label", "TIME OF DAY");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals
+        case 6: return FH2_TR(g_api, g_mod, "opt.Weather.label", "WEATHER");
+        // L10N(max=30): a row of the Blueprint Builder's MORE OPTIONS, in capitals: whether new objects can be smashed by cars
+        case 7: return FH2_TR(g_api, g_mod, "opt.SmashableObjects.label", "SMASHABLE OBJECTS");
+    }
+    return "";
+}
+// CAMERA MODE's value, also the camera shown top left
+const char* cam_name(bool orbit) {
+    // L10N(choice): CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera turns round a point
+    if (orbit) return FH2_TR(g_api, g_mod, "opt.CameraMode.choice.OrbitCam", "ORBIT CAM");
+    // L10N(choice): CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera flies freely
+    return FH2_TR(g_api, g_mod, "opt.CameraMode.choice.FreeCam", "FREE CAM");
+}
 std::string opt_value(int row) {
     const Edit& e = g_edit;
     switch (row) {
-        case 0: return e.step_rot ? "ON" : "OFF";
+        // L10N(choice): STEP ROTATION's value in MORE OPTIONS, in capitals
+        case 0: return e.step_rot ? FH2_TR(g_api, g_mod, "opt.StepRotation.choice.On", "ON")
+                                  // L10N(choice): STEP ROTATION's value in MORE OPTIONS, in capitals
+                                  : FH2_TR(g_api, g_mod, "opt.StepRotation.choice.Off", "OFF");
         case 1: return std::to_string(e.step);
-        case 2: return g_orbit.load() ? "ORBIT CAM" : "FREE CAM";
-        case 3: return e.speed == 0 ? "SLOW" : e.speed == 1 ? "MEDIUM" : e.speed == 2 ? "FAST" : "TURBO";
-        case 4: return e.nodes ? "ON" : "OFF";
+        case 2: return cam_name(g_orbit.load());
+        case 3:
+            switch (e.speed) {
+                // L10N(choice): CAMERA SPEED's value in MORE OPTIONS, in capitals
+                case 0: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.choice.Slow", "SLOW");
+                // L10N(choice): CAMERA SPEED's value in MORE OPTIONS, in capitals
+                case 1: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.choice.Medium", "MEDIUM");
+                // L10N(choice): CAMERA SPEED's value in MORE OPTIONS, in capitals
+                case 2: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.choice.Fast", "FAST");
+                // L10N(choice): CAMERA SPEED's value in MORE OPTIONS, in capitals: faster than FAST
+                default: return FH2_TR(g_api, g_mod, "opt.CameraSpeed.choice.Turbo", "TURBO");
+            }
+        // L10N(choice): ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+        case 4: return e.nodes ? FH2_TR(g_api, g_mod, "opt.AttachmentNodes.choice.On", "ON")
+                               // L10N(choice): ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+                               : FH2_TR(g_api, g_mod, "opt.AttachmentNodes.choice.Off", "OFF");
         case 5: {
-            std::string s = env_tod_name(e.tod);
-            for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            std::string s = env_tod_name(e.tod);   // translated, in capitals already (env.cpp)
             return s;
         }
         case 6: {
-            std::string s = env_weather_name(e.weather);
-            for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            std::string s = env_weather_name(e.weather);   // translated, in capitals already (env.cpp)
             return s;
         }
-        case 7: return e.smash_new ? "ON" : "OFF";
+        // L10N(choice): SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+        case 7: return e.smash_new ? FH2_TR(g_api, g_mod, "opt.SmashableObjects.choice.On", "ON")
+                                   // L10N(choice): SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+                                   : FH2_TR(g_api, g_mod, "opt.SmashableObjects.choice.Off", "OFF");
     }
     return "";
 }
@@ -1526,11 +1713,10 @@ void options_frame(uint16_t press) {
     ui::set_n(ui::nList, e.screen == Screen::Options ? 1.f : 0.f);
     ui::set_b(ui::bList, e.screen == Screen::Options);
     for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::list_val_t(i), opt_value(i));
-    static const char* const kLabels[ui::kListRows] = {"STEP ROTATION", "STEP AMOUNT (DEGREES)", "CAMERA MODE", "CAMERA SPEED", "ATTACHMENT NODES",
-                                                       "TIME OF DAY", "WEATHER", "SMASHABLE OBJECTS"};
-    ui::set_t(ui::tListTitle, "MORE OPTIONS");
-    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::list_lab_t(i), kLabels[i]), ui::set_n(ui::list_row_n(i), 1);
-    ui::set_t(ui::tListDesc, kOptDesc[e.opt_row]);
+    // L10N(max=28): the heading of the Blueprint Builder's options (View), in capitals
+    ui::set_t(ui::tListTitle, FH2_TR(g_api, g_mod, "editor.options.title", "MORE OPTIONS"));
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_t(ui::list_lab_t(i), opt_label(i)), ui::set_n(ui::list_row_n(i), 1);
+    ui::set_t(ui::tListDesc, opt_desc(e.opt_row));
     ui::rows_focus(ui::kGroupList, e.opt_row);
     ui::set_help({ui::hBack});
 }
@@ -1539,7 +1725,8 @@ void options_frame(uint16_t press) {
 void library_frame(uint16_t press, uint16_t held) {
     Edit& e = g_edit;
     if (e.cats.empty()) {
-        ui::toast("Nothing to place on this map yet");
+        // L10N(max=90): a note at the bottom of the screen when the library (Menu) has no objects for this map
+        ui::toast(FH2_TR(g_api, g_mod, "lib.toast.empty", "Nothing to place on this map yet"));
         e.screen = Screen::World;
         return;
     }
@@ -1608,7 +1795,7 @@ void library_frame(uint16_t press, uint16_t held) {
         const bool have = k >= 0 && k < n;
         {   // the game's text trimming draws a cut name below its tile: cut here instead, to what fits a tile's two lines
             std::string nm = have ? library_name(items[static_cast<size_t>(k)]) : "";
-            if (nm.size() > 44) nm = nm.substr(0, 42) + "...";
+            nm = text_cut(nm, 44);
             ui::set_t(ui::tile_t(i), nm);
         }
         ui::set_n(ui::nTileOp0 + i, have ? 1.f : 0.35f);
@@ -1626,8 +1813,7 @@ void library_frame(uint16_t press, uint16_t held) {
         ui::set_n(ui::nTilePic0 + i, pic ? 1.f : 0.f);
         ui::set_n(ui::nTileName0 + i, pic ? 0.f : 1.f);
     }
-    std::string tag = library_name(items[static_cast<size_t>(e.item)]);
-    for (char& ch : tag) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    const std::string tag = text_upper(library_name(items[static_cast<size_t>(e.item)]));
     ui::set_t(ui::tTag, tag);
     ui::set_t(ui::tLibCount, std::to_string(e.item + 1) + " / " + std::to_string(n));
     ui::set_n(ui::nLib, e.screen == Screen::Library ? 1.f : 0.f);
@@ -1734,7 +1920,8 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
             logf("editor: sphere selection of %.1f m added %d", e.sphere, added);
         } else if (cur.hover >= 0 && !selected(cur.hover)) {
             if (e.sel.size() < kMaxSelected) e.sel.push_back(cur.hover);
-            else ui::toast("That's the most props a selection can have");
+            // L10N(max=90): a note at the bottom of the screen when the selection is full and A tries to add another object
+            else ui::toast(FH2_TR(g_api, g_mod, "editor.toast.selection_full", "That's the most props a selection can have"));
         } else if (cur.hover >= 0) {   // one of the selection: the whole selection picked up, to move (A puts it down, B back)
             const std::vector<int> which = e.sel;
             e.sphere      = 0;
@@ -1874,8 +2061,11 @@ void draw(const Pose& pose) {
     const bool world = e.screen == Screen::World && !ui::dialog_is_open();
     ui::set_n(ui::nTop, 1);
     ui::set_n(ui::nCross, world || e.screen == Screen::Library ? 1.f : 0.f);
-    ui::set_t(ui::tMode, e.select_mode ? "SELECTION MODE" : "CREATION MODE");
-    ui::set_t(ui::tCam, g_orbit.load() ? "ORBIT CAM" : "FREE CAM");
+    // L10N(max=20): the Blueprint Builder's mode, top left in large capitals: picking objects to group (R3 changes it)
+    if (e.select_mode) ui::set_t(ui::tMode, FH2_TR(g_api, g_mod, "editor.mode.selection", "SELECTION MODE"));
+    // L10N(max=20): the Blueprint Builder's mode, top left in large capitals: placing and editing objects (R3 changes it)
+    else ui::set_t(ui::tMode, FH2_TR(g_api, g_mod, "editor.mode.creation", "CREATION MODE"));
+    ui::set_t(ui::tCam, cam_name(g_orbit.load()));
     ui::set_shown(ui::nOrbit, ui::nNoOrbit, g_orbit.load());
     ui::set_shown(ui::nSelect, ui::nNoSelect, e.select_mode);
     const size_t props = world_prop_count();
@@ -2114,6 +2304,15 @@ void ghost() {
                           parts[0].name.c_str(), parts[0].pos[0], parts[0].pos[1], parts[0].pos[2], parts[0].rot[0], parts[0].rot[1], parts[0].rot[2],
                           cur.pos[0], cur.pos[1], cur.pos[2], cur.hit ? "hit" : "no hit", free.size(), gap);
             info = b;
+        } else if (parts.size() > 1) {   // a group (a prefab): each piece, and the crosshair
+            char b[160];
+            std::snprintf(b, sizeof b, "held group, crosshair (%.2f, %.2f, %.2f) %s:", cur.pos[0], cur.pos[1], cur.pos[2], cur.hit ? "hit" : "no hit");
+            info = b;
+            for (const GhostPart& g : parts) {
+                std::snprintf(b, sizeof b, " [%s (%.2f, %.2f, %.2f) turned (%.1f, %.1f, %.1f)]", g.name.c_str(), g.pos[0], g.pos[1], g.pos[2], g.rot[0],
+                              g.rot[1], g.rot[2]);
+                info += b;
+            }
         }
         std::scoped_lock lk{g_mu};
         g_held_info = info;
@@ -2734,7 +2933,8 @@ void editor_init_hud() {
     FH2Hotkey h{};
     h.size      = sizeof h;
     h.key       = "Editor";
-    h.label     = "EventLab Blueprint Builder on / off";
+    // L10N(max=45): the name of the pad shortcut (LB + RB + D-pad up) that opens and closes the Blueprint Builder, in the platform's controls list
+    h.label     = FH2_TR(g_api, g_mod, "editor.hotkey.label", "EventLab Blueprint Builder on / off");
     h.vk        = 0;   // no keyboard key: the pad's chord only (the user's choice)
     h.pad_chord = FH2_PAD_LB | FH2_PAD_RB | FH2_PAD_DPAD_UP;
     h.on_press  = hotkey;
@@ -3044,6 +3244,12 @@ std::string editor_wallscan(float x, float z, float r) {
     return out;
 }
 
+void editor_camto(const float pos[3], float yaw_deg, float pitch_deg) {   // (testing)
+    Fly& f = g_fly;   // (racy: the camera's thread reads it; testing only)
+    for (int k = 0; k < 3; ++k) f.pos[k] = pos[k];
+    f.yaw = yaw_deg / 57.2957795f, f.pitch = pitch_deg / 57.2957795f, f.yaw_rate = f.pitch_rate = 0;
+    for (float& v : f.vel) v = 0;
+}
 std::string editor_held_info() {   // (testing)
     if (float cam[3]; !editor_camera(cam)) return "";   // the editor's not open
     std::scoped_lock lk{g_mu};
@@ -3053,6 +3259,31 @@ std::string editor_held_info() {   // (testing)
 std::string editor_snaptest(const std::string& name, const float at[3], const float rot[3]) {   // (testing)
     float pos[3] = {at[0], at[1], at[2]}, r[3] = {rot[0], rot[1], rot[2]};
     char b[400];
+    if (is_prefab(name)) {   // a prefab held there, turned so: where it snaps (its pieces' moves; as held_now)
+        std::vector<Prop> props;
+        const std::string err = prefab_load(name.substr(std::strlen(kPrefab)), &props);
+        if (!err.empty() || props.empty()) return "prefab: " + (err.empty() ? std::string("empty") : err);
+        Held h;
+        for (const Prop& p : props) {
+            Part q;
+            q.name = p.name;
+            std::memcpy(q.off, p.pos, sizeof q.off), std::memcpy(q.rot, p.rot, sizeof q.rot);
+            h.parts.push_back(q);
+        }
+        std::memcpy(h.turn, r, sizeof h.turn);
+        std::vector<GhostPart> parts = held_parts_at(h, pos);
+        const std::vector<GhostPart> was = parts;
+        const float none[3] = {};
+        if (!snap_group(parts, 0, none)) return "prefab: no piece within reach of a snap";
+        std::snprintf(b, sizeof b, "prefab snaps: moved (%.2f, %.2f, %.2f)", parts[0].pos[0] - was[0].pos[0], parts[0].pos[1] - was[0].pos[1],
+                      parts[0].pos[2] - was[0].pos[2]);
+        std::string out = b;
+        for (const GhostPart& g : parts) {
+            std::snprintf(b, sizeof b, "\n  %s at (%.2f, %.2f, %.2f)", g.name.c_str(), g.pos[0], g.pos[1], g.pos[2]);
+            out += b;
+        }
+        return out;
+    }
     if (support_piece(name)) {   // a support: where it goes under a track
         if (!attach_support(name, pos, pos, r)) return "support: no track piece's road within reach";
         std::snprintf(b, sizeof b, "support goes at (%.2f, %.2f, %.2f), turned %.1f", pos[0], pos[1], pos[2], r[0]);

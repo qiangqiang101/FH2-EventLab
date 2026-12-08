@@ -406,10 +406,26 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
 Done since: SNAP's ENDS mode (end-to-end snapping, as FH5's attachment nodes do it by hand): the cursor on or near a prop puts the next one against the end on the cursor's side, in line and facing the same way (its bounding radius standing in for half its length, times [Snap] Spacing), and on down the line past ends already taken (tested: three wire fences 3.4 m apart in a line). Done since: turning a selection turns it about its middle as a group (`world_turn`); undo (R3 in the editor, 30
 back: a snapshot of the layout when a button that can change it is pressed, kept if it did change; tested).
 
-Also still to do: Drivatars racing a route, world models (walls, buildings) and custom models as props, the route
-creator's look, the EVENTLAB tile's icon, pictures (props, the player's layouts and prefabs: a swatchbin writer),
-renaming prefabs, FH5's flare colours, offering the platform change upstream, the pad layer's
-active-slot issue for the platform's author, translations, release.
+Also still to do (as of 2026-12-08; done since: Drivatars racing a route, world models, the route creator's look, the
+EVENTLAB tile's icon, pictures, renaming prefabs (PREFABS' Y), translations): offering the platform change upstream and
+the pad layer's active-slot issue (both with the platform's author), release. FH5's flare colours: not possible, a
+workaround is used.
+
+**Translations (2026-12-08):** every player-visible text goes through `FH2_TR` (keys `editor.*`, `opt.*`, `route.*`,
+`event.*`, `hub.*`, `help.*`, `hud.*`, `cat.*`, `race.*`, `misc.*`), listed in `l10n/EventLab.pot` (the platform's
+`tools/l10n/extract.py`), translated into all 15 of the game's other languages (`l10n/*.po`) and built in as
+`src/eventlab_l10n.inc` (`po2inc.py`). The game's fonts (`ui\Fonts.zip`, `fontsettings.xml`) decide what can show:
+Anthem A-D have every Latin letter the game's languages need; Japanese, Korean and Chinese fall back to fonts of 1169,
+850 and 1669 characters and Russian to Verdana, and every .po was checked against them. The HUD canvas's XAML (help bar
+words, fixed labels) is written once at start, in the language the game had last time. Race titles go to the game's
+MakeDisplayString, which reads the Windows code page: `game_text` (gamerace.cpp) falls back to English when the code
+page lacks a letter.
+
+The library's object names (about 1000, made at run time from the models' names) are a second table: their tidy English
+in `l10n/objects/objects.pot` (msgctxt `obj.<name as made>`; `src/eventlab_objnames.inc`, from it, is the English the
+code shows), translations in `l10n/objects/<lang>.po`, built as `src/eventlab_objects_l10n.inc`
+(`eventlab_object_translations`, added after the main table). Snapping still goes by the made English names
+(`library_key`). Capitals and cutting long names go by letters, not bytes (`text_upper`, `text_cut`).
 
 ## FH5's route creator and Blueprint Builder (2026-12-04)
 
@@ -557,3 +573,47 @@ SNAP/HEIGHT/TYPE rows and the PROP strip).
   still fail (10 small props no zone lists, 2 world models) and one (House Grand A, zone 2770) crashed the game as
   its zone loaded, twice: those 13 are hidden (`library_hidden.txt`). Loading zones back to back for minutes (the
   check) freezes the game after a few hundred, so the check runs in batches of 100 with a restart between.
+
+## Storm Island and other maps (research, 2026-12-08)
+
+Decided: EventLab works on Storm Island and add-on maps (TopGear's test track later), every feature, and racing an event
+made for another map takes the player there ("take me there"). Events record their map (`"track"`: the game's track
+id, 542 the mainland Anthem, 549 Storm Island Test03; files without one are the mainland's); COMMUNITY's stats show it
+(LOCATION). An event for another map offers the trip there; on Storm Island the races aren't in yet (a note says so).
+
+What the game does (stateflow.zip, EntityModel.zip):
+- Travel between the maps is the state group `track_swap` (track_swap_flow.xml): `root_island` / `root_mainland` stop
+  the car, fade, show the loading screen, `SwapTrack`, load the map's navigation (`load_navigation_world`), wait for the
+  locators (`is_locators_module_ready`) and drive on. `try_swap_to_island` / `try_swap_to_mainland` ask first
+  (`track_swap_prompt`). `switch_to_correct_track_start_race` (travel, then the race) is only used for Rivals events
+  (race_trigger_activation.xml `prepare_offline_race_activation`).
+- The travel point on each map is the entity `island_activation` (template `activation_location_track_swap`, whose
+  `TrackSwapComponent`, vtable 0x2CCB220, is only on it; its update is an empty stub): mainland `entities_offline_freeroam.xml`
+  runs `track_swap.try_swap_to_island`, the island's `entities_offline_freeroam_island.xml` `try_swap_to_mainland`.
+- A state can be run by loading an entity group of one's own: an entity with a `GameStateMachineComponent` (`TargetFlow`
+  the state, `Autostart` true), loaded through the entity group manager: context 0x19242B0(nullptr), entity system
+  0x867DC0(context, &shared), group manager 0x52BAB0(system, &shared), load 0x50A6B0(manager, &receipt, &name, &parent,
+  true, false) (suderek's TopGear does this: track_group.h, build_visit.py). Calling these is fine; hooking the ones on
+  [[trackloader-compat]]'s list isn't (0x867E50, 0x50A2E0... are on it).
+
+- Done (travel.cpp, tested 2026-12-08 both ways): the load only works inside a running state flow. 0x19242B0 reads the
+  executing flow's context from a thread-local (gs:[0x58][tls][0x148]+0x20), empty elsewhere: from the world update and
+  from the hub's on_button it crashed. So EventLab hooks free roam's pause flow update (States::WaitForPause vtable
+  0x2D2F6F8, slot +0x70, the slot the platform's open_map / fast_travel hook too: hook_pointer chains them; installed
+  at the first trip, as at fh2mod_init the table isn't readable yet) and loads the group after the update when it took
+  no transition (0x19281B0). `root_island` / `root_mainland` then run the game's own trip: loading screen, the car at
+  the other map's harbor. ENTER EVENT on an event for another map asks "Travel there now?", closes the menus, and the
+  trip starts at free roam's next update (given up after 30 s). The trip only, not yet the race after it.
+
+- Island races (2026-12-08: raced to the finish and results; 2 of 11 Drivatars ended at 0 %, not yet looked into): the route files go to the map's own folders
+  (tracks	est03	rackroutes, OpenWorld	est03\AITracks; the pool's claimed in both at start), and the host start
+  point is one of the island's (IsOnIsland +0x718 = 1), whose online races are its own kinds (RaceModes 32 RallyX laps,
+  33 RallyRush P2P, 34/35 cross-country, 25/26 King/Infection): a sprint on a RallyRush, a circuit on a RallyX. The
+  island race's lap tracker keeps its own checkpoints (3, not EventLab's): progress is EventLab's line's all the same.
+- Lap progress: a jump along the line is refused only past what the car has really driven since its place was last
+  taken (steps over 10 m, the game putting the car somewhere, don't count): measured per frame, a car 39 m off the line
+  on the island was refused at 18 % for the rest of the race.
+
+Plan: (1) travel: done (above); (2) island races: in (above); (2) island races: take over one of the island's stock races (its route points while there), the
+race files in tracks\test03\trackroutes and openworld\test03\aitracks; (3) the route creator and Blueprint Builder on
+the island (world models per track, their pictures); (4) add-on maps (TopGear) by their track ids.

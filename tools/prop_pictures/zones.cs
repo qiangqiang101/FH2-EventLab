@@ -12,9 +12,11 @@ var asm = Assembly.LoadFrom(Path.Combine(dir, "ForzaTech Studio.dll"));
 var t = asm.GetType("ForzaTechStudio.Services.MiniZipService");
 var et = asm.GetType("ForzaTechStudio.Services.MiniZipEntryInfo");
 var ex = t.GetMethod("ExtractEntryToStream");
-var track = @"D:\Games\FH2\Anthem_1.0.0.64_x64__8wekyb3d8bbwe\Mount\media\tracks\anthem";
+// zones <out> [track folder] [chunks]: the mainland's by default (20 chunks); Storm Island's media\tracks\test03 has 4
+var track = args.Length > 1 ? args[1] : @"D:\Games\FH2\Anthem_1.0.0.64_x64__8wekyb3d8bbwe\Mount\media\tracks\anthem";
+var chunks = args.Length > 2 ? int.Parse(args[2]) : 20;
 using var outf = new StreamWriter(args[0]);
-for (int c = 0; c < 20; ++c) {
+for (int c = 0; c < chunks; ++c) {
     var map = File.ReadAllBytes(Path.Combine(track, $"ChunkMap{c}.dat"));
     var mz = Activator.CreateInstance(t, Path.Combine(track, $"GeoChunk{c}.minizip"));
     var entries = (System.Collections.IList)t.GetProperty("Entries").GetValue(mz);

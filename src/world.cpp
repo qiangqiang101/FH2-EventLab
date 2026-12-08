@@ -21,8 +21,8 @@
 #include "route.hpp"
 #include "ai.hpp"
 #include "gamerace.hpp"
-#include "race.hpp"
 #include "smoke.hpp"
+#include "travel.hpp"
 
 #include <windows.h>
 
@@ -33,8 +33,10 @@
 #include <algorithm>
 #include <deque>
 #include <map>
+#include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace el {
@@ -78,6 +80,9 @@ std::vector<std::string> g_names;
 std::mutex g_cat_mu;
 std::vector<CatalogItem> g_catalog;           // this map's, by name
 uint8_t* g_cat_table = nullptr;               // the definition table it was made from
+int g_cat_track = -1;                         // the map it was made on
+size_t g_cat_defs = 0;                        // how many definitions the table had
+DWORD g_cat_checked = 0;
 std::unordered_map<std::string, int> g_cat_index;
 
 void read_names() {
@@ -130,10 +135,17 @@ void def_list(uint8_t* table, std::vector<std::pair<uint32_t, int>>* hashes) {
 
 // The catalog for the map whose definition table this is (made again when the map changes).
 void refresh_catalog(uint8_t* table) {
-    if (table == g_cat_table) return;
+    // Made again when the map changes. The table can stay where it is with the other map's definitions in it (the trip
+    // to Storm Island: the mainland's numbers were kept, and a Street Light made a picnic table), so the map, and every 2 s
+    // the table's count, are checked too.
+    const int track = worldmodels_track();
+    const DWORD now = GetTickCount();
+    if (table == g_cat_table && track == g_cat_track && now - g_cat_checked < 2000) return;
+    g_cat_checked = now;
     std::vector<std::pair<uint32_t, int>> hashes;
     def_list(table, &hashes);
     if (hashes.empty()) return;
+    if (table == g_cat_table && track == g_cat_track && hashes.size() == g_cat_defs) return;
     std::unordered_map<uint32_t, int> by_hash;
     for (auto& h : hashes) by_hash.emplace(h.first, h.second);
     auto hash  = reinterpret_cast<NameHashFn>(g_base + rva::kNameHash);
@@ -160,6 +172,8 @@ void refresh_catalog(uint8_t* table) {
         g_catalog.swap(cat);
         g_cat_index.swap(index);
         g_cat_table = table;
+        g_cat_track = track;
+        g_cat_defs  = hashes.size();
     }
     logf("catalog: this map has %zu definitions, %zu of them named", hashes.size(), g_catalog.size());
 }
@@ -219,30 +233,34 @@ bool alive(uint8_t* mgr, const Prop& p) {
 
 // Ours that mustn't move (world model copies, the held object): the body the game gives them is made fixed
 // (d_make_body). Taken off the list as they go (fade), so a slot's object reused for one of the game's pieces is left
-// as the game makes it.
-std::atomic<uint8_t*> g_bodiless[2048];
-std::atomic<unsigned> g_bodiless_next{0};
-bool is_bodiless(const uint8_t* obj) {
-    for (auto& o : g_bodiless)
-        if (o.load(std::memory_order_relaxed) == obj) return true;
-    return false;
+// as the game makes it. A set, not a ring: rings of 2048 and 512 wrapped round over objects still in the world (the
+// editor's ghosts are made again up to 20 times a second while they move), and a placed temporary road piece left
+// off them got a loose piece's body and flipped over where it stood.
+std::mutex g_marks_mu;
+std::unordered_set<const uint8_t*> g_bodiless, g_ours;
+void mark(std::unordered_set<const uint8_t*>& set, const uint8_t* obj) {
+    std::scoped_lock lk{g_marks_mu};
+    set.insert(obj);
 }
-void not_bodiless(const uint8_t* obj) {
-    for (auto& o : g_bodiless)
-        if (o.load(std::memory_order_relaxed) == obj) o.store(nullptr);
+bool is_bodiless(const uint8_t* obj) {
+    std::scoped_lock lk{g_marks_mu};
+    return g_bodiless.count(obj) != 0;
+}
+void not_bodiless(const uint8_t* obj) {   // and not ours: it's going
+    std::scoped_lock lk{g_marks_mu};
+    g_bodiless.erase(obj);
+    g_ours.erase(obj);
 }
 
 void fade(uint8_t* mgr, const Prop& p) {
-    not_bodiless(p.obj);
+    // off the lists only while the object is still this prop's (the pool may have handed it to another copy already)
+    if (p.obj && slot_obj(mgr, p.slot) == p.obj && peek_or<uint32_t>(p.obj, off::kObjDefId, 0) == p.id) not_bodiless(p.obj);
     if (alive(mgr, p)) poke<uint16_t>(p.obj, off::kObjFade, 0x3800); // 0.5 s, as a half float; the game then frees it
 }
 
-std::atomic<uint8_t*> g_ours[512];
-std::atomic<unsigned> g_ours_next{0};
 bool is_ours(const uint8_t* obj) {
-    for (auto& o : g_ours)
-        if (o.load(std::memory_order_relaxed) == obj) return true;
-    return false;
+    std::scoped_lock lk{g_marks_mu};
+    return g_ours.count(obj) != 0;
 }
 
 constexpr float kSolidMass = 100000.f;   // a solid prop's (see spawn_one)
@@ -311,8 +329,8 @@ void spawn_one(void* a) {
     if (sc->ghost || wmodel >= 0) {   // no physics: only drawn (a world model collides by its triangles)
         // ours too: if the game ever makes it loose (MakeDynamic), it's left alone; and its body's made fixed
         // (d_make_body: given its stand-in's small body as a loose piece, a world model's copy was knocked about)
-        g_ours[g_ours_next.fetch_add(1) % 512].store(obj);
-        g_bodiless[g_bodiless_next.fetch_add(1) % 2048].store(obj);
+        mark(g_ours, obj);
+        mark(g_bodiless, obj);
         p.obj = obj, p.slot = slot, p.id = id;
         sc->ok = true;
         return;
@@ -336,7 +354,7 @@ void spawn_one(void* a) {
             reinterpret_cast<BodyIntFn>(vt[0x70 / 8])(body, 7);
             reinterpret_cast<BodyWakeFn>(vt[0x128 / 8])(body, 0, 0);
         }
-    g_ours[g_ours_next.fetch_add(1) % 512].store(obj);
+    mark(g_ours, obj);
     p.obj  = obj;
     p.slot = slot;
     p.id   = id;
@@ -693,6 +711,22 @@ void keep_layout(uint8_t* mgr) {
                          peek_or<uint32_t>(p.obj, off::kObjDefId, 0), std::sqrt(d2));
                 }
             }
+            // A world model's copy is drawn by the loose piece and collides by EventLab's own shapes at the layout's place
+            // (worldmodels.cpp): moved, what's seen and what's driven on part (the game once switched 30 ramp pieces'
+            // "touches nothing" off at once mid-race; they fell, and the cars drove on the invisible ramp above them). So
+            // one that's moved from its place is made again there at once, wherever the player is.
+            if (world_model_of(p.name) >= 0 && now - p.spawned_at > 2000) {
+                const float ex = at[0] - p.pos[0], ey = at[1] - p.pos[1], ez = at[2] - p.pos[2];
+                if (ex * ex + ey * ey + ez * ez > 0.3f * 0.3f) {
+                    static int told = 0;
+                    if (told++ < 20)
+                        logf("props: %s moved %.1f m from its place (its collision stays there): made again there", p.name.c_str(),
+                             std::sqrt(ex * ex + ey * ey + ez * ez));
+                    fade(mgr, p);
+                    p.obj = nullptr;
+                    continue;
+                }
+            }
             if (mx * mx + my * my + mz * mz > 0.5f * 0.5f && d2 > g_reset_radius * g_reset_radius && now - p.spawned_at > 10000) {
                 tracef("%s was knocked %.1f m; putting it back", p.name.c_str(), std::sqrt(mx * mx + my * my + mz * mz));
                 fade(mgr, p);
@@ -700,6 +734,8 @@ void keep_layout(uint8_t* mgr) {
             }
             continue;
         }
+        // (gone: not taken off the lists here: the pool hands the same object to the next copy spawned, and taking it off
+        // for the old one left the new one a loose piece's body; it fell through the map, its collision left behind)
         p.obj = nullptr;
         if (d2 > kSpawnRadius * kSpawnRadius || budget <= 0 || g_spawn_off) continue;
         if (p.failed_at && now - p.failed_at < 5000) continue;
@@ -748,10 +784,11 @@ void survey(void* a) {
     std::unique_lock lk{g_layout_mu, std::try_to_lock};
     if (!lk.owns_lock()) return;
     std::map<uint8_t*, int> uses;
-    int copies = 0, no_body = 0, moved = 0;
+    int copies = 0, no_body = 0, moved = 0, unmarked = 0;
     for (const Prop& p : g_layout) {
         if (!p.obj || world_model_of(p.name) < 0) continue;
         ++copies;
+        if (!is_bodiless(p.obj) || !is_ours(p.obj)) ++unmarked;
         uint8_t* b = peek_or<uint8_t*>(p.obj, off::kObjBody, nullptr);
         if (!b) ++no_body;
         else ++uses[b];
@@ -761,8 +798,8 @@ void survey(void* a) {
     }
     int shared = 0;
     for (auto& [b, c] : uses) shared += c > 1 ? c : 0;
-    logf("survey: %d world model copies: %zu bodies, %d share a body with another, %d have none, %d not where placed", copies, uses.size(), shared,
-         no_body, moved);
+    logf("survey: %d world model copies: %zu bodies, %d share a body with another, %d have none, %d not where placed, %d off the "
+         "kept-still lists", copies, uses.size(), shared, no_body, moved, unmarked);
 }
 
 // ---- the editor's ghosts: what it holds, at the cursor, without physics --------------------------------------------
@@ -777,8 +814,11 @@ Prop g_ghosts[kMaxGhosts];   // the game thread's
 DWORD g_ghost_at = 0;
 
 void ghost_gone(uint8_t* mgr, Prop& g) {
-    not_bodiless(g.obj);
-    if (g.obj && slot_obj(mgr, g.slot) == g.obj) poke<uint16_t>(g.obj, off::kObjFade, 0x1C00);   // 0.004 s: gone at once
+    // off the lists only while it's still the ghost's: the pool may have handed the object to a placed copy already
+    if (g.obj && slot_obj(mgr, g.slot) == g.obj && peek_or<uint32_t>(g.obj, off::kObjDefId, 0) == g.id) {
+        not_bodiless(g.obj);
+        poke<uint16_t>(g.obj, off::kObjFade, 0x1C00);   // 0.004 s: gone at once
+    }
     g.obj = nullptr;
     g.name.clear();
 }
@@ -811,7 +851,7 @@ void ghost_frame(uint8_t* mgr) {
         std::memcpy(g.rot, w.rot, sizeof g.rot);
         SpawnCall sc{mgr, &g, false, true};
         if (!call_guarded(spawn_one, &sc) || !sc.ok) g.obj = nullptr;
-        else g_ours[g_ours_next.fetch_add(1) % 512].store(g.obj);
+        else mark(g_ours, g.obj);
         made = true;
     }
     if (made) g_ghost_at = now;
@@ -876,7 +916,6 @@ void frame(void* a) {
     ghost_frame(mgr);
     editor_world_frame();
     route_world_frame();
-    race_world_frame();
     ai_world_frame(g_player);
     gamerace_world_frame(g_player);
     worldmodels_world_frame();
@@ -1326,10 +1365,10 @@ void world_unload_all() {
     logf("world: %s's %zu props and its route are taken away", name.c_str(), n);
 }
 
-std::string world_load_layout(const std::string& name) {
+std::string world_load_layout(const std::string& name, const std::string& dir) {
     std::vector<Prop> loaded, gone;
     Route route;
-    const std::string err = layout_load(name, &loaded, &route);
+    const std::string err = dir.empty() ? layout_load(name, &loaded, &route) : layout_load_in(dir, name, &loaded, &route);
     if (!err.empty()) return err;
     {
         std::scoped_lock lk{g_layout_mu};

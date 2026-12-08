@@ -21,6 +21,8 @@
 #include "layout.hpp"
 #include "route.hpp"
 #include "smoke.hpp"
+#include "travel.hpp"
+#include "worldmodels.hpp"
 
 #include <array>
 #include <map>
@@ -45,8 +47,10 @@ namespace {
 std::atomic<int> g_route_id{9900};
 int g_route_next = 9900;   // the pool's next (kPoolFirst .. kPoolFirst + kPoolSize - 1)
 constexpr float kHalfWidth   = 5.5f;    // the road's half-width the AI keeps within (stock 2-7 m)
+constexpr float kFlareInset  = 2.197f;  // how far inside a checkpoint's ends the game's race draws its flares
 constexpr float kSpacing     = 2.0f;
 constexpr int kGridSlots     = 16;   // as stock routes have
+constexpr float kGridStep    = 10.f; // metres from one car to the next back (two lanes: 20 m between rows), as stock
 
 std::atomic<int> g_want{0};   // 1: write the files from the loaded layout's route; 2: take them away
 
@@ -220,7 +224,7 @@ std::vector<size_t> checkpoint_order(const Route& r, bool log) {
     std::vector<size_t> order;
     // A circuit's checkpoint on the grid's stretch before the finish is left out: the cars line up past it, and the
     // game called it missed and put the car back on the grid, again and again (a checkpoint 20 m before the line).
-    const float grid_span = 15.f + 8.f * static_cast<float>(kGridSlots / 2 - 1) + 10.f;
+    const float grid_span = 15.f + kGridStep * static_cast<float>(kGridSlots - 1) + 10.f;
     auto to_finish = [&](const Gate& g) {   // metres along the line from the gate to the finish
         size_t best = 0;
         float bd    = 1e30f;
@@ -252,7 +256,9 @@ std::string make_nt(const Route& r) {
     char name[64];
     const Gate& start = r.gates[0];
     const float y = start.yaw * 3.14159265f / 180.f, fx = std::sin(y), fz = std::cos(y), rx = std::cos(y), rz = -std::sin(y);
-    // the grid: two by two behind the start line, 8 m between rows. A circuit's start line is its finish (the last
+    // the grid: staggered as the stock ones are (route 2121's, 2261's): two lanes 5 m apart, each car 10 m behind the one
+    // before it (20 m between rows). With rows 8 m apart the cars, put back behind their slots and driven in as the
+    // countdown comes, ran into each other bumper to bumper. A circuit's start line is its finish (the last
     // checkpoint), which the cars cross as the race starts, as on the stock circuits (their front row 12 to 34 m behind
     // it; EventLab's 15 m). (Tested: with the grid past the line the game wanted the line crossed first, and called
     // every checkpoint missed.) The AI line starts before the grid (where the .owt is made).
@@ -276,8 +282,7 @@ std::string make_nt(const Route& r) {
         return false;
     };
     for (int i = 0; i < kGridSlots; ++i) {
-        const float row  = static_cast<float>(i / 2);
-        const float back = (r.type == kRouteCircuit ? 15.f : 6.f) + 8.f * row;
+        const float back = (r.type == kRouteCircuit ? 15.f : 6.f) + kGridStep * static_cast<float>(i);
         const float across = (i % 2 ? -1.f : 1.f) * 2.5f;
         float p[3] = {start.pos[0] - fx * back + rx * across, start.pos[1] + 0.5f, start.pos[2] - fz * back + rz * across};
         float yaw  = start.yaw;
@@ -302,7 +307,11 @@ std::string make_nt(const Route& r) {
         const float gy = g.yaw * 3.14159265f / 180.f, grx = std::cos(gy), grz = -std::sin(gy);
         std::snprintf(name, sizeof name, "route_checkpoint_%03zu", i);
         locator(x, name, g.pos, g.yaw);
-        const float l[3] = {g.pos[0] - grx * g.half, g.pos[1], g.pos[2] - grz * g.half}, rr[3] = {g.pos[0] + grx * g.half, g.pos[1], g.pos[2] + grz * g.half};
+        // the game draws each flare CheckpointFXInset (2.197 m, templates_races.xml; 0x4B5CA2) inside its end: the ends
+        // that much further out put the flares where the route creator showed them (the gate counts that far past
+        // them, as EventLab's own races do: route_crossed)
+        const float hw = g.half + kFlareInset;
+        const float l[3] = {g.pos[0] - grx * hw, g.pos[1], g.pos[2] - grz * hw}, rr[3] = {g.pos[0] + grx * hw, g.pos[1], g.pos[2] + grz * hw};
         std::snprintf(name, sizeof name, "route_checkpoint_%03zu_left", i);
         locator(x, name, l, g.yaw);
         std::snprintf(name, sizeof name, "route_checkpoint_%03zu_right", i);
@@ -344,7 +353,8 @@ std::string make_nt(const Route& r) {
             if (next_gate < n) {
                 const float gx = b[0] - r.gates[next_gate].pos[0], gz = b[2] - r.gates[next_gate].pos[2];
                 const float reach = r.gates[next_gate].half + 10.f;
-                if (gx * gx + gz * gz < reach * reach) {
+                // (and at its height: a line spiralling up passes over it a level up or down)
+                if (gx * gx + gz * gz < reach * reach && std::fabs(b[1] - r.gates[next_gate].pos[1]) < 4.f) {
                     gate_way(next_gate++);
                     run = 0.f;
                     continue;
@@ -365,23 +375,57 @@ std::string make_nt(const Route& r) {
     }
     const Gate& fin = r.type == kRouteCircuit ? r.gates[0] : r.gates[n - 1];
     locator(x, "finish_line", fin.pos, fin.yaw);
-    // where cars park after the finish: 25 m on, facing back
+    // where cars park after the finish (and the driver stands for the results): on the line driven in route mode, so on
+    // the ground: a sprint's 25 m and more before its finish (its line ends there), a circuit's 25 m and more on from
+    // its start/finish (the next lap's road), three across. Straight on from the finish at its height they hung in the
+    // air where the road fell away after it (the driver figure floating over the results).
     const float fy = fin.yaw * 3.14159265f / 180.f, ffx = std::sin(fy), ffz = std::cos(fy), frx = std::cos(fy), frz = -std::sin(fy);
+    auto on_line = [&](float dist, float out[3], float* yaw_deg) {   // `dist` along the line from its end (sprint) or start (circuit)
+        const size_t pts = r.line.size() / 3;
+        if (pts < 2) return false;
+        const bool back = r.type != kRouteCircuit;
+        for (size_t k = 1; k < pts; ++k) {
+            const size_t ia = back ? pts - k : k - 1, ib = back ? pts - k - 1 : k;
+            const float* a = &r.line[ia * 3];
+            const float* b = &r.line[ib * 3];
+            const float len = std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
+            if (len > 1e-3f && dist <= len) {
+                const float t = dist / len;
+                for (int j = 0; j < 3; ++j) out[j] = a[j] + (b[j] - a[j]) * t;
+                // facing the way the race goes there
+                *yaw_deg = back ? std::atan2(a[0] - b[0], a[2] - b[2]) * 180.f / 3.14159265f : std::atan2(b[0] - a[0], b[2] - a[2]) * 180.f / 3.14159265f;
+                return true;
+            }
+            dist -= len;
+        }
+        return false;
+    };
     for (int i = 0; i < kGridSlots; ++i) {
         const float on = 25.f + 6.f * static_cast<float>(i / 3), across = (static_cast<float>(i % 3) - 1.f) * 4.f;
-        const float p[3] = {fin.pos[0] + ffx * on + frx * across, fin.pos[1] + 0.5f, fin.pos[2] + ffz * on + frz * across};
+        float p[3] = {fin.pos[0] + ffx * on + frx * across, fin.pos[1] + 0.5f, fin.pos[2] + ffz * on + frz * across};
+        float yaw = fin.yaw + 180.f;
+        if (float c[3], ly = 0; on_line(on, c, &ly)) {
+            const float wy = ly * 3.14159265f / 180.f;
+            p[0] = c[0] + std::cos(wy) * across, p[1] = c[1] + 0.5f, p[2] = c[2] - std::sin(wy) * across;
+            yaw = ly;
+        }
         std::snprintf(name, sizeof name, "end_position_%03d", i);
-        locator(x, name, p, fin.yaw + 180.f);
+        locator(x, name, p, yaw);
     }
     return x + "\t</TrackLocators>\r\n";
 }
 
-std::string path(const char* kind) {
+// The map's media folder (the race's route files are read from the map the player's on): Storm Island's are its
+// package's media\tracks\test03\trackroutes and media\openworld\test03\aitracks, the mainland's anthem.
+const char* map_folder(bool island) { return island ? "test03" : "anthem"; }
+bool on_island() { return worldmodels_track() == kTrackIsland; }
+std::string route_path(const char* kind, int id, bool island) {
     char b[96];
-    if (!std::strcmp(kind, "nt")) std::snprintf(b, sizeof b, "tracks/anthem/trackroutes/Route%d.nt", g_route_id.load());
-    else std::snprintf(b, sizeof b, "OpenWorld/anthem/AITracks/Route%d.owt", g_route_id.load());
+    if (!std::strcmp(kind, "nt")) std::snprintf(b, sizeof b, "tracks/%s/trackroutes/Route%d.nt", map_folder(island), id);
+    else std::snprintf(b, sizeof b, "OpenWorld/%s/AITracks/Route%d.owt", map_folder(island), id);
     return b;
 }
+std::string path(const char* kind) { return route_path(kind, g_route_id.load(), on_island()); }
 
 } // namespace
 
@@ -398,17 +442,15 @@ void gamerace_use_route(int id) { g_route_next = id; }
 // The pool's files, claimed so they're in the override folder at every start (the platform takes away a file no mod
 // claims at start).
 void gamerace_init() {
-    for (int id = kPoolFirst; id < kPoolFirst + kPoolSize; ++id) {
-        char nt[96], owt[96];
-        std::snprintf(nt, sizeof nt, "tracks/anthem/trackroutes/Route%d.nt", id);
-        std::snprintf(owt, sizeof owt, "OpenWorld/anthem/AITracks/Route%d.owt", id);
-        // a placeholder: it's rewritten before each race; what matters is that the file is there when the game starts
-        auto keep = [](const char* media, const std::string& data) { g_api->set_file(g_mod, media, data.data(), data.size()); };
-        keep(nt, "\t<TrackLocators>\r\n\t</TrackLocators>\r\n");
-        const float line[6] = {0, 0, 0, 0, 0, 2};
-        const std::vector<uint8_t> o = make_owt(std::vector<float>(line, line + 6), false);
-        keep(owt, std::string(o.begin(), o.end()));
-    }
+    for (int id = kPoolFirst; id < kPoolFirst + kPoolSize; ++id)
+        for (bool island : {false, true}) {   // both maps' folders
+            // a placeholder: it's rewritten before each race; what matters is that the file is there when the game starts
+            auto keep = [](const std::string& media, const std::string& data) { g_api->set_file(g_mod, media.c_str(), data.data(), data.size()); };
+            keep(route_path("nt", id, island), "\t<TrackLocators>\r\n\t</TrackLocators>\r\n");
+            const float line[6] = {0, 0, 0, 0, 0, 2};
+            const std::vector<uint8_t> o = make_owt(std::vector<float>(line, line + 6), false);
+            keep(route_path("owt", id, island), std::string(o.begin(), o.end()));
+        }
     const int ids[kPoolSize] = {kPoolFirst, kPoolFirst + 1, kPoolFirst + 2, kPoolFirst + 3};
     intro_init(ids, kPoolSize);
 }   // testing: the id the next full race's files are served as
@@ -624,28 +666,36 @@ struct LapLine {
     float len    = 0;
     bool circuit = false;
     std::vector<float> cps;   // the checkpoints' fractions in the race's order (the finish's, 1, not among them)
+    Gate finish;              // a sprint's finish line (its last gate)
+    bool has_finish = false;
 };
 std::mutex g_lap_mu;
 LapLine g_lap;
 std::map<uint8_t*, float> g_lap_at;   // each car's metres along, the last time
+struct LapTravel {
+    bool crossed = false;   // a sprint's finish line driven across (only then is its end, 100 %, reached)
+    float at[3];
+    float since = 0.f;   // metres it has really driven since its place was last taken (refused jumps add up here)
+};
+std::map<uint8_t*, LapTravel> g_lap_travel;
 std::atomic<int> g_lap_told{0};
 
 // The nearest place on the line to q (metres along it); with `from`, only within 60 m back and 200 m on from there
 // (so a lap that comes back past itself is never taken for its other side); with `fwd` (the car's way), only where the
 // line goes that way (TESTAAA's grid's back rows are 5 m from where the lap comes back the other way).
-float lap_nearest(const LapLine& L, const float q[3], const float* from, const float* fwd, float* dist) {
+float lap_nearest(const LapLine& L, const float q[3], const float* from, const float* fwd, float* dist, float max_s = 1e30f) {
     float best_d = 1e30f, best_s = 0.f;
     const size_t n = L.p.size() / 3;
     for (size_t i = 0; i + 1 < n; ++i) {
         const float seg = L.s[i + 1] - L.s[i];
-        if (seg < 1e-4f) continue;
+        if (seg < 1e-4f || L.s[i] > max_s) continue;
         if (from) {
             float ds = (L.s[i] + L.s[i + 1]) * 0.5f - *from;
             if (L.circuit) {
                 if (ds > L.len * 0.5f) ds -= L.len;
                 else if (ds < -L.len * 0.5f) ds += L.len;
             }
-            if (ds < -60.f || ds > 200.f) continue;
+            if (ds < -60.f || ds > 40.f) continue;   // (40 m on: a spiral's level above is a loop further, never within it)
         }
         const float* a    = &L.p[i * 3];
         const float* b    = &L.p[i * 3 + 3];
@@ -661,10 +711,36 @@ float lap_nearest(const LapLine& L, const float q[3], const float* from, const f
     return best_s;
 }
 
+// The line's height at s metres along it
+float lap_height(const LapLine& L, float s) {
+    const size_t n = L.p.size() / 3;
+    if (!n) return 0.f;
+    const auto it = std::upper_bound(L.s.begin(), L.s.end(), s);
+    const size_t i = it == L.s.begin() ? 0 : static_cast<size_t>(it - L.s.begin()) - 1;
+    if (i + 1 >= n) return L.p[(n - 1) * 3 + 1];
+    const float seg = L.s[i + 1] - L.s[i], t = seg > 1e-4f ? std::clamp((s - L.s[i]) / seg, 0.f, 1.f) : 0.f;
+    return L.p[i * 3 + 1] + (L.p[i * 3 + 4] - L.p[i * 3 + 1]) * t;
+}
+
 void lap_line_set(const Route& r, const std::vector<float>& road) {
     LapLine L;
-    L.circuit      = r.type == kRouteCircuit;
-    L.p            = resample(road);
+    L.circuit = r.type == kRouteCircuit;
+    L.p       = resample(road);
+    // a sprint's line goes on 150 m back behind its start line, before 0 (its places there are under 0): the grid is up to
+    // 116 m behind the line (a car every 10 m), and a car with no place within 40 m kept the one it had where the race
+    // loaded (the festival): the race was won as it started
+    float lead = 0.f;
+    if (!L.circuit && L.p.size() >= 6) {
+        float dx = L.p[3] - L.p[0], dy = L.p[4] - L.p[1], dz = L.p[5] - L.p[2];
+        const float l = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (l > 1e-3f) {
+            dx /= l, dy /= l, dz /= l;
+            std::vector<float> back;
+            for (float d = 150.f; d > 0.5f; d -= kSpacing) back.insert(back.end(), {L.p[0] - dx * d, L.p[1] - dy * d, L.p[2] - dz * d});
+            L.p.insert(L.p.begin(), back.begin(), back.end());
+            lead = 1.f;   // (measured below: the start line's place)
+        }
+    }
     const size_t n = L.p.size() / 3;
     L.s.assign(n, 0.f);
     for (size_t i = 1; i < n; ++i) {
@@ -672,7 +748,13 @@ void lap_line_set(const Route& r, const std::vector<float>& road) {
         const float* b = &L.p[i * 3];
         L.s[i] = L.s[i - 1] + std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
     }
+    if (lead > 0.f) {   // the start line at 0
+        const size_t first = n - resample(road).size() / 3;
+        const float at0    = L.s[first];
+        for (float& v : L.s) v -= at0;
+    }
     L.len = n ? L.s[n - 1] : 0.f;
+    if (!L.circuit && !r.gates.empty()) L.finish = r.gates.back(), L.has_finish = true;
     // the checkpoints' places (not the last, the finish), each on from the one before (on a lap that comes back past
     // a gate, its own side)
     std::string log;
@@ -684,7 +766,10 @@ void lap_line_set(const Route& r, const std::vector<float>& road) {
         for (size_t i = 0; i < n; ++i) {
             if (L.s[i] < at) continue;
             const float* q = &L.p[i * 3];
-            const float dd = (q[0] - g.pos[0]) * (q[0] - g.pos[0]) + (q[2] - g.pos[2]) * (q[2] - g.pos[2]);
+            // in 3D: a route that spirals up passes over a gate's spot again a level up (TESTAAA's checkpoints 1, 3 and
+            // 5, 6 m apart in height); across the ground only, its first checkpoint went on the line two levels up,
+            // half way round, and the race was won as it started
+            const float dd = (q[0] - g.pos[0]) * (q[0] - g.pos[0]) + (q[1] - g.pos[1]) * (q[1] - g.pos[1]) + (q[2] - g.pos[2]) * (q[2] - g.pos[2]);
             if (dd < bd) bd = dd, best = L.s[i];
         }
         at = best;
@@ -697,6 +782,7 @@ void lap_line_set(const Route& r, const std::vector<float>& road) {
     std::scoped_lock lk{g_lap_mu};
     g_lap = std::move(L);
     g_lap_at.clear();
+    g_lap_travel.clear();
     g_lap_told = 0;
 }
 
@@ -725,17 +811,63 @@ float d_car_route(uint8_t* car, void* trackable) {
     const LapLine& L = g_lap;
     if (L.len < 10.f) return game;
     float dist = 0.f, s = 0.f;
+    bool kept = false;   // its last place kept (too far off the line, or a jump refused)
+    LapTravel& tr = g_lap_travel[car];
+    if (g_lap_at.count(car) && L.has_finish && !tr.crossed && route_crossed(L.finish, tr.at, q)) tr.crossed = true;
+    if (g_lap_at.count(car)) {
+        const float step = std::sqrt((q[0] - tr.at[0]) * (q[0] - tr.at[0]) + (q[1] - tr.at[1]) * (q[1] - tr.at[1]) + (q[2] - tr.at[2]) * (q[2] - tr.at[2]));
+        if (step < 10.f) tr.since += step;   // driven; more in one update is the game putting the car somewhere (the grid, a reset)
+    }
+    std::memcpy(tr.at, q, sizeof tr.at);
     auto it = g_lap_at.find(car);
     if (it != g_lap_at.end()) {
-        // near where it was (60 m back to 200 m on); put further off than 40 m (the game's reset put a car rolled off a
+        // near where it was (60 m back to 40 m on); put further off than 40 m (the game's reset put a car rolled off a
         // Hot Wheels track onto the road under it, 113 m away, and the nearest place on the whole line was by the finish:
         // the sprint was won before its first checkpoint), its place is kept: it never jumps ahead
         s = lap_nearest(L, q, &it->second, nullptr, &dist);
-        if (dist > 40.f) s = it->second;
+        if (dist > 40.f) {
+            // far from where it was (put on the grid from wherever it was as the race loaded: the festival 8 km away gave
+            // it a place a quarter of the way round, kept, and the race was won 0.017 s in; or reset after a fall): its
+            // place looked for again, anywhere back and at most 40 m on, so it never jumps ahead
+            float d2 = 0.f;
+            // (on by at most 40 m more than it has really driven since: a shortcut off the line comes back further on)
+            const float reach = it->second + 40.f + tr.since;
+            float s2 = lap_nearest(L, q, nullptr, fwd, &d2, reach);
+            if (d2 > 1e10f) s2 = lap_nearest(L, q, nullptr, nullptr, &d2, reach);
+            s    = d2 <= 40.f ? s2 : it->second;
+            kept = d2 > 40.f;
+            dist = d2;
+        }
+        // never more than 25 m further on than the car has really driven since its place was last taken (at the line's height): on a route
+        // spiralling up, the line a level up is a few metres over the car (TESTAAA was won from 95 %, below the top).
+        // Such a jump is refused, and the log says so. (Measured against the frame alone, a car that cut a corner 39 m
+        // off the line on Storm Island was refused at 18 % for the rest of the race: every later place was "a jump".)
+        // Never on while it's well under the line there (8 m and more below it: on the ground under TESTAAA's ramps a car
+        // crept round to 99 % a few metres at a time, the line 12 to 39 m over it). Over it (in the air off a jump) it does.
+        if (s > it->second && q[1] < lap_height(L, s) - 8.f) {
+            s    = it->second;
+            kept = true;
+        }
+        // What it has driven counts only when it's at the line's height there (within 6 m): a corner cut beside the line
+        // on Storm Island did, a car fallen off TESTAAA's ramps and driven to the finish along the ground below them
+        // didn't (it had finished 7th that way: the ramps skipped).
+        const float allow = std::fabs(q[1] - lap_height(L, s)) < 6.f ? tr.since : 0.f;
+        if (s > it->second + 25.f + allow) {
+            static uint32_t told = 0;
+            if (told++ < 20)
+                logf("gamerace: a car's place on the line jumped %.0f m -> %.0f m (at (%.1f, %.1f, %.1f), %.1f m off it): kept at %.0f m",
+                     it->second, s, q[0], q[1], q[2], dist, it->second);
+            s    = it->second;
+            kept = true;
+        }
     } else {   // new: the nearest going the car's way
         s = lap_nearest(L, q, nullptr, fwd, &dist);
         if (dist > 1e10f) s = lap_nearest(L, q, nullptr, nullptr, &dist);
     }
+    if (!kept) tr.since = 0.f;   // its place taken: what it drives from here counts from here
+    // a sprint's end only across its finish line: near the line's end anywhere else (beside it, or on the ground 100 m
+    // under TESTAAA's finish at the top of its ramps) a car's place stops short of it
+    if (L.has_finish && !tr.crossed && s > L.len - 2.f) s = L.len - 2.f;
     g_lap_at[car] = s;
     // the checkpoints' fractions in the car's lap tracker (as many as the race has, with 0 and 1 round them)
     if (uint8_t* t = peek_or<uint8_t*>(car, 0x4F40, nullptr)) {
@@ -758,15 +890,20 @@ using StickyFn = void (*)(uint8_t*);
 StickyFn o_sticky = nullptr;
 void fill_from_donor(uint8_t* comp) {
     uint8_t* donor = nullptr;
+    const bool island = on_island();   // the map the player's on: a start point of its own
     {
         std::scoped_lock lk{g_donor_mu};
         for (auto it = g_donors.rbegin(); it != g_donors.rend(); ++it) {
             uint8_t* d = *it;
             if (d == comp || peek_or<uintptr_t>(d, 0, 0) != g_base + 0x2CECAF0) continue;
-            if (peek_or<int>(d, 0x618, 0) <= 0 || peek_or<uint8_t>(d, 0x718, 1) != 0 || peek_or<int>(d, 0x698, 0) <= 0) continue;
+            if (peek_or<int>(d, 0x618, 0) <= 0 || peek_or<uint8_t>(d, 0x718, 9) != (island ? 1 : 0) || peek_or<int>(d, 0x698, 0) <= 0) continue;
             donor = d;
             break;
         }
+    }
+    if (!donor && island) {
+        logf("gamerace: no Storm Island start point of the game's to copy; the solo race's start point left as it is");
+        return;
     }
     if (!donor) {
         // none of the game's to copy: a real mainland route's, from the database (Tracks 560: Route 251, AnthemOnlineEvents
@@ -787,7 +924,7 @@ void fill_from_donor(uint8_t* comp) {
     }
     for (std::ptrdiff_t off : {0x638, 0x678, 0x698, 0x6B8, 0x6D8, 0x6F8, 0x738, 0x758}) poke<int>(comp, off, peek_or<int>(donor, off, 0));
     poke<int>(comp, 0x618, g_route_id.load());   // its own route id (see below)
-    poke<uint8_t>(comp, 0x718, 0);
+    poke<uint8_t>(comp, 0x718, island ? 1 : 0);
     logf("gamerace: the solo race's start point filled in from route %d's", peek_or<int>(donor, 0x618, 0));
 }
 void d_sticky(uint8_t* comp) {
@@ -843,14 +980,18 @@ uint8_t* d_rp_dtor(uint8_t* self, int flags) {
 // The host: a mainland route's (a free-for-all race, not on the island) whose race is the route's kind: a lap race
 // (RaceMode +0x738 0, LapsRace) for a circuit, a point to point one (31, P2P) for a sprint (a lap race's finish is
 // its start line, so a sprint on one never finishes). Route 251 (D'Orcia Circuit) and 2261 if they're there.
+// On Storm Island (its start points' IsOnIsland 1) the races are the island's own kinds (RaceModes): a sprint on a
+// RallyRush (33, point to point), a circuit on a RallyX (32, laps); its other online races are cross-country ones
+// (34, 35) or King / Infection (25, 26), not taken.
 uint8_t* host_route_point(bool sprint) {
     std::scoped_lock lk{g_routes_mu};
-    const int mode = sprint ? 31 : 0, prefer = sprint ? 2261 : 251;
+    const uint8_t island = on_island() ? 1 : 0;   // the map the player's on: one of its own start points
+    const int mode = island ? (sprint ? 33 : 32) : (sprint ? 31 : 0), prefer = island ? 0 : sprint ? 2261 : 251;
     uint8_t* any   = nullptr;
     for (uint8_t* c : g_route_points) {
         if (peek_or<uintptr_t>(c, 0, 0) != g_base + 0x2CECAF0) continue;
         const int route = peek_or<int>(c, 0x618, 0);
-        if (route <= 0 || peek_or<uint8_t>(c, 0x718, 1) != 0 || peek_or<int>(c, 0x698, 0) <= 0) continue;
+        if (route <= 0 || peek_or<uint8_t>(c, 0x718, 9) != island || peek_or<int>(c, 0x698, 0) <= 0) continue;
         if (peek_or<int>(c, 0x738, -1) != mode) continue;
         if (route == prefer) return c;
         if (!any) any = c;
@@ -879,6 +1020,8 @@ void start_route_point(void* a) {
 std::atomic<int> g_host_track{-1};
 std::mutex g_title_mu;
 std::string g_race_title;
+std::string g_race_title_en;   // its English (the default title's), for a code page without its letters (game_text)
+std::string game_text(const std::string& utf8, const char* english);   // below
 using TrackNameFn = void** (*)(void**, int);
 TrackNameFn o_track_name = nullptr;
 void** d_track_name(void** out, int track) {
@@ -889,6 +1032,7 @@ void** d_track_name(void** out, int track) {
             t = g_race_title;
         }
         if (!t.empty()) {
+            t = game_text(t, g_race_title_en.c_str());   // in the code page MakeDisplayString reads (above)
             reinterpret_cast<void* (*)(void**, const char*, int)>(g_base + 0x323310)(out, t.c_str(), -1);
             return out;
         }
@@ -903,6 +1047,24 @@ void** d_track_name(void** out, int track) {
 // display string). After either filler, while EventLab's race is armed, it's set again, through the setters, to
 // "EVENTLAB" over the route's kind, "CIRCUIT" or "SPRINT" (Panel1Content1, +0x418, setter 0xE6E6C0; it was
 // "HORIZON SOLO").
+// Text for the game's MakeDisplayString (0x323310), which reads it in the Windows code page, not UTF-8 (the
+// platform's game-notes.md): `utf8` (a translation) in the code page; `english` instead when the code page hasn't
+// one of its letters (Japanese on a Western Windows, say), so it never shows garbled.
+std::string game_text(const std::string& utf8, const char* english) {
+    if (utf8.empty()) return english ? english : "";
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+    if (n <= 0) return english ? english : "";
+    std::wstring w(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, w.data(), n);
+    BOOL lossy = FALSE;
+    const int m = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.c_str(), -1, nullptr, 0, nullptr, &lossy);
+    if (m <= 0 || lossy) return english ? english : utf8;
+    std::string out(static_cast<size_t>(m), '\0');
+    WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.c_str(), -1, out.data(), m, nullptr, &lossy);
+    out.resize(static_cast<size_t>(m - 1));
+    return out;
+}
+
 using PanelTextFn = void (*)(uint8_t* panel, uint8_t* text);
 void panel_text(uint8_t* panel, uintptr_t setter, const char* utf8) {
     // the text as the game makes a place's: a string (MakeDisplayString 0x323310, as the track name's), made the
@@ -917,8 +1079,15 @@ void panel_text(uint8_t* panel, uintptr_t setter, const char* utf8) {
     if (InterlockedDecrement(reinterpret_cast<volatile LONG*>(text + 0x10)) == 0) reinterpret_cast<void (*)(uint8_t*)>(g_base + 0x257730)(text);
 }
 void eventlab_title(uint8_t* panel) {
-    panel_text(panel, 0xE6E7A0, "EVENTLAB");
-    panel_text(panel, 0xE6E6C0, g_event_race.load() == kSprintEvent ? "SPRINT" : "CIRCUIT");
+    panel_text(panel, 0xE6E7A0, "EVENTLAB");   // the mod's name: stays English
+    const bool sprint = g_event_race.load() == kSprintEvent;
+    const std::string kind = game_text(sprint
+                                           // L10N(max=24): the race intro's title panel, under EVENTLAB (the mod's name): a sprint race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+                                           ? FH2_TR(g_api, g_mod, "race.intro.sprint", "SPRINT")
+                                           // L10N(max=24): the race intro's title panel, under EVENTLAB (the mod's name): a circuit race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+                                           : FH2_TR(g_api, g_mod, "race.intro.circuit", "CIRCUIT"),
+                                       sprint ? "SPRINT" : "CIRCUIT");
+    panel_text(panel, 0xE6E6C0, kind.c_str());
 }
 using PanelFillFn = void (*)(uint8_t* panel, void* a, void* b, void* c);
 PanelFillFn o_fill_online = nullptr, o_fill_anthem = nullptr;
@@ -1077,7 +1246,19 @@ void start_call(void* a) {
                                   peek_or<int>(q, 0x618, 0), peek_or<int>(q, 0x698, 0), peek_or<uint8_t>(q, 0x718, 9), peek_or<int>(q, 0x738, -1));
                     seen += b;
                 }
-                seen = std::to_string(g_route_points.size()) + " recorded:" + seen;
+                int counts[2][3] = {};   // [island][kind: other, lap race, P2P]
+                std::string isl;
+                for (uint8_t* q : g_route_points) {
+                    const int il = peek_or<uint8_t>(q, 0x718, 9) == 1 ? 1 : 0, mode = peek_or<int>(q, 0x738, -1);
+                    ++counts[il][mode == 0 ? 1 : mode == 31 ? 2 : 0];
+                    if (il && isl.size() < 600) {
+                        std::snprintf(b, sizeof b, " [route %d ffa %d mode %d]", peek_or<int>(q, 0x618, 0), peek_or<int>(q, 0x698, 0), mode);
+                        isl += b;
+                    }
+                }
+                std::snprintf(b, sizeof b, "mainland %d lap / %d P2P / %d other, island %d / %d / %d; island:", counts[0][1], counts[0][2], counts[0][0],
+                              counts[1][1], counts[1][2], counts[1][0]);
+                seen = std::to_string(g_route_points.size()) + " recorded: " + b + isl + "; first:" + seen;
             }
             logf("gamerace: no route start point of the game's to start (%s); nothing started", seen.c_str());
         }
@@ -1281,7 +1462,13 @@ void gamerace_world_frame(const float player[3]) {
     }
     {
         std::scoped_lock lk{g_title_mu};
-        g_race_title = !r.title.empty() ? r.title : r.type == kRouteCircuit ? "EVENTLAB CIRCUIT" : "EVENTLAB SPRINT";
+        g_race_title = !r.title.empty() ? r.title
+                       : r.type == kRouteCircuit
+                           // L10N(max=24): a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+                           ? FH2_TR(g_api, g_mod, "race.title.circuit", "EVENTLAB CIRCUIT")
+                           // L10N(max=24): a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+                           : FH2_TR(g_api, g_mod, "race.title.sprint", "EVENTLAB SPRINT");
+        g_race_title_en = !r.title.empty() ? r.title : r.type == kRouteCircuit ? "EVENTLAB CIRCUIT" : "EVENTLAB SPRINT";
     }
     std::string log;
     std::vector<float> road;
@@ -1310,6 +1497,20 @@ void gamerace_world_frame(const float player[3]) {
         pts.swap(turned);
     }
     lap_line_set(r, road);
+    // a sprint's AI line goes on 100 m past the finish, straight on the way it comes in: every stock sprint's goes on
+    // past its finish (81 m to kilometres), and ending on it the Drivatars slowed to a stop at its end, before the line
+    if (r.type == kRouteSprint && pts.size() / 3 >= 2) {
+        const size_t n = pts.size() / 3;
+        const float* a = &pts[(n - 2) * 3];
+        const float* b = &pts[(n - 1) * 3];
+        float dx = b[0] - a[0], dz = b[2] - a[2];
+        const float l = std::hypot(dx, dz);
+        if (l > 0.01f) {
+            dx /= l, dz /= l;
+            const float end[3] = {b[0], b[1], b[2]};
+            for (float d = kSpacing; d <= 100.f; d += kSpacing) pts.insert(pts.end(), {end[0] + dx * d, end[1], end[2] + dz * d});
+        }
+    }
     const std::vector<uint8_t> owt = make_owt(pts, r.type == kRouteCircuit);
     const std::string nt           = make_nt(r);
     const bool a = g_api->set_file(g_mod, path("nt").c_str(), nt.data(), nt.size()) != 0;

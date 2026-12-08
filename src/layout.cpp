@@ -1,4 +1,6 @@
 #include "layout.hpp"
+#include "travel.hpp"
+#include "worldmodels.hpp"
 
 #include "eventlab.hpp"
 
@@ -258,12 +260,22 @@ std::vector<std::string> json_files(const std::string& dir) {
 // The one file format, for layouts and prefabs: "format" says which.
 std::string save_props(const std::string& dir, const char* format, const std::string& name, const std::vector<Prop>& props,
                        const Route* route = nullptr) {
-    if (!valid_name(name)) return "a name is letters, digits, spaces, - and _ (up to 64)";
+    // L10N(max=90): why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
+    if (!valid_name(name)) return FH2_TR(g_api, g_mod, "misc.layout.bad_name", "a name is letters, digits, spaces, - and _ (up to 64)");
     const std::string path = dir + "\\" + name + ".json", tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) return "can't write " + tmp;
     std::fprintf(f, "{\n  \"format\": \"%s\",\n  \"version\": 1,\n  \"name\": \"%s\",\n  \"creator\": \"%s\",\n", format, json_escape(name).c_str(),
                  json_escape(creator_name()).c_str());
+    // the map it's made on (the game's track id; files from before have none: the mainland's)
+    // (an event saved again keeps its own: its file's, read before it's written over; a new one is this map's)
+    int track = 0;
+    if (FILE* old = std::fopen(path.c_str(), "rb")) {
+        std::fclose(old);
+        track = layout_track(name, dir);
+    }
+    if (track <= 0) track = worldmodels_track();
+    if (track > 0) std::fprintf(f, "  \"track\": %d,\n", track);
     // a route; or an event with none yet (objects placed, the route not drawn): its name and description, type "none"
     if (route && (route->type != kRouteNone || !route->title.empty() || !route->description.empty())) {
         std::fprintf(f, "  \"route\": {\"type\": \"%s\", \"title\": \"%s\", \"description\": \"%s\", \"length\": %.1f, \"laps\": %d, \"best\": %.3f, "
@@ -303,10 +315,17 @@ std::string save_props(const std::string& dir, const char* format, const std::st
 }
 
 std::string load_props(const std::string& dir, const char* what, const std::string& name, std::vector<Prop>* out, Route* route = nullptr) {
-    if (!valid_name(name)) return "a name is letters, digits, spaces, - and _ (up to 64)";
+    // L10N(max=90): why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
+    if (!valid_name(name)) return FH2_TR(g_api, g_mod, "misc.layout.bad_name", "a name is letters, digits, spaces, - and _ (up to 64)");
     const std::string path = dir + "\\" + name + ".json";
     FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return std::string("no ") + what + " called " + name;
+    if (!f)
+        return fh2_fill(std::strcmp(what, "prefab") == 0
+                            // L10N(max=90): why a prefab couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the prefab's name
+                            ? FH2_TR(g_api, g_mod, "misc.layout.no_prefab", "no prefab called {name}")
+                            // L10N(max=90): why an event couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the event's file name
+                            : FH2_TR(g_api, g_mod, "misc.layout.no_layout", "no layout called {name}"),
+                        {{"name", name}});
     std::string text;
     char buf[4096];
     size_t n;
@@ -326,8 +345,31 @@ std::string load_props(const std::string& dir, const char* what, const std::stri
 
 std::string eventlab_folder(const char* sub) { return eventlab_dir(sub); }
 std::string layouts_dir() { return eventlab_dir("layouts"); }
+// The map a layout was made on, from its file ("track"; files from before EventLab recorded it are the mainland's), without
+// loading it; 0 when it can't be read
+int layout_track(const std::string& name, const std::string& dir, std::string* title) {
+    if (!valid_name(name)) return 0;
+    FILE* f = std::fopen(((dir.empty() ? layouts_dir() : dir) + "\\" + name + ".json").c_str(), "rb");
+    if (!f) return 0;
+    char head[4096] = {};   // "track" is written near the top, before the props
+    const size_t n = std::fread(head, 1, sizeof head - 1, f);
+    std::fclose(f);
+    head[n]       = 0;
+    if (const char* q = title ? std::strstr(head, "\"title\": \"") : nullptr) {   // its route's title (JSON: \" and \\ escaped)
+        title->clear();
+        for (q += 10; *q && *q != '"'; ++q) {
+            if (*q == '\\' && q[1]) ++q;
+            title->push_back(*q);
+        }
+    }
+    const char* t = std::strstr(head, "\"track\":");
+    return t ? std::atoi(t + 8) : kTrackMainland;
+}
 std::vector<std::string> layout_files() { return json_files(layouts_dir()); }
 std::string layout_save(const std::string& name) { return save_props(layouts_dir(), "EventLab layout", name, g_layout, &g_route); }
+std::string layout_load_in(const std::string& dir, const std::string& name, std::vector<Prop>* out, Route* route) {
+    return load_props(dir, "layout", name, out, route);
+}
 std::string layout_load(const std::string& name, std::vector<Prop>* out, Route* route) {
     return load_props(layouts_dir(), "layout", name, out, route);
 }

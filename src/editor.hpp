@@ -29,6 +29,7 @@ void editor_hold_input(bool on); // the car takes no driving input while on (men
 bool editor_driving();      // the game takes driving input now (no menu in front), as the input update last saw
 const FH2HudInterface* editor_hud(); // EventLab's HUD layer (the editor's and route mode's), or null
 void editor_select_item(const std::string& item); // the prop (or "prefab:<name>") the editor starts holding next (any thread)
+void editor_camto(const float pos[3], float yaw_deg, float pitch_deg);   // (testing) the free camera there, looking so
 std::string editor_held_info();   // (testing) the held track piece and its nearest free end, or ""
 std::string editor_snaptest(const std::string& name, const float at[3], const float rot[3]);   // (testing)
 std::string editor_aimtest(const std::string& name, const float o[3], const float d[3], const float rot[3]);   // (testing)

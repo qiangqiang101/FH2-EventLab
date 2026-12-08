@@ -16,6 +16,7 @@
 // (no driving input, stopped) and the controller's buttons are a pad layer's, so the game doesn't see them; while
 // driving, only X, Menu and View are. Presses are read with XInput in the world update, on the game's thread.
 #include "sounds.hpp"
+#include "community.hpp"
 #include "route.hpp"
 
 #include "canvas.hpp"
@@ -28,7 +29,6 @@
 #include "layout.hpp"
 #include "pictures.hpp"
 #include "gamerace.hpp"
-#include "race.hpp"
 #include "smoke.hpp"
 #include "world.hpp"
 
@@ -54,7 +54,6 @@ constexpr uint32_t kMenuButtons  = FH2_PAD_A | FH2_PAD_B | FH2_PAD_X | FH2_PAD_Y
 constexpr uint32_t kEditorButtons = FH2_PAD_START | FH2_PAD_A | FH2_PAD_B | FH2_PAD_X | FH2_PAD_Y | FH2_PAD_LB | FH2_PAD_RB | FH2_PAD_DPAD_UP |
                                     FH2_PAD_DPAD_DOWN | FH2_PAD_DPAD_LEFT | FH2_PAD_DPAD_RIGHT | FH2_PAD_BACK | FH2_PAD_LTHUMB |
                                     FH2_PAD_RTHUMB;
-constexpr uint32_t kRaceButtons = FH2_PAD_DPAD_DOWN | FH2_PAD_DPAD_LEFT;
 constexpr size_t kMaxCheckpoints = 250;
 constexpr float kMaxLength       = 64400.f;   // metres: ROUTE LENGTH's bar, as FH5's
 constexpr float kCircuitAfter    = 100.f;     // metres driven before the start line closes a circuit
@@ -155,14 +154,10 @@ bool crossed(const Gate& g, const float a[3], const float b[3]) {
 }
 
 std::string default_title(int type) { return type == kRouteCircuit ? "EVENTLAB CIRCUIT" : "EVENTLAB SPRINT"; }
-std::string upper(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return s;
-}
+std::string upper(const std::string& s) { return text_upper(s); }
 std::string km_text(float m) {
-    char b[32];
-    std::snprintf(b, sizeof b, "%.1f KM", m / 1000.f);
-    return b;
+    // L10N(max=12): a route's length in kilometres, in capitals (the event page and the route's save screen); {km} is the number, one decimal
+    return fh2_fill(FH2_TR(g_api, g_mod, "route.length.km", "{km} KM"), {{"km", fh2_number(g_api, m / 1000.f, 1)}});
 }
 
 void set_mode(Mode m) {
@@ -218,7 +213,8 @@ void save_now(const char* why) {
     }
     if (!err.empty()) {
         logf("route: couldn't save (%s): %s", why, err.c_str());
-        ui::toast("The route couldn't be saved");
+        // L10N(max=90): a message at the bottom of the screen in route mode
+        ui::toast(FH2_TR(g_api, g_mod, "route.toast.saveFailed", "The route couldn't be saved"));
     }
 }
 
@@ -362,7 +358,6 @@ void start_drive(const float pos[3], const float fwd[3]) {
     g_len       = 0;
     g_have_last = false;
     world_unload_after_race(false);   // it's being made: it stays
-    race_stop();
     show_route();
     set_mode(Mode::Drive);
     g_on = true;
@@ -380,22 +375,32 @@ void start_free() {
     g_len           = 0;
     g_have_last     = false;
     world_unload_after_race(false);   // it's being made: it stays
-    race_stop();
     show_route();
     set_mode(Mode::Drive);
     g_on = true;
-    ui::toast("Drive to where your route starts and press X to place the start line", 5000);
+    // L10N(max=90): a message at the bottom of the screen as route mode starts; X is the pad's X button
+    ui::toast(FH2_TR(g_api, g_mod, "route.toast.driveToStart", "Drive to where your route starts and press X to place the start line"), 5000);
     logf("route: started, no start line yet");
 }
 
 // ---- ROUTE OPTIONS and its dialogs --------------------------------------------------------------------------
 void finish_dialog() {
-    if (g_r.gates.empty()) return ui::toast("Place the start line first (X)", 3000);
-    if (g_r.gates.size() < 2 && g_len < 100) return ui::toast("Place a checkpoint or drive on a little first", 3000);
-    ui::dialog_open("FINISH ROUTE",
-                    "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added "
-                    "in Blueprint Builder.",
-                    {"YES", "NO"}, [](int y) {
+    // L10N(max=90): a message at the bottom of the screen; X is the pad's X button
+    if (g_r.gates.empty()) return ui::toast(FH2_TR(g_api, g_mod, "route.toast.startFirst", "Place the start line first (X)"), 3000);
+    if (g_r.gates.size() < 2 && g_len < 100)
+        // L10N(max=90): a message at the bottom of the screen, when the finish line is asked for too soon
+        return ui::toast(FH2_TR(g_api, g_mod, "route.toast.tooShort", "Place a checkpoint or drive on a little first"), 3000);
+    // L10N(max=28): a dialog's title, in capitals
+    ui::dialog_open(FH2_TR(g_api, g_mod, "route.finish.title", "FINISH ROUTE"),
+                    // L10N(max=200): the FINISH ROUTE dialog's message; Blueprint Builder is EventLab's object editor
+                    FH2_TR(g_api, g_mod, "route.finish.message",
+                           "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added "
+                           "in Blueprint Builder."),
+                    // L10N(max=24): a dialog's choice, in capitals
+                    {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"),
+                     // L10N(max=24): a dialog's choice, in capitals
+                     FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
+                    [](int y) {
                         float pos[3], fwd[3];
                         if (y == 0 && world_car_pose(pos, fwd)) finish(kRouteSprint, pos, fwd);
                     });
@@ -433,7 +438,8 @@ float g_travel_to[3] = {};
 bool g_travel_blueprint = false;   // EDIT BLUEPRINT: the event page and the Blueprint Builder there, not the route drawn again
 float g_travel_near = 60.f;        // how near the car has to come down to count as there (the road nearest the point)
 void redraw() {
-    if (g_r.gates.empty()) return ui::toast("There's no start line yet: drive there and press X", 3000);
+    // L10N(max=90): a message at the bottom of the screen (REDRAW ROUTE with no start line); X is the pad's X button
+    if (g_r.gates.empty()) return ui::toast(FH2_TR(g_api, g_mod, "route.toast.noStartLine", "There's no start line yet: drive there and press X"), 3000);
     const Gate s = g_r.gates[0];
     std::memcpy(g_travel_to, s.pos, sizeof g_travel_to);
     g_travel_blueprint = false, g_travel_near = 60.f;
@@ -469,7 +475,8 @@ void quit_saving() {
     }
     if (!err.empty()) {
         logf("route: couldn't save the objects (%s)", err.c_str());
-        return ui::toast("The objects couldn't be saved");
+        // L10N(max=90): a message at the bottom of the screen (QUIT, SAVE AND QUIT)
+        return ui::toast(FH2_TR(g_api, g_mod, "route.toast.objectsSaveFailed", "The objects couldn't be saved"));
     }
     logf("route: quit, the objects saved (%s)", name.c_str());
     world_set_route(Route{});
@@ -489,7 +496,20 @@ void discard() {
     stop("discarded");   // (the route as it was saved goes too: it's in MY EVENTS)
 }
 void route_options() {
-    ui::dialog_open("ROUTE OPTIONS", "", {"PLACE FINISH LINE", "VIEW MAP", "BLUEPRINT BUILDER", "DELETE ALL OBJECTS", "REDRAW ROUTE", "QUIT"},
+    // L10N(max=28): the route mode menu's title (Start button), in capitals
+    ui::dialog_open(FH2_TR(g_api, g_mod, "route.options.title", "ROUTE OPTIONS"), "",
+                    // L10N(max=24): a choice in ROUTE OPTIONS, in capitals
+                    {FH2_TR(g_api, g_mod, "route.options.finish", "PLACE FINISH LINE"),
+                     // L10N(max=24): a choice in ROUTE OPTIONS (opens the game's map), in capitals
+                     FH2_TR(g_api, g_mod, "route.options.map", "VIEW MAP"),
+                     // L10N(max=24): a choice in ROUTE OPTIONS (EventLab's object editor), in capitals
+                     FH2_TR(g_api, g_mod, "route.options.builder", "BLUEPRINT BUILDER"),
+                     // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                     FH2_TR(g_api, g_mod, "route.options.deleteAll", "DELETE ALL OBJECTS"),
+                     // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                     FH2_TR(g_api, g_mod, "route.options.redraw", "REDRAW ROUTE"),
+                     // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                     FH2_TR(g_api, g_mod, "route.options.quit", "QUIT")},
                     [](int c) {
                         switch (c) {
                             case 0: return finish_dialog();
@@ -497,19 +517,46 @@ void route_options() {
                                 return editor_open_map();
                             case 2: return editor_toggle();
                             case 3:
-                                return ui::dialog_open("DELETE ALL OBJECTS", "Are you sure you want to delete all of the objects placed in Blueprint Builder?",
-                                                       {"YES", "NO"}, [](int y) {
-                                                           if (y == 0) world_restore({}), ui::toast("All objects deleted");
+                                // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                                return ui::dialog_open(FH2_TR(g_api, g_mod, "route.options.deleteAll", "DELETE ALL OBJECTS"),
+                                                       // L10N(max=200): the DELETE ALL OBJECTS dialog's message
+                                                       FH2_TR(g_api, g_mod, "route.deleteAll.message",
+                                                              "Are you sure you want to delete all of the objects placed in Blueprint Builder?"),
+                                                       // L10N(max=24): a dialog's choice, in capitals
+                                                       {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"),
+                                                        // L10N(max=24): a dialog's choice, in capitals
+                                                        FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
+                                                       [](int y) {
+                                                           // L10N(max=90): a message at the bottom of the screen
+                                                           if (y == 0) world_restore({}), ui::toast(FH2_TR(g_api, g_mod, "route.toast.allDeleted", "All objects deleted"));
                                                        });
                             case 4:
-                                return ui::dialog_open("REDRAW ROUTE", "Are you sure you want to redraw your route? You'll go back to the start line.",
-                                                       {"YES", "NO"}, [](int y) {
+                                // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                                return ui::dialog_open(FH2_TR(g_api, g_mod, "route.options.redraw", "REDRAW ROUTE"),
+                                                       // L10N(max=200): the REDRAW ROUTE dialog's message
+                                                       FH2_TR(g_api, g_mod, "route.redraw.message",
+                                                              "Are you sure you want to redraw your route? You'll go back to the start line."),
+                                                       // L10N(max=24): a dialog's choice, in capitals
+                                                       {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"),
+                                                        // L10N(max=24): a dialog's choice, in capitals
+                                                        FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
+                                                       [](int y) {
                                                            if (y == 0) redraw();
                                                        });
                             case 5:
-                                return ui::dialog_open("QUIT", "Do you want to save your objects before you quit? A route that isn't finished isn't saved: "
-                                                       "MY EVENTS keeps the objects, and Edit Event there draws the route later.",
-                                                       {"SAVE AND QUIT", "QUIT WITHOUT SAVING", "CANCEL"}, [](int y) {
+                                // L10N(max=24): a choice in ROUTE OPTIONS and its dialog's title, in capitals
+                                return ui::dialog_open(FH2_TR(g_api, g_mod, "route.options.quit", "QUIT"),
+                                                       // L10N(max=200): the QUIT dialog's message; MY EVENTS and Edit Event are EventLab's menu and its choice
+                                                       FH2_TR(g_api, g_mod, "route.quit.message",
+                                                              "Do you want to save your objects before you quit? A route that isn't finished isn't saved: "
+                                                              "MY EVENTS keeps the objects, and Edit Event there draws the route later."),
+                                                       // L10N(max=24): a choice in the QUIT dialog, in capitals
+                                                       {FH2_TR(g_api, g_mod, "route.quit.save", "SAVE AND QUIT"),
+                                                        // L10N(max=24): a choice in the QUIT dialog, in capitals
+                                                        FH2_TR(g_api, g_mod, "route.quit.discard", "QUIT WITHOUT SAVING"),
+                                                        // L10N(max=24): a choice in the QUIT dialog, in capitals
+                                                        FH2_TR(g_api, g_mod, "route.quit.cancel", "CANCEL")},
+                                                       [](int y) {
                                                            if (y == 0) quit_saving();
                                                            else if (y == 1) discard();
                                                        });
@@ -518,7 +565,16 @@ void route_options() {
 }
 
 void completed_dialog() {
-    ui::dialog_open("ROUTE CREATION COMPLETE", "What would you like to do next?", {"CREATE EVENT WITH THIS ROUTE", "EDIT ROUTE", "QUIT"},
+    // L10N(max=28): a dialog's title once the finish line's placed and the route named, in capitals
+    ui::dialog_open(FH2_TR(g_api, g_mod, "route.complete.title", "ROUTE CREATION COMPLETE"),
+                    // L10N(max=200): the ROUTE CREATION COMPLETE dialog's message
+                    FH2_TR(g_api, g_mod, "route.complete.message", "What would you like to do next?"),
+                    // L10N(max=32): a choice in ROUTE CREATION COMPLETE, in capitals (opens the event page); keep it as short as you can
+                    {FH2_TR(g_api, g_mod, "route.complete.createEvent", "CREATE EVENT WITH THIS ROUTE"),
+                     // L10N(max=24): a choice in ROUTE CREATION COMPLETE, in capitals
+                     FH2_TR(g_api, g_mod, "route.complete.edit", "EDIT ROUTE"),
+                     // L10N(max=24): a choice in ROUTE CREATION COMPLETE, in capitals
+                     FH2_TR(g_api, g_mod, "route.options.quit", "QUIT")},
                     [](int c) {
                         if (c == 0) open_event();
                         else if (c == 1) reopen();
@@ -528,19 +584,81 @@ void completed_dialog() {
 }
 
 // ---- the event page --------------------------------------------------------------------------------------------
-const char* const kEvDesc[ui::kEvRows] = {
-    "Change the name of your Event.",
-    "Add a description of your Event.",
-    "Drive your route again.",
-    "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it.",
-    "Take a photo for your Event's flyer: MY EVENTS shows it.",
-    "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish.",
-    "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share.",
-};
+// the rows' labels (as ui::kEvLabels, here in the game's language)
+const char* ev_label(int row) {
+    switch (row) {
+        // L10N(max=24): the event page's row (renames the event), in capitals; also the name keyboard's title
+        case 0: return FH2_TR(g_api, g_mod, "event.Name.label", "EDIT NAME");
+        // L10N(max=24): the event page's row, in capitals; also the description keyboard's title
+        case 1: return FH2_TR(g_api, g_mod, "event.Description.label", "DESCRIPTION");
+        // L10N(max=24): the event page's row (draws the event's route), in capitals; also its dialog's title
+        case 2: return FH2_TR(g_api, g_mod, "event.Route.label", "CREATE/CHOOSE ROUTE");
+        // L10N(max=24): the event page's row (the event's objects in Blueprint Builder), in capitals
+        case 3: return FH2_TR(g_api, g_mod, "event.Blueprint.label", "EDIT BLUEPRINT");
+        // L10N(max=24): the event page's row (takes the event's flyer photo), in capitals
+        case 4: return FH2_TR(g_api, g_mod, "event.Flyer.label", "CUSTOM FLYER");
+        // L10N(max=24): the event page's row (drives the event as a race), in capitals; also its dialog's title
+        case 5: return FH2_TR(g_api, g_mod, "event.TestDrive.label", "TEST DRIVE");
+        // L10N(max=24): the event page's row, in capitals; also its dialog's title
+        case 6: return FH2_TR(g_api, g_mod, "event.Publish.label", "PUBLISH");
+    }
+    return "";
+}
+// the rows' descriptions, under the page
+const char* ev_desc(int row) {
+    switch (row) {
+        // L10N(max=300): the EDIT NAME row's description on the event page
+        case 0: return FH2_TR(g_api, g_mod, "event.Name.description", "Change the name of your Event.");
+        // L10N(max=300): the DESCRIPTION row's description on the event page
+        case 1: return FH2_TR(g_api, g_mod, "event.Description.description", "Add a description of your Event.");
+        // L10N(max=300): the CREATE/CHOOSE ROUTE row's description on the event page
+        case 2: return FH2_TR(g_api, g_mod, "event.Route.description", "Drive your route again.");
+        case 3:
+            // L10N(max=300): the EDIT BLUEPRINT row's description on the event page
+            return FH2_TR(g_api, g_mod, "event.Blueprint.description",
+                          "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it.");
+        // L10N(max=300): the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
+        case 4: return FH2_TR(g_api, g_mod, "event.Flyer.description", "Take a photo for your Event's flyer: MY EVENTS shows it.");
+        case 5:
+            // L10N(max=300): the TEST DRIVE row's description on the event page
+            return FH2_TR(g_api, g_mod, "event.TestDrive.description",
+                          "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish.");
+        // L10N(max=300): the PUBLISH row's description on the event page; keep the folder name as it is
+        case 6: return FH2_TR(g_api, g_mod, "event.Publish.description", "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share.");
+    }
+    return "";
+}
 void open_event() {
     set_mode(Mode::Event);
     g_ev_row = 0;
     logf("route: the event page");
+}
+
+// SHARE (from PUBLISH's box): the event on the community server (community.cpp), test driven first
+void share_event() {
+            if (!g_r.tested)
+                return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"),
+                                       // L10N(max=200): the SHARE dialog's message before a test drive's been completed
+                                       FH2_TR(g_api, g_mod, "event.Share.untested", "Complete a test drive of your Event before you share it."),
+                                       {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
+            if (const std::string why = community_can_share(); !why.empty())
+                return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"), why, {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
+            return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"),
+                                   // L10N(max=200): the SHARE dialog's message
+                                   FH2_TR(g_api, g_mod, "event.Share.confirm", "Share your Event? Everyone on the community server can download and drive it."),
+                                   {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"), FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
+                                   [](int y) {
+                                       if (y != 0) return;
+                                       save_now("share");
+                                       std::string name;
+                                       {
+                                           std::scoped_lock lk{g_layout_mu};
+                                           name = g_layout_name;
+                                       }
+                                       community_share("event", name);
+                                       // L10N(max=90): a note at the bottom of the screen while SHARE uploads the event
+                                       ui::toast(FH2_TR(g_api, g_mod, "event.Share.sending", "Sharing your Event..."));
+                                   });
 }
 
 void publish() {
@@ -557,11 +675,20 @@ void publish() {
     CopyFileA((from + "\\" + name + ".swatchbin").c_str(), (to + "\\" + name + ".swatchbin").c_str(), FALSE);
     logf("route: %s published%s", name.c_str(), ok ? "" : " (couldn't copy its file)");
     if (ok)
-        ui::dialog_open("EVENT PUBLISHED",
-                        "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder.",
-                        {"OK"}, [](int) {}, false);
+        // L10N(max=28): a dialog's title after PUBLISH, in capitals
+        ui::dialog_open(FH2_TR(g_api, g_mod, "event.published.title", "EVENT PUBLISHED"),
+                        // L10N(max=200): the EVENT PUBLISHED dialog's message; keep the folder and file names (.json, .swatchbin, layouts) as they are
+                        FH2_TR(g_api, g_mod, "event.published.message",
+                               "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder."),
+                        // L10N(max=24): a dialog's only choice, in capitals
+                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
     else
-        ui::dialog_open("COULDN'T PUBLISH", "The Event's file couldn't be copied to fh2-mods\\EventLab\\published.", {"OK"}, [](int) {}, false);
+        // L10N(max=28): a dialog's title when PUBLISH fails, in capitals
+        ui::dialog_open(FH2_TR(g_api, g_mod, "event.publishFailed.title", "COULDN'T PUBLISH"),
+                        // L10N(max=200): the COULDN'T PUBLISH dialog's message; keep the folder name as it is
+                        FH2_TR(g_api, g_mod, "event.publishFailed.message", "The Event's file couldn't be copied to fh2-mods\\EventLab\\published."),
+                        // L10N(max=24): a dialog's only choice, in capitals
+                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
 }
 
 std::string layout_file() {
@@ -571,18 +698,36 @@ std::string layout_file() {
 
 void event_action(int row) {
     switch (row) {
-        case 0: return ask(Ask::EventName, "EDIT NAME", "The game's race shows this name.", g_r.title);
-        case 1: return ask(Ask::Description, "DESCRIPTION", "What your Event is about.", g_r.description);
+        case 0:
+            return ask(Ask::EventName, ev_label(0),
+                       // L10N(max=200): the on-screen keyboard's description when renaming the event (EDIT NAME)
+                       FH2_TR(g_api, g_mod, "event.Name.keyboard", "The game's race shows this name."), g_r.title);
+        case 1:
+            return ask(Ask::Description, ev_label(1),
+                       // L10N(max=200): the on-screen keyboard's description when typing the event's description
+                       FH2_TR(g_api, g_mod, "event.Description.keyboard", "What your Event is about."), g_r.description);
         case 2:
             if (g_r.type == kRouteNone || g_r.gates.empty())
-                return ui::dialog_open("CREATE/CHOOSE ROUTE", "Create your route? Drive to where it starts and place its start line.", {"YES", "NO"},
+                return ui::dialog_open(ev_label(2),
+                                       // L10N(max=200): the CREATE/CHOOSE ROUTE dialog's message on an event with no route yet
+                                       FH2_TR(g_api, g_mod, "event.Route.create", "Create your route? Drive to where it starts and place its start line."),
+                                       // L10N(max=24): a dialog's choice, in capitals
+                                       {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"),
+                                        // L10N(max=24): a dialog's choice, in capitals
+                                        FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
                                        [](int y) {
                                            if (y == 0) env_restore(), start_free();
                                        });
-            return ui::dialog_open("CREATE/CHOOSE ROUTE",
-                                   "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it "
-                                   "started: place the new start line with X.",
-                                   {"YES", "NO"}, [](int y) {
+            return ui::dialog_open(ev_label(2),
+                                   // L10N(max=200): the CREATE/CHOOSE ROUTE dialog's message on an event with a route; X is the pad's X button
+                                   FH2_TR(g_api, g_mod, "event.Route.recreate",
+                                          "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it "
+                                          "started: place the new start line with X."),
+                                   // L10N(max=24): a dialog's choice, in capitals
+                                   {FH2_TR(g_api, g_mod, "route.choice.yes", "YES"),
+                                    // L10N(max=24): a dialog's choice, in capitals
+                                    FH2_TR(g_api, g_mod, "route.choice.no", "NO")},
+                                   [](int y) {
                                        if (y == 0) env_restore(), g_redraw_free = true, g_redraw_at = GetTickCount() + kDialogGone;
                                    });
         case 3: {   // the Blueprint Builder on the event's objects, taken there first (the game's fast travel, as CREATE/CHOOSE
@@ -615,10 +760,18 @@ void event_action(int row) {
             return editor_take_photo(layout_file());   // PHOTO; the event page comes back after it
         case 5: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
             if (g_r.type == kRouteNone)
-                return ui::dialog_open("TEST DRIVE", "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).", {"OK"}, [](int) {}, false);
+                return ui::dialog_open(ev_label(5),
+                                       // L10N(max=200): the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
+                                       FH2_TR(g_api, g_mod, "event.TestDrive.noRoute", "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."),
+                                       // L10N(max=24): a dialog's only choice, in capitals
+                                       {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             if (!gamerace_available())
-                return ui::dialog_open("TEST DRIVE", "The test drive is the game's own race, which needs Extra Options with its Show All Events on.", {"OK"},
-                                       [](int) {}, false);
+                return ui::dialog_open(ev_label(5),
+                                       // L10N(max=200): the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+                                       FH2_TR(g_api, g_mod, "event.TestDrive.needsExtraOptions",
+                                              "The test drive is the game's own race, which needs Extra Options with its Show All Events on."),
+                                       // L10N(max=24): a dialog's only choice, in capitals
+                                       {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             save_now("test drive");
             stop("test drive", true);
             g_testing = true;
@@ -627,10 +780,27 @@ void event_action(int row) {
             return;
         }
         case 6:
-            if (!g_r.tested) return ui::dialog_open("PUBLISH", "Complete a test drive of your Event before you publish it.", {"OK"}, [](int) {}, false);
-            return ui::dialog_open("PUBLISH", "Are you sure you want to publish your Event?", {"YES", "NO"}, [](int y) {
-                if (y == 0) publish();
-            });
+            if (!g_r.tested)
+                return ui::dialog_open(ev_label(6),
+                                       // L10N(max=200): the PUBLISH dialog's message before a test drive's been completed
+                                       FH2_TR(g_api, g_mod, "event.Publish.untested", "Complete a test drive of your Event before you publish it."),
+                                       // L10N(max=24): a dialog's only choice, in capitals
+                                       {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
+            // PUBLISH (the published folder) or SHARE (the community server, community.cpp): one row's box (an 8th row took
+            // the HUD canvas over its 1024 bindings)
+            return ui::dialog_open(ev_label(6),
+                                   // L10N(max=200): the PUBLISH dialog's message; PUBLISH and SHARE are its choices, CommunityGarage a mod's name
+                                   FH2_TR(g_api, g_mod, "event.Publish.choose2", "PUBLISH puts your Event in fh2-mods\\EventLab\\published. SHARE puts it in COMMUNITY EVENTS for every EventLab player (sharing needs the CommunityGarage mod)."),
+                                   // L10N(max=24): a dialog's choice, in capitals
+                                   {FH2_TR(g_api, g_mod, "event.Publish.label", "PUBLISH"),
+                                    // L10N(max=24): the PUBLISH dialog's choice that uploads the event to the community server, in capitals
+                                    FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"),
+                                    // L10N(max=24): a dialog's choice, in capitals
+                                    FH2_TR(g_api, g_mod, "route.choice.cancel", "CANCEL")},
+                                   [](int y) {
+                                       if (y == 0) publish();
+                                       else if (y == 1) share_event();
+                                   });
     }
 }
 
@@ -646,24 +816,51 @@ void event_frame(uint16_t press) {
         save_now("event page");
         return stop("event page closed");
     }
-    const std::string vals[ui::kEvRows] = {g_r.title.empty() ? default_title(g_r.type) : g_r.title,
-                                           g_r.description.empty() ? "No description" : g_r.description,
-                                           g_r.type == kRouteNone ? std::string("No route yet")
-                                                                  : std::string(g_r.type == kRouteCircuit ? "Circuit, " : "Sprint, ") + km_text(g_r.length),
-                                           std::to_string(layout_prop_count()) + " objects",
-                                           "Photo",
-                                           g_r.tested ? "Completed" : "Not driven yet",
-                                           g_r.published ? "Published" : g_r.tested ? "Ready" : "Locked"};
-    for (int i = 0; i < ui::kEvRows; ++i) ui::set_t(ui::tEvVal0 + i, vals[i]), ui::set_t(ui::tEvLab0 + i, ui::kEvLabels[i]);
-    ui::set_t(ui::tEvDesc, kEvDesc[g_ev_row]);
+    const int64_t props = static_cast<int64_t>(layout_prop_count());
+    const std::string vals[ui::kEvRows] = {
+        g_r.title.empty() ? default_title(g_r.type) : g_r.title,
+        // L10N(max=30): the DESCRIPTION row's value on the event page when there's none
+        g_r.description.empty() ? std::string(FH2_TR(g_api, g_mod, "event.Description.value.none", "No description")) : g_r.description,
+        g_r.type == kRouteNone
+            // L10N(max=30): the CREATE/CHOOSE ROUTE row's value on the event page when the event has no route
+            ? std::string(FH2_TR(g_api, g_mod, "event.Route.value.none", "No route yet"))
+            : g_r.type == kRouteCircuit
+                  // L10N(max=30): the CREATE/CHOOSE ROUTE row's value for a circuit (laps); {length} is its length, as 1.2 KM
+                  ? fh2_fill(FH2_TR(g_api, g_mod, "event.Route.value.circuit", "Circuit, {length}"), {{"length", km_text(g_r.length)}})
+                  // L10N(max=30): the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
+                  : fh2_fill(FH2_TR(g_api, g_mod, "event.Route.value.sprint", "Sprint, {length}"), {{"length", km_text(g_r.length)}}),
+        // L10N(max=30): the EDIT BLUEPRINT row's value on the event page: how many objects the event has
+        fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "event.Blueprint.value", "{n} object", "{n} objects", props), {{"n", std::to_string(props)}}),
+        // L10N(max=30): the CUSTOM FLYER row's value on the event page
+        FH2_TR(g_api, g_mod, "event.Flyer.value", "Photo"),
+        // L10N(max=30): the TEST DRIVE row's value: a test drive's been completed / not yet
+        g_r.tested ? FH2_TR(g_api, g_mod, "event.TestDrive.value.done", "Completed")
+                   // L10N(max=30): the TEST DRIVE row's value: no test drive completed yet
+                   : FH2_TR(g_api, g_mod, "event.TestDrive.value.notYet", "Not driven yet"),
+        // L10N(max=30): the PUBLISH row's value once published
+        g_r.published ? FH2_TR(g_api, g_mod, "event.Publish.value.published", "Published")
+        // L10N(max=30): the PUBLISH row's value: test driven, can be published
+        : g_r.tested ? FH2_TR(g_api, g_mod, "event.Publish.value.ready", "Ready")
+                     // L10N(max=30): the PUBLISH row's value: can't be published before a test drive
+                     : FH2_TR(g_api, g_mod, "event.Publish.value.locked", "Locked")};
+    for (int i = 0; i < ui::kEvRows; ++i) ui::set_t(ui::ev_val_t(i), vals[i]), ui::set_t(ui::ev_lab_t(i), ev_label(i));
+    if (const std::string n = community_take_note(); !n.empty()) ui::toast(n);   // SHARE's outcome
+    ui::set_t(ui::tEvDesc, ev_desc(g_ev_row));
     ui::rows_focus(ui::kGroupEv, g_ev_row);
     ui::set_n(ui::nEvTick, g_r.tested ? 1.f : 0.f);
     ui::set_n(ui::nEvLock, g_r.tested ? 0.f : 1.f);
     ui::set_n(ui::nEvPub, g_r.published ? 1.f : 0.f);
-    ui::set_t(ui::tFlyBy, upper(creator_name()) + " PRESENTS");
+    // L10N(max=40): the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
+    ui::set_t(ui::tFlyBy, fh2_fill(FH2_TR(g_api, g_mod, "event.flyer.presents", "{name} PRESENTS"), {{"name", upper(creator_name())}}));
     ui::set_t(ui::tFlyName, g_r.title.empty() ? default_title(g_r.type) : g_r.title);
-    ui::set_t(ui::tFlyInfo, g_r.type == kRouteNone ? std::string("NO ROUTE YET")
-                                                   : std::string(g_r.type == kRouteCircuit ? "CIRCUIT  " : "SPRINT  ") + km_text(g_r.length));
+    ui::set_t(ui::tFlyInfo, g_r.type == kRouteNone
+                                // L10N(max=30): the event page's flyer when the event has no route, in capitals
+                                ? std::string(FH2_TR(g_api, g_mod, "event.flyer.noRoute", "NO ROUTE YET"))
+                                : g_r.type == kRouteCircuit
+                                      // L10N(max=30): the event page's flyer for a circuit, in capitals; {length} is its length, as 1.2 KM
+                                      ? fh2_fill(FH2_TR(g_api, g_mod, "event.flyer.circuit", "CIRCUIT  {length}"), {{"length", km_text(g_r.length)}})
+                                      // L10N(max=30): the event page's flyer for a sprint, in capitals; {length} is its length, as 1.2 KM
+                                      : fh2_fill(FH2_TR(g_api, g_mod, "event.flyer.sprint", "SPRINT  {length}"), {{"length", km_text(g_r.length)}}));
     ui::set_t(ui::tFlyDesc, g_r.description);
     ui::set_n(ui::nEvent, 1);
     ui::set_b(ui::bPage, true);
@@ -712,8 +909,10 @@ void measure_road(const Gate& g, float* left, float* right) {
 void save_screen() {
     ui::set_n(ui::nSave, 1);
     ui::set_b(ui::bPage, true);
-    ui::set_t(ui::tSaveName, g_r.title.empty() ? "NEW FILE" : g_r.title);
-    ui::set_t(ui::tSaveLen, "ROUTE LENGTH  " + km_text(g_len));
+    // L10N(max=30): the route's save screen (after the finish line), its name before it has one, in capitals
+    ui::set_t(ui::tSaveName, g_r.title.empty() ? std::string(FH2_TR(g_api, g_mod, "route.save.newFile", "NEW FILE")) : g_r.title);
+    // L10N(max=30): the route's save screen, in capitals; {length} is the route's length, as 1.2 KM
+    ui::set_t(ui::tSaveLen, fh2_fill(FH2_TR(g_api, g_mod, "route.save.length", "ROUTE LENGTH  {length}"), {{"length", km_text(g_len)}}));
     std::vector<float> gxz;
     for (const Gate& gt : g_r.gates) gxz.push_back(gt.pos[0]), gxz.push_back(gt.pos[2]);
     ui::outline(g_r.line, gxz);
@@ -725,9 +924,9 @@ void drive_hud() {
     const size_t cps = g_r.gates.empty() ? 0 : g_r.gates.size() - 1;
     ui::set_n(ui::nRoute, 1);
     ui::set_n(ui::nRouteBar, std::min(1.f, g_len / kMaxLength));
-    char len[48];
-    std::snprintf(len, sizeof len, "%.1f/%.1f km", g_len / 1000.f, kMaxLength / 1000.f);
-    ui::set_t(ui::tRouteLen, len);
+    // L10N(max=20): route mode's HUD, the route's length so far out of the most it can be; {km} and {max} are kilometres, one decimal
+    ui::set_t(ui::tRouteLen, fh2_fill(FH2_TR(g_api, g_mod, "route.hud.length", "{km}/{max} km"),
+                                      {{"km", fh2_number(g_api, g_len / 1000.f, 1)}, {"max", fh2_number(g_api, kMaxLength / 1000.f, 1)}}));
     ui::set_t(ui::tRouteCps, std::to_string(cps) + "/" + std::to_string(kMaxCheckpoints));
 }
 
@@ -789,7 +988,10 @@ void frame(void*) {
         g_rename_until = 0;
         if (static_cast<int32_t>(until - now) > 0 && take_saved()) {
             set_mode(Mode::Event);   // held, with only the keyboard over it
-            ask(Ask::Rename, "NAME YOUR RACE", "The game's race shows this name. Enter saves it; Esc keeps the one it had.", g_r.title);
+            // L10N(max=28): the on-screen keyboard's title for MY EVENTS' Rename race, in capitals
+            ask(Ask::Rename, FH2_TR(g_api, g_mod, "route.rename.title", "NAME YOUR RACE"),
+                // L10N(max=200): the on-screen keyboard's description for Rename race; Enter and Esc are keyboard keys
+                FH2_TR(g_api, g_mod, "route.rename.description", "The game's race shows this name. Enter saves it; Esc keeps the one it had."), g_r.title);
         }
     }
     if (g_mode == Mode::Off) return;
@@ -872,7 +1074,10 @@ void frame(void*) {
                             logf("route: crossed the start line: a circuit");
                             finish(kRouteCircuit, pos, fwd);
                         } else {
-                            ui::toast("Place a checkpoint (X) before you come back to the start line: a circuit needs one", 5000);
+                            // L10N(max=90): a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
+                            ui::toast(FH2_TR(g_api, g_mod, "route.toast.circuitNeedsCheckpoint",
+                                             "Place a checkpoint (X) before you come back to the start line: a circuit needs one"),
+                                      5000);
                             logf("route: crossed the start line with no checkpoint: not a circuit yet");
                         }
                     }
@@ -883,7 +1088,8 @@ void frame(void*) {
             if (g_mode != Mode::Drive) break;
             if (press & kX) {
                 if (!g_r.gates.empty() && g_r.gates.size() - 1 >= kMaxCheckpoints) {
-                    ui::toast("That's the most checkpoints a route can have");
+                    // L10N(max=90): a message at the bottom of the screen when there's no room for another checkpoint
+                    ui::toast(FH2_TR(g_api, g_mod, "route.toast.maxCheckpoints", "That's the most checkpoints a route can have"));
                 } else {
                     g_pend = gate_at_car(pos, fwd);
                     measure_road(g_pend, &g_road_l, &g_road_r);
@@ -948,7 +1154,10 @@ void frame(void*) {
         case Mode::Save: {
             if (static_cast<int32_t>(now - g_save_at) < 0) break;   // the finish's picture first
             if (press & kA) {
-                ask(Ask::RouteName, "NAME YOUR ROUTE", "Your Event's name: the game's race shows it.", g_r.title);
+                // L10N(max=28): the on-screen keyboard's title after the finish line, in capitals
+                ask(Ask::RouteName, FH2_TR(g_api, g_mod, "route.name.title", "NAME YOUR ROUTE"),
+                    // L10N(max=200): the on-screen keyboard's description after the finish line
+                    FH2_TR(g_api, g_mod, "route.name.description", "Your Event's name: the game's race shows it."), g_r.title);
                 break;
             }
             if (press & kB) {
@@ -988,7 +1197,7 @@ void route_init() {
         l.on_press = [](void*, const char*, uint32_t) {};   // EventLab reads the controller itself
         return g_pad->add_layer(g_mod, &l) != 0;
     };
-    g_pad_latch = add("Route", kDriveButtons) && add("RouteMenu", kMenuButtons) && add("Editor", kEditorButtons) && add("Race", kRaceButtons);
+    g_pad_latch = add("Route", kDriveButtons) && add("RouteMenu", kMenuButtons) && add("Editor", kEditorButtons);
     if (!g_pad_latch) logf("route: the pad layers weren't taken (see above); their buttons also reach the game");
 }
 
@@ -1001,7 +1210,7 @@ void route_input_tick(bool driving, bool editor_has_input) {
         DWORD at;
         bool was;
     };
-    static Latch drive{"Route", 0, false}, menu{"RouteMenu", 0, false}, editor{"Editor", 0, false}, race{"Race", 0, false};
+    static Latch drive{"Route", 0, false}, menu{"RouteMenu", 0, false}, editor{"Editor", 0, false};
     const DWORD now = GetTickCount();
     auto set = [&](Latch& l, bool open) {
         if (open == l.was && (!open || now - l.at < 500)) return;
@@ -1015,7 +1224,6 @@ void route_input_tick(bool driving, bool editor_has_input) {
     set(drive, ours && m == Mode::Drive && !in_menu);
     set(menu, in_menu);
     set(editor, editor_has_input);
-    set(race, race_is_on() && driving && !editor_is_on());
 }
 
 // Testing: what the platform reads from the controller for a few seconds (fh2mod EventLab padprobe).
@@ -1036,14 +1244,6 @@ void route_pad_probe() {
     }, nullptr, 0, nullptr);
 }
 
-// A race's buttons (its d-pad), newly pressed since the last call (the world update).
-uint32_t route_take_presses() {
-    static uint16_t was = 0;
-    const uint16_t pad  = read_pad().buttons;
-    const uint32_t out  = (pad & ~was) & kRaceButtons;
-    was = pad;
-    return out;
-}
 bool route_crossed(const Gate& g, const float a[3], const float b[3]) { return crossed(g, a, b); }
 
 void route_rename_when_driving() { g_rename_until = GetTickCount() + 5 * 60 * 1000; }

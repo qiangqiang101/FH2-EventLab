@@ -42,6 +42,27 @@ std::string num(double v) {
     return b;
 }
 
+// A fixed text for an attribute in the markup: &, <, > and quotes escaped, and a leading { kept from being read as a
+// binding ("{}" first, as XAML has it). For translated words, which may have any of them.
+std::string xml(const char* s) {
+    std::string out = s && *s == '{' ? "{}" : "";
+    for (; s && *s; ++s) switch (*s) {
+        case '&': out += "&amp;"; break;
+        case '<': out += "&lt;"; break;
+        case '>': out += "&gt;"; break;
+        case '"': out += "&quot;"; break;
+        case '\'': out += "&apos;"; break;
+        default: out += *s;
+        }
+    return out;
+}
+// Its letters (UTF-8's code points), for measuring.
+size_t letters(const char* s) {
+    size_t n = 0;
+    for (; s && *s; ++s) n += (static_cast<unsigned char>(*s) & 0xC0) != 0x80;
+    return n;
+}
+
 // A text: style, colour, its text (a binding or a fixed string) and anything else.
 std::string text(const char* style, const char* color, const std::string& txt, const std::string& extra = "") {
     return std::string("<local:FZTextBlock Style=\"{StaticResource ") + style + "}\" Color=\"" + color + "\" Text=\"" + txt + "\" " + extra + " />";
@@ -100,39 +121,103 @@ constexpr const char* kStrip  = "#B2101418";   // the HUD's dark glass
 struct Item {
     int id;
     const char* buttons[2];
-    const char* words;
 };
 const Item kItems[kHelpItems] = {
-    {hPlace, {"A", nullptr}, "Place Object"},
-    {hStartLine, {"X", nullptr}, "Place Start Line"},
-    {hBack, {"B", nullptr}, "Back"},
-    {hLibrary, {"Start", nullptr}, "Blueprint Builder Library"},
-    {hMoreOptions, {"Back", nullptr}, "More Options"},
-    {hSelectionMode, {"R3", nullptr}, "Selection Mode"},
-    {hCreationMode, {"R3", nullptr}, "Creation Mode"},
-    {hExit, {"B", nullptr}, "Exit Blueprint Builder"},
-    {hEdit, {"A", nullptr}, "Edit Object"},
-    {hDelete, {"X", nullptr}, "Delete Object"},
-    {hClone, {"Y", nullptr}, "Clone Object"},
-    {hAdd, {"A", nullptr}, "Add to Selection"},
-    {hSphere, {"A", nullptr}, "Hold for Sphere Selection"},
-    {hRemove, {"X", nullptr}, "Remove from Selection"},
-    {hSavePrefab, {"Y", nullptr}, "Save as Prefab"},
-    {hHeight, {"LTrigger", "RTrigger"}, "Height"},
-    {hRotate, {"DPadHorizontal", nullptr}, "Rotate"},
-    {hPitch, {"DPadVertical", nullptr}, "Pitch"},
-    {hRoll, {"LBumper", "RBumper"}, "Roll"},
-    {hReset, {"R3", nullptr}, "Reset Object"},
-    {hSelect, {"A", nullptr}, "Select"},
-    {hConfirm, {"A", nullptr}, "Confirm"},
-    {hCancel, {"B", nullptr}, "Cancel"},
-    {hCheckpoint, {"X", nullptr}, "Place Checkpoint"},
-    {hRewind, {"Y", nullptr}, "Rewind"},
-    {hBuilder, {"Back", nullptr}, "Blueprint Builder"},
-    {hRouteOptions, {"Start", nullptr}, "Route Options"},
-    {hMoveGate, {"LThumbLeftRight", nullptr}, "Move Checkpoint"},
-    {hGateWidth, {"LTrigger", "RTrigger"}, "Narrow / Widen"},
+    {hPlace, {"A", nullptr}},
+    {hStartLine, {"X", nullptr}},
+    {hBack, {"B", nullptr}},
+    {hLibrary, {"Start", nullptr}},
+    {hMoreOptions, {"Back", nullptr}},
+    {hSelectionMode, {"R3", nullptr}},
+    {hCreationMode, {"R3", nullptr}},
+    {hExit, {"B", nullptr}},
+    {hEdit, {"A", nullptr}},
+    {hDelete, {"X", nullptr}},
+    {hClone, {"Y", nullptr}},
+    {hAdd, {"A", nullptr}},
+    {hSphere, {"A", nullptr}},
+    {hRemove, {"X", nullptr}},
+    {hSavePrefab, {"Y", nullptr}},
+    {hHeight, {"LTrigger", "RTrigger"}},
+    {hRotate, {"DPadHorizontal", nullptr}},
+    {hPitch, {"DPadVertical", nullptr}},
+    {hRoll, {"LBumper", "RBumper"}},
+    {hReset, {"R3", nullptr}},
+    {hSelect, {"A", nullptr}},
+    {hConfirm, {"A", nullptr}},
+    {hCancel, {"B", nullptr}},
+    {hCheckpoint, {"X", nullptr}},
+    {hRewind, {"Y", nullptr}},
+    {hBuilder, {"Back", nullptr}},
+    {hRouteOptions, {"Start", nullptr}},
+    {hMoveGate, {"LThumbLeftRight", nullptr}},
+    {hGateWidth, {"LTrigger", "RTrigger"}},
 };
+
+// An item's words, in the game's language (looked up when used: the table above is made before the platform is there).
+const char* item_words(int id) {
+    switch (id) {
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hPlace: return FH2_TR(g_api, g_mod, "help.PlaceObject", "Place Object");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hStartLine: return FH2_TR(g_api, g_mod, "help.PlaceStartLine", "Place Start Line");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hBack: return FH2_TR(g_api, g_mod, "help.Back", "Back");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hLibrary: return FH2_TR(g_api, g_mod, "help.BlueprintBuilderLibrary", "Blueprint Builder Library");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hMoreOptions: return FH2_TR(g_api, g_mod, "help.MoreOptions", "More Options");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hSelectionMode: return FH2_TR(g_api, g_mod, "help.SelectionMode", "Selection Mode");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hCreationMode: return FH2_TR(g_api, g_mod, "help.CreationMode", "Creation Mode");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hExit: return FH2_TR(g_api, g_mod, "help.ExitBlueprintBuilder", "Exit Blueprint Builder");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hEdit: return FH2_TR(g_api, g_mod, "help.EditObject", "Edit Object");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hDelete: return FH2_TR(g_api, g_mod, "help.DeleteObject", "Delete Object");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hClone: return FH2_TR(g_api, g_mod, "help.CloneObject", "Clone Object");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hAdd: return FH2_TR(g_api, g_mod, "help.AddToSelection", "Add to Selection");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hSphere: return FH2_TR(g_api, g_mod, "help.HoldForSphereSelection", "Hold for Sphere Selection");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hRemove: return FH2_TR(g_api, g_mod, "help.RemoveFromSelection", "Remove from Selection");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hSavePrefab: return FH2_TR(g_api, g_mod, "help.SaveAsPrefab", "Save as Prefab");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hHeight: return FH2_TR(g_api, g_mod, "help.Height", "Height");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hRotate: return FH2_TR(g_api, g_mod, "help.Rotate", "Rotate");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hPitch: return FH2_TR(g_api, g_mod, "help.Pitch", "Pitch");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hRoll: return FH2_TR(g_api, g_mod, "help.Roll", "Roll");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hReset: return FH2_TR(g_api, g_mod, "help.ResetObject", "Reset Object");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hSelect: return FH2_TR(g_api, g_mod, "help.Select", "Select");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hConfirm: return FH2_TR(g_api, g_mod, "help.Confirm", "Confirm");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hCancel: return FH2_TR(g_api, g_mod, "help.Cancel", "Cancel");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hCheckpoint: return FH2_TR(g_api, g_mod, "help.PlaceCheckpoint", "Place Checkpoint");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hRewind: return FH2_TR(g_api, g_mod, "help.Rewind", "Rewind");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hBuilder: return FH2_TR(g_api, g_mod, "help.BlueprintBuilder", "Blueprint Builder");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hRouteOptions: return FH2_TR(g_api, g_mod, "help.RouteOptions", "Route Options");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hMoveGate: return FH2_TR(g_api, g_mod, "help.MoveCheckpoint", "Move Checkpoint");
+    // L10N(max=26): a button's words in the help bar along the bottom of the editor's screens
+    case hGateWidth: return FH2_TR(g_api, g_mod, "help.NarrowWiden", "Narrow / Widen");
+    default: return "";
+    }
+}
 
 std::string help_bar() {
     std::string x = "<ContentControl Style=\"{StaticResource A_Style_ButtonBar}\" Opacity=\"" + N(nHelp) +
@@ -144,7 +229,7 @@ std::string help_bar() {
         if (it.buttons[1])   // two pictures, one description: the first alone, the second with the words
             x += std::string("<local:ControllerButtonControl Button=\"") + it.buttons[0] + "\" Visibility=\"" + V(it.id) + "\" />";
         x += std::string("<local:ControllerButtonControl Button=\"") + (it.buttons[1] ? it.buttons[1] : it.buttons[0]) + "\" Description=\"" +
-             it.words + "\" Visibility=\"" + V(it.id) + "\" />";
+             xml(item_words(it.id)) + "\" Visibility=\"" + V(it.id) + "\" />";
     }
     return x + "</local:ControllerButtonPanel></ContentControl>";
 }
@@ -160,14 +245,16 @@ std::string builder_top() {
          "</Grid></StackPanel>";
     // top right: OBJECTS, its budget, and the props selected
     x += "<StackPanel Canvas.Left=\"1500\" Canvas.Top=\"36\" Width=\"346\">";
-    x += text("A_Style_FZTextBlock_HudLarge", kWhite, "OBJECTS", "HorizontalAlignment=\"Right\"");
+    // L10N(max=20): the Blueprint Builder's HUD, top right: over the bar of how much of the object budget is used
+    x += text("A_Style_FZTextBlock_HudLarge", kWhite, xml(FH2_TR(g_api, g_mod, "hud.Objects", "OBJECTS")), "HorizontalAlignment=\"Right\"");
     x += "<Grid Height=\"32\" Margin=\"0,6,0,0\">" + box(kStrip) + "<local:FZMaterial Color=\"" + kOrange +
          "\" HorizontalAlignment=\"Left\" Width=\"346\" RenderTransformOrigin=\"0,0.5\"><local:FZMaterial.RenderTransform><ScaleTransform ScaleX=\"" +
          N(nObjBar) + "\" ScaleY=\"1\" /></local:FZMaterial.RenderTransform></local:FZMaterial>" +
          text("A_Style_FZTextBlock_HudSmall", kWhite, T(tObjPct), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
          "</Grid>";
     x += "<Grid Height=\"32\" Margin=\"0,4,0,0\">" + box(kStrip) +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, "Props Selected:", "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
+         // L10N(max=20): the Blueprint Builder's HUD, top right: followed by the number of objects selected
+         text("A_Style_FZTextBlock_HudSmall", kWhite, xml(FH2_TR(g_api, g_mod, "hud.PropsSelected", "Props Selected:")), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
          text("A_Style_FZTextBlock_HudSmall", "#FFFFC21A", T(tSel), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
          "</Grid>";
     // the held object's card
@@ -184,7 +271,8 @@ std::string builder_top() {
     // bottom left, over the help bar: (L3) CAMERA MODE, a toggle
     x += "<Grid Canvas.Left=\"74\" Canvas.Top=\"930\" Width=\"330\" Height=\"52\" Opacity=\"" + N(nCamMode) + "\">" + box(kStrip) +
          "<StackPanel Orientation=\"Horizontal\" Margin=\"10,0,0,0\" VerticalAlignment=\"Center\">" + glyph("L3") +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, "CAMERA MODE", "Margin=\"10,0,0,0\" VerticalAlignment=\"Center\"") + "</StackPanel>" +
+         // L10N(max=20): the Blueprint Builder's HUD, bottom left: beside the L3 button and the orbit camera's on/off switch
+         text("A_Style_FZTextBlock_HudSmall", kWhite, xml(FH2_TR(g_api, g_mod, "hud.CameraMode", "CAMERA MODE")), "Margin=\"10,0,0,0\" VerticalAlignment=\"Center\"") + "</StackPanel>" +
          "<Grid Width=\"60\" Height=\"28\" HorizontalAlignment=\"Right\" Margin=\"0,0,14,0\">" + box(kWhite, "Opacity=\"" + N(nNoOrbit) + "\"") +
          box(kOrange, "Opacity=\"" + N(nOrbit) + "\"") +
          "<Ellipse Width=\"20\" Height=\"20\" Fill=\"#FF8A8F94\" HorizontalAlignment=\"Left\" Margin=\"5,0,0,0\" Opacity=\"" + N(nNoOrbit) + "\" />" +
@@ -275,7 +363,14 @@ std::string crosshair() {
 // The tips in the middle: as FH2 ANNA's prompts ("Press LB to activate Cinematic Camera": the HUD's medium text at 40,
 // in its own colour, the button's picture 40 high between the words), not FH5's big capitals.
 std::string tips() {
-    auto tip = [](int n, const char* before, const char* button, const char* after) {
+    // `words`: the sentence with {button} where the button's picture goes (translated whole, then cut there)
+    auto tip = [](int n, const char* words, const char* button) {
+        const std::string w = words;
+        const size_t at     = w.find("{button}");
+        std::string b = at == std::string::npos ? w : w.substr(0, at), a = at == std::string::npos ? "" : w.substr(at + 8);
+        while (!b.empty() && b.back() == ' ') b.pop_back();   // the picture has its own room either side
+        while (!a.empty() && a.front() == ' ') a.erase(0, 1);
+        const std::string before = xml(b.c_str()), after = xml(a.c_str());
         const char* colour = "{StaticResource A_Color_HUD_Text_NoBackground}";
         return "<StackPanel Orientation=\"Horizontal\" HorizontalAlignment=\"Center\" Opacity=\"" + N(n) + "\">" +
                text("A_Style_FZTextBlock_HudMedium", colour, before, "FontSize=\"40\" VerticalAlignment=\"Center\"") +
@@ -283,8 +378,10 @@ std::string tips() {
                text("A_Style_FZTextBlock_HudMedium", colour, after, "FontSize=\"40\" VerticalAlignment=\"Center\"") + "</StackPanel>";
     };
     std::string x = "<Grid Width=\"1920\" Height=\"60\" VerticalAlignment=\"Top\" HorizontalAlignment=\"Left\" Margin=\"0,700,0,0\">";
-    x += tip(nTipLib, "Press", "Start", "to open Blueprint Builder Library");
-    x += tip(nTipClone, "Press", "Y", "to clone highlighted object");
+    // L10N(max=50): a prompt in the middle of the Blueprint Builder's screen; {button} is the Menu button's picture
+    x += tip(nTipLib, FH2_TR(g_api, g_mod, "hud.TipLibrary", "Press {button} to open Blueprint Builder Library"), "Start");
+    // L10N(max=50): a prompt in the middle of the Blueprint Builder's screen; {button} is the Y button's picture
+    x += tip(nTipClone, FH2_TR(g_api, g_mod, "hud.TipClone", "Press {button} to clone highlighted object"), "Y");
     x += "<Grid HorizontalAlignment=\"Center\" Opacity=\"" + N(nTipGate) + "\">" +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tTipGate), "HorizontalAlignment=\"Center\"") + "</Grid>";
     x += "</Grid>";
@@ -418,14 +515,16 @@ std::string list() {
 // The route creator: ROUTE LENGTH (a bar: driven of the most a route may be) and the checkpoints, top right.
 std::string route_top() {
     std::string x = "<StackPanel Canvas.Left=\"1500\" Canvas.Top=\"36\" Width=\"346\" Opacity=\"" + N(nRoute) + "\">";
-    x += text("A_Style_FZTextBlock_HudLarge", kWhite, "ROUTE LENGTH", "HorizontalAlignment=\"Right\"");
+    // L10N(max=20): the route creator's HUD, top right: over the bar of the route's length
+    x += text("A_Style_FZTextBlock_HudLarge", kWhite, xml(FH2_TR(g_api, g_mod, "hud.RouteLength", "ROUTE LENGTH")), "HorizontalAlignment=\"Right\"");
     x += "<Grid Height=\"32\" Margin=\"0,6,0,0\">" + box(kStrip) + "<local:FZMaterial Color=\"" + kOrange +
          "\" HorizontalAlignment=\"Left\" Width=\"346\" RenderTransformOrigin=\"0,0.5\"><local:FZMaterial.RenderTransform><ScaleTransform ScaleX=\"" +
          N(nRouteBar) + "\" ScaleY=\"1\" /></local:FZMaterial.RenderTransform></local:FZMaterial>" +
          text("A_Style_FZTextBlock_HudSmall", kWhite, T(tRouteLen), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
          "</Grid>";
     x += "<Grid Height=\"32\" Margin=\"0,4,0,0\">" + box(kStrip) +
-         text("A_Style_FZTextBlock_HudSmall", kWhite, "Checkpoints:", "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
+         // L10N(max=20): the route creator's HUD, top right: followed by the number of checkpoints
+         text("A_Style_FZTextBlock_HudSmall", kWhite, xml(FH2_TR(g_api, g_mod, "hud.Checkpoints", "Checkpoints:")), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"10,0,0,0\"") +
          text("A_Style_FZTextBlock_HudSmall", "#FFFFC21A", T(tRouteCps), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"") +
          "</Grid>";
     return x + "</StackPanel>";
@@ -458,7 +557,8 @@ std::string outline_xaml() {
 // SAVE ROUTE: the outline big, its name and length under it.
 std::string save_route() {
     std::string x = "<Canvas Opacity=\"" + N(nSave) + "\">";
-    x += text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, "SAVE ROUTE", "Canvas.Left=\"120\" Canvas.Top=\"100\"");
+    // L10N(max=24): the heading of the screen that shows the finished route's outline big, before it's saved
+    x += text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, xml(FH2_TR(g_api, g_mod, "hud.SaveRoute", "SAVE ROUTE")), "Canvas.Left=\"120\" Canvas.Top=\"100\"");
     x += "<Grid Canvas.Left=\"120\" Canvas.Top=\"850\" Width=\"1680\" Height=\"60\">" + box(kPanel) +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tSaveName), "HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"20,0,0,0\"") +
          text("A_Style_FZTextBlock_HudMedium", kWhite, T(tSaveLen), "HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,20,0\"") +
@@ -476,8 +576,8 @@ std::string event_page() {
     const float h = kEvStep - 6;
     for (int i = 0; i < kEvRows; ++i) {
         auto look = [&](const char* c, const char* c2) {
-            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tEvLab0 + i), "Margin=\"20,12,0,0\" VerticalAlignment=\"Top\"") +
-                   text("A_Style_FZTextBlock_Body_Tight", c2, T(tEvVal0 + i), "Margin=\"20,0,60,10\" VerticalAlignment=\"Bottom\"");
+            return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(ev_lab_t(i)), "Margin=\"20,12,0,0\" VerticalAlignment=\"Top\"") +
+                   text("A_Style_FZTextBlock_Body_Tight", c2, T(ev_val_t(i)), "Margin=\"20,0,60,10\" VerticalAlignment=\"Bottom\"");
         };
         x += row(kGroupEv, i, "Height=\"" + num(h) + "\" Margin=\"0,0,0," + num(i == 4 ? 6 + kEvGap : 6) + "\"", look(kDark, "#FF5A6470"),
                  look(kWhite, kWhite));
@@ -492,7 +592,8 @@ std::string event_page() {
     x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 30) +
          "\" Data=\"M 0 12 L 10 22 L 30 0\" Stroke=\"#FF3CB43C\" StrokeThickness=\"6\" Opacity=\"" + N(nEvPub) + "\" />";
     // the middle: ROUTE PREVIEW, the outline goes in its box (outline_at 680, 220, 1/3), the description under it
-    x += text("A_Style_FZTextBlock_HudMedium", kWhite, "ROUTE PREVIEW", "Canvas.Left=\"680\" Canvas.Top=\"176\"");
+    // L10N(max=24): the event page, over the small outline of the event's route
+    x += text("A_Style_FZTextBlock_HudMedium", kWhite, xml(FH2_TR(g_api, g_mod, "hud.RoutePreview", "ROUTE PREVIEW")), "Canvas.Left=\"680\" Canvas.Top=\"176\"");
     x += "<Grid Canvas.Left=\"680\" Canvas.Top=\"460\" Width=\"560\" Height=\"200\">" + box(kPanel) +
          text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tEvDesc), "TextWrapping=\"Wrap\" Margin=\"20\"") + "</Grid>";
     // the flyer
@@ -526,13 +627,13 @@ DWORD g_toast_until = 0;
 std::string photo() {
     const char* fg = "#FFF5F5F5";
     auto divider   = [] { return std::string("<local:FZMaterial Height=\"2\" Color=\"#FF272D33\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_Standard}\" />"); };
-    auto big = [&](const char* label, int t) {
+    auto big = [&](const std::string& label, int t) {
         return std::string("<StackPanel>") +
                text("A_Style_FZTextBlock_AnthemB", fg, label, "FontSize=\"38\" Margin=\"18,14,18,0\" HorizontalAlignment=\"Left\" MaxWidth=\"190\" Stretch=\"Uniform\"") +
                text("A_Style_FZTextBlock_AnthemA", fg, T(t), "FontSize=\"88\" Margin=\"18,-16,18,0\" HorizontalAlignment=\"Left\" MaxWidth=\"250\" Stretch=\"Uniform\"") +
                "</StackPanel>";
     };
-    auto small = [&](const char* label, int t) {
+    auto small = [&](const std::string& label, int t) {
         return std::string("<Grid Height=\"64\">") +
                text("A_Style_FZTextBlock_AnthemB", fg, label,
                     "FontSize=\"32\" Margin=\"18,0,0,0\" VerticalAlignment=\"Center\" HorizontalAlignment=\"Left\" MaxWidth=\"90\" Stretch=\"Uniform\"") +
@@ -541,10 +642,20 @@ std::string photo() {
                "</Grid>";
     };
     std::string x = "<Canvas Opacity=\"" + N(nPhoto) + "\">";
+    // L10N(max=14): photo mode's camera panel, top left: the camera's height above the ground (shrunk to fit)
+    const std::string altitude = xml(FH2_TR(g_api, g_mod, "hud.photo.Altitude", "ALTITUDE"));
+    // L10N(max=14): photo mode's camera panel: the camera's zoom (shrunk to fit)
+    const std::string zoom = xml(FH2_TR(g_api, g_mod, "hud.photo.Zoom", "ZOOM"));
+    // L10N(max=8): photo mode's camera panel: the camera's tilt up and down (beside its value; shrunk to fit)
+    const std::string pitch = xml(FH2_TR(g_api, g_mod, "hud.photo.Pitch", "Pitch"));
+    // L10N(max=8): photo mode's camera panel: the camera's turn left and right (beside its value; shrunk to fit)
+    const std::string yaw = xml(FH2_TR(g_api, g_mod, "hud.photo.Yaw", "Yaw"));
+    // L10N(max=8): photo mode's camera panel: the camera's lean to the side (beside its value; shrunk to fit)
+    const std::string roll = xml(FH2_TR(g_api, g_mod, "hud.photo.Roll", "Roll"));
     x += "<Grid Canvas.Left=\"78\" Canvas.Top=\"78\" MinWidth=\"276\">"
          "<local:FZMaterial Color=\"#99323A41\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_Standard}\" /><StackPanel>" +
-         big("ALTITUDE", tPhoto0) + divider() + big("ZOOM", tPhoto0 + 1) + divider() + small("Pitch", tPhoto0 + 2) + divider() +
-         small("Yaw", tPhoto0 + 3) + divider() + small("Roll", tPhoto0 + 4) + "</StackPanel></Grid>";
+         big(altitude, tPhoto0) + divider() + big(zoom, tPhoto0 + 1) + divider() + small(pitch, tPhoto0 + 2) + divider() +
+         small(yaw, tPhoto0 + 3) + divider() + small(roll, tPhoto0 + 4) + "</StackPanel></Grid>";
     x += "<local:FZMaterial Canvas.Left=\"832\" Canvas.Top=\"412\" Width=\"256\" Height=\"256\" "
          "ImageSource=\"/ForzaUI;component/Textures/Anthem/A_PhotoMode_Reticle.png\" />";
     return x + "</Canvas>";
@@ -553,15 +664,21 @@ std::string photo() {
 // Cosmetic Damage; this one's, in that order, with its own zoom and roll. Fixed (no switches), shown with the panel
 // (nPhoto: one binding), placed as the editor's (help_bar).
 std::string photo_bar() {
+    auto item = [](const char* button, const char* words) {
+        return std::string("<local:ControllerButtonControl Button=\"") + button + "\"" + (words ? " Description=\"" + xml(words) + "\"" : std::string()) + " />";
+    };
     return "<ContentControl Style=\"{StaticResource A_Style_ButtonBar}\" Opacity=\"" + N(nPhoto) +
-           "\"><local:ControllerButtonPanel HorizontalAlignment=\"Left\" VerticalAlignment=\"Bottom\" Background=\"{x:Null}\">"
-           "<local:ControllerButtonControl Button=\"A\" Description=\"Take photo\" />"
-           "<local:ControllerButtonControl Button=\"B\" Description=\"Exit\" />"
-           "<local:ControllerButtonControl Button=\"LBumper\" />"
-           "<local:ControllerButtonControl Button=\"RBumper\" Description=\"Zoom\" />"
-           "<local:ControllerButtonControl Button=\"DPadHorizontal\" Description=\"Roll\" />"
-           "<local:ControllerButtonControl Button=\"Back\" Description=\"Hide UI\" />"
-           "</local:ControllerButtonPanel></ContentControl>";
+           "\"><local:ControllerButtonPanel HorizontalAlignment=\"Left\" VerticalAlignment=\"Bottom\" Background=\"{x:Null}\">" +
+           // L10N(max=26): photo mode's help bar: A takes the photo
+           item("A", FH2_TR(g_api, g_mod, "help.TakePhoto", "Take photo")) +
+           // L10N(max=26): photo mode's help bar: B leaves photo mode
+           item("B", FH2_TR(g_api, g_mod, "help.Exit", "Exit")) + item("LBumper", nullptr) +
+           // L10N(max=26): photo mode's help bar: LB and RB zoom the camera
+           item("RBumper", FH2_TR(g_api, g_mod, "help.Zoom", "Zoom")) +
+           // L10N(max=26): photo mode's help bar: the d-pad leans the camera to the side
+           item("DPadHorizontal", FH2_TR(g_api, g_mod, "help.Roll", "Roll")) +
+           // L10N(max=26): photo mode's help bar: View hides the panel, help bar and reticle
+           item("Back", FH2_TR(g_api, g_mod, "help.HideUI", "Hide UI")) + "</local:ControllerButtonPanel></ContentControl>";
 }
 
 std::string xaml() {
@@ -613,7 +730,7 @@ void set_help(std::initializer_list<int> items) {
     // picture), against the 1772 px between its margins
     float width = 0;
     for (const Item& it : kItems)
-        if (bits & (1u << it.id)) width += 9.8f * static_cast<float>(std::strlen(it.words)) + 67.f + (it.buttons[1] ? 45.f : 0.f);
+        if (bits & (1u << it.id)) width += 9.8f * static_cast<float>(letters(item_words(it.id))) + 67.f + (it.buttons[1] ? 45.f : 0.f);
     const float scale = std::round(std::min(1.f, 1772.f / std::max(1.f, width)) * 100) / 100;
     std::scoped_lock lk{g_mu};
     g_b = (g_b & ~((1u << kHelpItems) - 1)) | bits;

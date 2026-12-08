@@ -156,8 +156,44 @@ void apply(void*) {
 
 } // namespace
 
-const char* env_tod_name(int i) { return i >= 0 && i < kTodChoices ? kTimes[i].name : ""; }
-const char* env_weather_name(int i) { return i >= 0 && i < kWeatherChoices ? kWeathers[i].name : ""; }
+// The names the player sees (the Blueprint Builder's MORE OPTIONS), in the game's language and in capitals (kTimes'
+// and kWeathers' names are the log's).
+const char* env_tod_name(int i) {
+    switch (i) {
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals: the game's own time, not changed
+        case 0: return FH2_TR(g_api, g_mod, "misc.tod.unchanged", "UNCHANGED");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 1: return FH2_TR(g_api, g_mod, "misc.tod.sunrise", "SUNRISE");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 2: return FH2_TR(g_api, g_mod, "misc.tod.morning", "MORNING");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 3: return FH2_TR(g_api, g_mod, "misc.tod.midday", "MIDDAY");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 4: return FH2_TR(g_api, g_mod, "misc.tod.early_afternoon", "EARLY AFTERNOON");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 5: return FH2_TR(g_api, g_mod, "misc.tod.late_afternoon", "LATE AFTERNOON");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 6: return FH2_TR(g_api, g_mod, "misc.tod.sunset", "SUNSET");
+        // L10N(max=16): the Blueprint Builder's Time of Day option, in capitals
+        case 7: return FH2_TR(g_api, g_mod, "misc.tod.night", "NIGHT");
+    }
+    return "";
+}
+const char* env_weather_name(int i) {
+    switch (i) {
+        // L10N(max=16): the Blueprint Builder's Weather option, in capitals: the game's own weather, not changed
+        case 0: return FH2_TR(g_api, g_mod, "misc.weather.unchanged", "UNCHANGED");
+        // L10N(max=16): the Blueprint Builder's Weather option, in capitals
+        case 1: return FH2_TR(g_api, g_mod, "misc.weather.clear", "CLEAR");
+        // L10N(max=16): the Blueprint Builder's Weather option, in capitals
+        case 2: return FH2_TR(g_api, g_mod, "misc.weather.cloudy", "CLOUDY");
+        // L10N(max=16): the Blueprint Builder's Weather option, in capitals: dark clouds, a storm coming
+        case 3: return FH2_TR(g_api, g_mod, "misc.weather.threatening", "THREATENING");
+        // L10N(max=16): the Blueprint Builder's Weather option, in capitals
+        case 4: return FH2_TR(g_api, g_mod, "misc.weather.storm", "STORM");
+    }
+    return "";
+}
 
 void env_preview(int t, int w) {
     g_want_tod     = t;

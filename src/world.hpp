@@ -32,7 +32,7 @@ struct GhostPart {       // one prop of what the editor holds
 bool world_install();                       // hooks; after wait_for_code
 void world_place(const std::string& name);  // put one ahead of the car (any thread; done in the next frame)
 void world_retire(std::vector<Prop>&& gone); // props taken out of the layout: their objects fade out (any thread)
-std::string world_load_layout(const std::string& name); // replaces the layout; "" or why not (any thread)
+std::string world_load_layout(const std::string& name, const std::string& dir = ""); // ("": layouts) // replaces the layout; "" or why not (any thread)
 void world_survey();
 void check_frame(uint8_t* mgr);  // (the world update) the check's step
 void world_check_models(int skip = 0, int count = 0);   // testing: every library object's model loaded in turn; platform.log says which didn't

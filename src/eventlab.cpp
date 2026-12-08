@@ -1,6 +1,8 @@
 // EventLab: Forza Horizon 5/6-style EventLab for Forza Horizon 2 (PC, Azimuth), on the FH2 Mod Platform.
 // The plan, and what's known about the game, is in docs/design.md.
 #include "eventlab.hpp"
+#include "eventlab_l10n.inc"   // l10n/*.po (po2inc.py): eventlab_translations
+#include "eventlab_objects_l10n.inc"   // l10n/objects/*.po (po2inc.py): eventlab_object_translations
 #include "packs.hpp"
 #include "game.hpp"
 #include "drivatars.hpp"
@@ -10,7 +12,6 @@
 #include "ai.hpp"
 #include "art.hpp"
 #include "gamerace.hpp"
-#include "race.hpp"
 #include "route.hpp"
 #include "smoke.hpp"
 #include "layout.hpp"
@@ -18,6 +19,8 @@
 #include "worldmodels.hpp"
 #include "pictures.hpp"
 #include "keyboard.hpp"
+#include "community.hpp"
+#include "travel.hpp"
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -179,7 +182,8 @@ void cmd_catalog(void*, const char*, const char* args, char* reply, size_t size)
             out += "...\n";
             break;
         }
-        std::snprintf(line, sizeof line, "%-48s radius %.2f m, mass %g\n", c.name.c_str(), c.radius, c.mass);
+        std::snprintf(line, sizeof line, "%-48s radius %.2f m, mass %g, model %d%s\n", c.name.c_str(), c.radius, c.mass, c.model,
+                      worldmodels_model_in(c.model) ? ", loaded" : "");
         out += line;
         ++shown;
     }
@@ -200,6 +204,28 @@ void tracef(const char* fmt, ...) {
     va_start(ap, fmt);
     vlog(fmt, ap);
     va_end(ap);
+}
+
+std::string text_upper(const std::string& utf8) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (n <= 0) return utf8;
+    std::wstring w(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), w.data(), n);
+    CharUpperBuffW(w.data(), static_cast<DWORD>(n));
+    const int m = WideCharToMultiByte(CP_UTF8, 0, w.data(), n, nullptr, 0, nullptr, nullptr);
+    std::string out(static_cast<size_t>(m), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), n, out.data(), m, nullptr, nullptr);
+    return out;
+}
+
+std::string text_cut(const std::string& utf8, size_t chars) {
+    size_t count = 0, at3 = 0;   // letters, and where the one `chars - 3` letters in starts
+    for (size_t i = 0; i < utf8.size(); ++i) {
+        if ((static_cast<unsigned char>(utf8[i]) & 0xC0) == 0x80) continue;   // inside a letter
+        if (count == (chars > 3 ? chars - 3 : 0)) at3 = i;
+        if (++count > chars) return utf8.substr(0, at3) + "...";
+    }
+    return utf8;
 }
 
 // Who makes what EventLab saves ("creator" in its files, which PREFABS' search finds): [EventLab] Creator, else the
@@ -245,9 +271,12 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     info.github_repo      = "qiangqiang101/FH2-EventLab";
     info.platform_version = FH2MOD_PLATFORM_VERSION;
     info.check_updates    = 1;
-    info.description      = "Build your own events: place props, design race routes and race them against Drivatars.";
+    info.description      = FH2_TR_DESCRIPTION("Build your own events: place props, design race routes and race them against Drivatars.");
     g_mod                 = api->register_mod(&info);
     if (!g_mod) return 1;
+    // the translations (l10n/*.po, built in by fh2-mod-platform/tools/l10n/po2inc.py): straight after register_mod
+    FH2_ADD_TRANSLATIONS(api, g_mod, eventlab_translations);
+    FH2_ADD_TRANSLATIONS(api, g_mod, eventlab_object_translations);   // the library's object names (categories.cpp)
 
     find_ini();
     g_trace = ini_int("EventLab", "Trace", 0) != 0;
@@ -263,6 +292,8 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     gamerace_init();   // the full race's route files, there when the game starts
     smoke_init();      // the blue start/finish flare (particle files, there when the game starts)
     pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
+    travel_init();     // the entity groups for the game's trips between the maps (travel.cpp)
+    worldmodels_install_files();   // Storm Island's missing models, as loose files
     packs_install_files();   // the add-on packs' track files (the Hot Wheels textures' package), there when the track loads
     art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
     art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
@@ -328,17 +359,6 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          route_event_when_driving();
                          reply_text(reply, size, "the event page opens while driving");
                      }, nullptr);
-    api->add_command(g_mod, "race", "race [layout]: race the layout's route (loads it first if named, and takes it away after)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string name = trim(args);
-                         if (!name.empty()) {
-                             const std::string err = world_load_layout(name);
-                             if (!err.empty()) return reply_text(reply, size, "couldn't load: " + err);
-                         }
-                         world_unload_after_race(!name.empty());   // loaded for the race: it goes after (as MY EVENTS)
-                         race_start_when_driving();
-                         reply_text(reply, size, "the race starts while driving");
-                     }, nullptr);
     api->add_command(g_mod, "smoketest", "smoketest <effect>: testing: a particle effect 12 m ahead of the car for 20 s",
                      [](void*, const char*, const char* args, char* reply, size_t size) {
                          smoke_test(trim(args));
@@ -350,6 +370,28 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          float a[3], r[3];
                          if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "snaptest <name> x y z yaw pitch roll");
                          reply_text(reply, size, editor_snaptest(n, a, r));
+                     }, nullptr);
+    api->add_command(g_mod, "share", "share event|prefab <file name>: testing: SHARE, as the event page or PREFABS does it (community.cpp)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string a = trim(args);
+                         const size_t sp     = a.find(' ');
+                         if (sp == std::string::npos) return reply_text(reply, size, "share event|prefab <file name>");
+                         community_share(a.substr(0, sp), trim(a.substr(sp + 1).c_str()));
+                         reply_text(reply, size, "sharing (platform.log says how it went)");
+                     }, nullptr);
+    api->add_command(g_mod, "travel", "travel island|mainland: testing: the game's own trip to that map (travel.cpp)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         const std::string a = trim(args);
+                         if (a != "island" && a != "mainland") return reply_text(reply, size, "travel island|mainland");
+                         travel_to(a == "island" ? kTrackIsland : kTrackMainland);
+                         reply_text(reply, size, "the trip starts at free roam's next update, within 30 s (platform.log)");
+                     }, nullptr);
+    api->add_command(g_mod, "camto", "camto x y z yaw pitch: testing: the editor's free camera there, looking so (degrees)",
+                     [](void*, const char*, const char* args, char* reply, size_t size) {
+                         float a[3], yaw = 0, pitch = 0;
+                         if (std::sscanf(args, "%f %f %f %f %f", &a[0], &a[1], &a[2], &yaw, &pitch) < 5) return reply_text(reply, size, "camto x y z yaw pitch");
+                         editor_camto(a, yaw, pitch);
+                         reply_text(reply, size, "camera moved");
                      }, nullptr);
     api->add_command(g_mod, "put", "put <name> x y z yaw pitch roll: testing: a prop placed there, turned so",
                      [](void*, const char*, const char* args, char* reply, size_t size) {
@@ -393,18 +435,9 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          env_dump();
                          reply_text(reply, size, "see platform.log");
                      }, nullptr);
-    api->add_command(g_mod, "ai", "ai [count] [profile] | ai status: testing: Drivatars near you drive the loaded route",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string a = trim(args);
-                         if (a == "status") {
-                             ai_request_status();
-                         } else if (a == "gather") {
-                             ai_request_gather();
-                         } else {
-                             int n = 3, profile = -1;
-                             std::sscanf(a.c_str(), "%d %d", &n, &profile);
-                             ai_request(n > 0 ? n : 3, profile);
-                         }
+    api->add_command(g_mod, "ai", "ai: testing: the AI drivers seen, and where they are (platform.log)",
+                     [](void*, const char*, const char*, char* reply, size_t size) {
+                         ai_request_status();
                          reply_text(reply, size, "see platform.log");
                      }, nullptr);
     api->add_command(g_mod, "gamerace", "gamerace [off]: experiment: the loaded layout's route written as stock race 201's (its start at 5920 -5942)",

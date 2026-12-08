@@ -134,15 +134,19 @@ constexpr int tLibCount    = 45;   // the library's "3 / 41"
 constexpr int tListLab0    = 46;   // the list's labels (T46..T52)
 constexpr int tListTitle   = 53;   // MORE OPTIONS, EVENT SETTINGS
 constexpr int tEvVal0      = 54;   // the event page's values (T54..T60)
-constexpr int kEvRows      = 7;   // EDIT NAME .. PUBLISH (no EVENT SETTINGS: the game's EVENT OPTIONS has them)
-constexpr int tEvSelLab    = 61;   // the highlighted row's label and value
-constexpr int tEvSelVal    = 62;
+constexpr int kEvRows      = 7;   // EDIT NAME .. PUBLISH (no EVENT SETTINGS: the game's EVENT OPTIONS has them). An 8th row (SHARE)
+                                  // took the canvas to 1030 bindings, over the 1024 a canvas may have: the platform left the
+                                  // whole canvas out (every EventLab screen unseen, route mode's menus taking the pad unseen)
+constexpr int tEvLab7      = 61;   // the 8th row's (SHARE's) label and value: the texts run out at 96
+constexpr int tEvVal7      = 62;
 constexpr int tEvDesc      = 63;   // the highlighted row's description, under the route preview
 constexpr int tFlyBy       = 64;   // the flyer: "<CREATOR> PRESENTS"
 constexpr int tFlyName     = 65;   //   the event's name
 constexpr int tFlyInfo     = 66;   //   "SPRINT  3.2 KM"
 constexpr int tFlyDesc     = 67;   //   its description
 constexpr int tEvLab0      = 68;   // the event page's row labels (T68..T74)
+inline int ev_lab_t(int row) { return row < 7 ? tEvLab0 + row : tEvLab7; }
+inline int ev_val_t(int row) { return row < 7 ? tEvVal0 + row : tEvVal7; }
 constexpr int tTileMore    = 75;   // the library's slots 8 and 9 (T75, T76)
 constexpr int tTilePic0    = 77;   // the library's slots' pictures (texture paths; "" for none): T77..T86
 constexpr int tHover       = 87;   // the object under the crosshair's name

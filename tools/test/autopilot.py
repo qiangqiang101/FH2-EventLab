@@ -15,7 +15,7 @@ import sys
 import time
 
 ROOT = __file__.replace('\\', '/').rsplit('/tools/', 1)[0]
-LAYOUTS = 'D:/Games/FH2/azimuth-windows/fh2-mods/EventLab/layouts'
+LAYOUTS = sys.argv[4] if len(sys.argv) > 4 else 'D:/Games/FH2/azimuth-windows/fh2-mods/EventLab/layouts'
 PORT = 47811
 
 

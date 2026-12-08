@@ -22,6 +22,7 @@
 
 #include "eventlab.hpp"
 #include "layout.hpp"
+#include "community.hpp"
 
 #include <windows.h>
 
@@ -63,6 +64,17 @@ std::string slot_xaml(int i) {
     return b;
 }
 std::string picture_path(const std::string& kind, const std::string& name) { return eventlab_folder(kind.c_str()) + "\\" + name + ".swatchbin"; }
+// The COMMUNITY view's pictures (community.cpp): kCommunityItems slots of their own, Anthem\EventLab\cNN, written grey
+// as EventLab starts and each time a page of the server's list comes (the game reads a slot again as the page shows it)
+// The page keeps a texture it has read for as long as it's up, so a picture that comes while it is goes into a file
+// it hasn't read: kCommunitySets sets of slots, a list's pictures in the next set (cS_NN), its tiles shown them by
+// path (page texts); cnone (small, grey) until one comes.
+constexpr int kCommunitySets = 3;
+std::string community_slot_file(int set, int i) {
+    char b[96];
+    std::snprintf(b, sizeof b, "media\\ui\\textures\\Anthem\\EventLab\\c%d_%02d.swatchbin", set, i);
+    return b;
+}
 
 bool read_file(const std::string& path, std::vector<uint8_t>* out) {
     FILE* f = std::fopen(path.c_str(), "rb");
@@ -301,6 +313,7 @@ bool pictures_prefab_cell(const std::string& name, std::string* sheet, int* col,
 }
 
 void pictures_init() {
+    pictures_community_init();
     // the pictures there are, newest first, into the slots; the rest grey (spares)
     struct Have {
         std::string key, path;
@@ -334,6 +347,8 @@ void pictures_init() {
             }
         }
         if (!mine) g_api->set_file(g_mod, slot_file(i).c_str(), spare.data(), spare.size());
+        for (int set = 0; set < kCommunitySets && i < kCommunityItems; ++set)   // (community.cpp)
+            g_api->set_file(g_mod, community_slot_file(set, i).c_str(), spare.data(), spare.size());
     }
     int n = 0;
     for (const std::string& s : g_slot_of) n += !s.empty();
@@ -372,6 +387,25 @@ std::string pictures_for(const char* kind, const std::string& name) {
     for (int i = 0; i < kSlots; ++i)
         if (g_slot_of[i] == key) return slot_xaml(i);
     return "";
+}
+
+bool swatchbin_to_rgba(const std::vector<uint8_t>& file, std::vector<uint8_t>* rgba) { return file.size() >= 4 && !std::memcmp(file.data(), "burG", 4) && unswatch(file, rgba); }
+
+void pictures_community_init() {
+    std::vector<uint8_t> rgba(64 * 64 * 4, 96);
+    const std::vector<uint8_t> file = swatchbin_rgba(64, 64, rgba.data());
+    g_api->set_file(g_mod, "media\\ui\\textures\\Anthem\\EventLab\\cnone.swatchbin", file.data(), file.size());
+}
+void pictures_community_put(int set, int i, const uint8_t* rgba) {
+    if (i < 0 || i >= kCommunityItems) return;
+    const std::vector<uint8_t> file = rgba ? swatchbin_rgba(kW, kH, rgba) : grey();
+    g_api->set_file(g_mod, community_slot_file(set % kCommunitySets, i).c_str(), file.data(), file.size());
+}
+std::string pictures_community_xaml(int set, int i) {
+    if (set < 0 || i < 0) return "/ForzaUI;component/Textures/Anthem/EventLab/cnone.png";
+    char b[96];
+    std::snprintf(b, sizeof b, "/ForzaUI;component/Textures/Anthem/EventLab/c%d_%02d.png", set % kCommunitySets, i);
+    return b;
 }
 
 } // namespace el
