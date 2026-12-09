@@ -347,12 +347,13 @@ void pictures_init() {
             }
         }
         if (!mine) g_api->set_file(g_mod, slot_file(i).c_str(), spare.data(), spare.size());
-        for (int set = 0; set < kCommunitySets && i < kCommunityItems; ++set)   // (community.cpp)
-            g_api->set_file(g_mod, community_slot_file(set, i).c_str(), spare.data(), spare.size());
     }
+    // the community lists' slots (community.cpp): every one there at start, as the override folder is only seen then
+    for (int i = 0; i < kCommunityItems; ++i)
+        for (int set = 0; set < kCommunitySets; ++set) g_api->set_file(g_mod, community_slot_file(set, i).c_str(), spare.data(), spare.size());
     int n = 0;
     for (const std::string& s : g_slot_of) n += !s.empty();
-    logf("pictures: %d of %zu pictures shown (%d slots)", n, have.size(), kSlots);
+    tracef("pictures: %d of %zu pictures shown (%d slots)", n, have.size(), kSlots);
     make_sheet();
 }
 

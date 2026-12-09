@@ -40,6 +40,7 @@
 #include "editor.hpp"
 
 #include "canvas.hpp"
+#include "kbm.hpp"
 #include "categories.hpp"
 #include "diag.hpp"
 #include "env.hpp"
@@ -250,17 +251,18 @@ bool game_in_front() {
 }
 void read_pad(Pad* p) {
     *p = {};
-    XInputGetStateFn get = xinput();
-    if (!get || !game_in_front()) return;
+    if (!game_in_front()) return;
     auto further = [](int16_t a, int16_t b) { return std::abs(b) > std::abs(a) ? b : a; };
-    for (DWORD i = 0; i < 4; ++i) {
-        Pad one{};
-        if (get(i, &one) != 0) continue;
-        p->buttons |= one.buttons;
-        p->lt = std::max(p->lt, one.lt), p->rt = std::max(p->rt, one.rt);
-        p->lx = further(p->lx, one.lx), p->ly = further(p->ly, one.ly);
-        p->rx = further(p->rx, one.rx), p->ry = further(p->ry, one.ry);
-    }
+    if (XInputGetStateFn get = xinput())
+        for (DWORD i = 0; i < 4; ++i) {
+            Pad one{};
+            if (get(i, &one) != 0) continue;
+            p->buttons |= one.buttons;
+            p->lt = std::max(p->lt, one.lt), p->rt = std::max(p->rt, one.rt);
+            p->lx = further(p->lx, one.lx), p->ly = further(p->ly, one.ly);
+            p->rx = further(p->rx, one.rx), p->ry = further(p->ry, one.ry);
+        }
+    kbm_add(&p->buttons, &p->lt, &p->rt, &p->lx, &p->ly);   // FH2 Mouse & Keyboard's keys (kbm.cpp), polled each frame
 }
 float axis(int16_t v) {
     constexpr float kDead = 0.24f;
@@ -483,7 +485,7 @@ void load_library() {
     Edit& e = g_edit;
     std::vector<std::string> props;
     for (const CatalogItem& c : world_catalog()) props.push_back(c.name);
-    std::vector<std::string> prefabs = prefab_files();
+    std::vector<std::string> prefabs = library_prefabs_here(prefab_files());   // this map's
     std::sort(prefabs.begin(), prefabs.end());
     const std::string was = e.cats.empty() || e.cats[static_cast<size_t>(e.cat)].items.empty() ? std::string()
                                                                                                  : e.cats[static_cast<size_t>(e.cat)].items[static_cast<size_t>(e.item)];
@@ -1304,7 +1306,7 @@ void place_held(const Cursor& cur) {
         const int at = world_place_rot(parts[i].name, parts[i].pos, parts[i].rot, e.held.parts[i].solid);
         if (at >= 0) e.last_placed.push_back(at);
     }
-    logf("editor: placed %s (%zu)", card_for(e.held).c_str(), parts.size());
+    tracef("editor: placed %s (%zu)", card_for(e.held).c_str(), parts.size());
     e.held       = Held{};
     e.placed_at  = GetTickCount();
     e.placed_any = true;
@@ -1705,6 +1707,13 @@ void options_change(int row, int dir) {
 }
 void options_frame(uint16_t press) {
     Edit& e = g_edit;
+    // the mouse (kbm.cpp): the row under the cursor is chosen; a click on its value's left or right half changes it
+    if (const KbmPointer m = kbm_pointer(); m.shown && (m.moved || m.click) && e.screen == Screen::Options) {
+        int side    = 0;
+        const int r = ui::list_row_at(m.x, m.y, &side);
+        if (r >= 0 && r != e.opt_row) e.opt_row = r, play_sound(Sound::Move);
+        if (r >= 0 && m.click && side) kbm_press(side < 0 ? kLeft : kRight);
+    }
     if (press & (kUp | kDown)) play_sound(Sound::Move);   // the game's menu sounds: a row move, a value's change, B
     if (press & kUp) e.opt_row = (e.opt_row + ui::kListRows - 1) % ui::kListRows;
     if (press & kDown) e.opt_row = (e.opt_row + 1) % ui::kListRows;
@@ -1746,6 +1755,28 @@ void library_frame(uint16_t press, uint16_t held) {
     const int ncat = static_cast<int>(e.cats.size());
     // the game's menu sounds (sounds.cpp): a tab change, a step along the row (not at its ends), A, B
     const int cat_was = e.cat, item_was = e.item;
+    // the mouse (kbm.cpp; canvas.cpp's library() has the places): a click on a tab goes to it (LB and RB too), on a tile
+    // chooses it, and on the chosen one takes it (A). (The row slides to the chosen tile, so the cursor going over
+    // the tiles doesn't choose them: they'd run along under it.)
+    if (const KbmPointer m = kbm_pointer(); m.shown && m.click) {
+        if (m.y >= 698 && m.y <= 748 && m.x >= 60) {   // the tab bar: LB (96), the 4 tabs (230 and a 2 line), RB
+            const float x = m.x - 60;
+            int to        = e.cat;
+            if (x < 96) to = e.cat - 1;
+            else if (x < 98 + 4 * 232) to = e.cat - 1 + static_cast<int>((x - 98) / 232);
+            else if (x < 98 + 4 * 232 + 96) to = e.cat + 1;
+            if (x < 96 || x >= 98 + 4 * 232) to = (to + ncat) % ncat;   // LB and RB go round, as the buttons
+            if (to >= 0 && to < ncat && to != e.cat) e.cat = to, e.item = 0;
+        } else if (m.y >= 760 && m.y <= 956 && m.x >= 60) {   // the tiles: slot s at 60 + (s - 1) * 226, 220 wide
+            const int slot = 1 + static_cast<int>((m.x - 60) / 226);
+            const int k    = e.item - 2 + slot;
+            const int nk   = static_cast<int>(e.cats[static_cast<size_t>(e.cat)].items.size());
+            if (slot >= 1 && slot <= 8 && m.x - 60 - (slot - 1) * 226 <= 220 && k >= 0 && k < nk) {
+                if (k == e.item) kbm_press(kA);
+                else e.item = k;
+            }
+        }
+    }
     if (press & kRB) e.cat = (e.cat + 1) % ncat, e.item = 0;
     if (press & kLB) e.cat = (e.cat + ncat - 1) % ncat, e.item = 0;
     const int n = static_cast<int>(e.cats[static_cast<size_t>(e.cat)].items.size());
@@ -1917,7 +1948,7 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
                 for (int k = 0; k < 3; ++k) d2 += (poses[i].pos[k] - cur.pos[k]) * (poses[i].pos[k] - cur.pos[k]);
                 if (d2 <= e.sphere * e.sphere && !selected(static_cast<int>(i))) e.sel.push_back(static_cast<int>(i)), ++added;
             }
-            logf("editor: sphere selection of %.1f m added %d", e.sphere, added);
+            tracef("editor: sphere selection of %.1f m added %d", e.sphere, added);
         } else if (cur.hover >= 0 && !selected(cur.hover)) {
             if (e.sel.size() < kMaxSelected) e.sel.push_back(cur.hover);
             // L10N(max=90): a note at the bottom of the screen when the selection is full and A tries to add another object
@@ -1927,7 +1958,7 @@ void world_frame(uint16_t press, uint16_t held, float dt) {
             e.sphere      = 0;
             e.select_mode = false;   // holding is creation mode (FH5)
             hold_props(which, true, cur.hit ? cur.pos[1] : -1e9f);
-            logf("editor: the selection (%zu) picked up to move", which.size());
+            tracef("editor: the selection (%zu) picked up to move", which.size());
             return;
         }
         e.sphere = 0;
@@ -2291,7 +2322,7 @@ void ghost() {
         cur = g_cursor;
     }
     std::vector<GhostPart> parts = g_edit.screen == Screen::Photo ? std::vector<GhostPart>{} : held_now(cur);
-    {   // (testing, status) a held track piece: where it is, and its nearest end's distance to a free end
+    if (trace_on()) {   // (testing, status; Trace=1) a held track piece: where it is, and its nearest end's distance to a free end
         std::string info;
         if (parts.size() == 1 && track_ends(parts[0].name)) {
             float gap = 1e9f;
@@ -2317,7 +2348,7 @@ void ghost() {
         std::scoped_lock lk{g_mu};
         g_held_info = info;
     }
-    if (!parts.empty() && cur.hit) {   // (testing) a held object far from the crosshair's point: the facts, once a second
+    if (trace_on() && !parts.empty() && cur.hit) {   // (testing; Trace=1) a held object far from the crosshair's point: the facts, once a second
         const float dx = parts[0].pos[0] - cur.pos[0], dz = parts[0].pos[2] - cur.pos[2];
         static DWORD told = 0;
         if (dx * dx + dz * dz > 5.f * 5.f && GetTickCount() - told > 1000) {
@@ -2329,7 +2360,7 @@ void ghost() {
             }
             float ext[3] = {}, ctr[3] = {};
             worldmodels_extent(parts[0].name, ext, ctr);
-            logf("editor: (testing) held %s at (%.1f, %.1f, %.1f), the crosshair's point (%.1f, %.1f, %.1f) on %s; camera (%.1f, %.1f, %.1f) "
+            tracef("editor: (testing) held %s at (%.1f, %.1f, %.1f), the crosshair's point (%.1f, %.1f, %.1f) on %s; camera (%.1f, %.1f, %.1f) "
                  "looking (%.2f, %.2f, %.2f); box half (%.1f, %.1f, %.1f) centre (%.1f, %.1f, %.1f); held height %.1f picked %.1f, nodes %s",
                  parts[0].name.c_str(), parts[0].pos[0], parts[0].pos[1], parts[0].pos[2], cur.pos[0], cur.pos[1], cur.pos[2],
                  g_last_hit_ours ? "an EventLab piece" : "the world", p.pos[0], p.pos[1], p.pos[2], p.fwd[0], p.fwd[1], p.fwd[2], ext[0], ext[1],
@@ -2398,7 +2429,7 @@ void frame(void* camera, float dt) {
     sounds_frame();   // on the game's UI thread: plays sounds asked for from the world update (route mode)
     if (!g_on.load()) {
         if (camera == g_want.load() && GetTickCount() - g_want_at.load() < kWantMs) begin(camera);
-        if (!g_on.load()) return;
+        if (!g_on.load()) return kbm_wants(KbmFrom::Editor, 0);
     }
     if (camera != g_cam.load()) return;
     if (!(dt > 0) || dt > 0.1f) dt = 1 / 60.0f;
@@ -2411,6 +2442,7 @@ void frame(void* camera, float dt) {
         for (int i = 0; i < 3; ++i) f.anchor[i] = pos[i];   // where the game put it: the car
 
     if (g_view_only.load()) {
+        kbm_wants(KbmFrom::Editor, 0);   // route mode's page has the keys
         // 9 m behind the car and 3.5 m up, looking just past the point; eased there from where the camera was
         float at[3], yaw, span = 0;
         {
@@ -2432,12 +2464,20 @@ void frame(void* camera, float dt) {
         brake_car(camera, dt);
         return;
     }
+    const bool photo     = e.screen == Screen::Photo;
+    const bool modal     = ui::dialog_is_open() || e.screen == Screen::Options || e.screen == Screen::Library;
+    // a keyboard and mouse (kbm.cpp): the keys are the editor's; the mouse looks round, but in its menus; the wheel
+    // steps through a menu (the library's row: left / right) or turns what's held
+    kbm_wants(KbmFrom::Editor, modal ? EVENTLAB_WANTS_KEYS : EVENTLAB_WANTS_KEYS | EVENTLAB_WANTS_LOOK);
+    // (its menus take the mouse: kbm_pointer)
+    if (e.screen == Screen::Library && !ui::dialog_is_open()) kbm_poll(kLeft, kRight, true);
+    else if (modal) kbm_poll(kUp, kDown, true);
+    else if (photo) kbm_poll(0, 0);
+    else kbm_poll(kLeft, kRight);
     Pad p;
     read_pad(&p);
     const uint16_t press = p.buttons & ~f.buttons;
     f.buttons            = p.buttons;
-    const bool photo     = e.screen == Screen::Photo;
-    const bool modal     = ui::dialog_is_open() || e.screen == Screen::Options || e.screen == Screen::Library;
 
     // looking round, and flying (the sticks are the menus' while one's up)
     const float spd  = kSpeeds[e.speed];
@@ -2445,10 +2485,13 @@ void frame(void* camera, float dt) {
     const float rx = modal ? 0 : axis(p.rx), ry = modal ? 0 : axis(p.ry);
     f.yaw_rate += (rx * kYawRate * std::sqrt(spd) - f.yaw_rate) * look;
     f.pitch_rate += (ry * kPitchRate * std::sqrt(spd) - f.pitch_rate) * look;
-    f.yaw   = wrap(f.yaw + f.yaw_rate * dt);
-    f.pitch = clampf(f.pitch + f.pitch_rate * dt, -kMaxPitch, kMaxPitch);
+    float mouse_yaw = 0, mouse_pitch = 0;   // the mouse's look (kbm.cpp): straight on, as far as it moved
+    kbm_look(&mouse_yaw, &mouse_pitch);
+    if (modal) mouse_yaw = mouse_pitch = 0;
+    f.yaw   = wrap(f.yaw + f.yaw_rate * dt + mouse_yaw);
+    f.pitch = clampf(f.pitch + f.pitch_rate * dt + mouse_pitch, -kMaxPitch, kMaxPitch);
     // as FH5: what's held turns with the camera, so it keeps its heading to the view (yaw 0 faces +z, as the camera's)
-    if (e.held.on && !photo && !modal) e.held.turn[0] = wrap360(e.held.turn[0] + f.yaw_rate * dt * 57.2957795f);
+    if (e.held.on && !photo && !modal) e.held.turn[0] = wrap360(e.held.turn[0] + (f.yaw_rate * dt + mouse_yaw) * 57.2957795f);
     const float sy = std::sin(f.yaw), cy = std::cos(f.yaw), sp = std::sin(f.pitch), cp = std::cos(f.pitch);
     const float fwd[3] = {cp * sy, sp, cp * cy}, right[3] = {cy, 0, -sy}, up[3] = {-sp * sy, cp, -sp * cy};
     const float mf = modal ? 0 : axis(p.ly), mr = modal ? 0 : axis(p.lx);
@@ -2617,7 +2660,7 @@ void take_input(uint8_t* input) {
 void restore_view() {
     void* d    = g_switched;
     g_switched = nullptr;
-    if (d && director() == d && group_of(d) == g_my_group && set_group(d, g_prev_group)) logf("editor: the view's back (group %d)", g_prev_group);
+    if (d && director() == d && group_of(d) == g_my_group && set_group(d, g_prev_group)) tracef("editor: the view's back (group %d)", g_prev_group);
 }
 
 void start() {
@@ -2812,7 +2855,7 @@ void cursor_frame(void*) {
                     const float t_all = ray_segment(world, pose.pos, pose.fwd, t0, std::min(t0 + step, kRayRange), {});
                     static DWORD told = 0;
                     if (t_all >= 0 && t - t_all > 2.f && GetTickCount() - told > 1000)
-                        told = GetTickCount(), logf("editor: the held object's skip let the aim through %.1f m further", t - t_all);
+                        told = GetTickCount(), tracef("editor: the held object's skip let the aim through %.1f m further", t - t_all);
                 }
                 g_air_t = t;
                 break;
@@ -2899,8 +2942,6 @@ void cursor_frame(void*) {
     g_cursor = cur;
 }
 
-void hotkey(void*, const char*) { editor_toggle(); }
-
 } // namespace
 
 void editor_init_hud() {
@@ -2926,19 +2967,19 @@ void editor_init_hud() {
             canvas.numbers  = ui::kNumbers;
             canvas.switches = ui::kSwitches;
             canvas.texts    = ui::kTexts;
+            // the game picked another language than its last (the page was written in that): the XAML again, in the
+            // game's own (platform 2.9.3; an older one never asks)
+            canvas.xaml_again = +[](void*) -> const char* {
+                static std::string again;
+                again = ui::xaml();
+                tracef("editor: the HUD canvas again, in %s", g_api->language ? g_api->language() : "?");
+                return again.c_str();
+            };
             if (!g_hud->add_hud_canvas(g_mod, &canvas)) logf("editor: the HUD canvas wasn't taken (see the log above)");
             g_hud_ok = true;
         }
     }
-    FH2Hotkey h{};
-    h.size      = sizeof h;
-    h.key       = "Editor";
-    // L10N(max=45): the name of the pad shortcut (LB + RB + D-pad up) that opens and closes the Blueprint Builder, in the platform's controls list
-    h.label     = FH2_TR(g_api, g_mod, "editor.hotkey.label", "EventLab Blueprint Builder on / off");
-    h.vk        = 0;   // no keyboard key: the pad's chord only (the user's choice)
-    h.pad_chord = FH2_PAD_LB | FH2_PAD_RB | FH2_PAD_DPAD_UP;
-    h.on_press  = hotkey;
-    g_api->add_hotkey(g_mod, &h);
+    // No shortcut of its own (no hotkey rows under MODS): the Blueprint Builder opens from EventLab's pages only
 }
 
 bool editor_install() {
@@ -3135,7 +3176,7 @@ void streaming_focus_frame(bool on) {
         if (!focused || std::hypot(cam[0] - last[0], cam[2] - last[2]) > 40.f) {
             FocusCall fc{cam};
             if (call_guarded(focus_call, &fc)) {
-                if (!focused) logf("editor: the world loads around the camera (%.0f m from the car)", std::hypot(cam[0] - car[0], cam[2] - car[2]));
+                if (!focused) tracef("editor: the world loads around the camera (%.0f m from the car)", std::hypot(cam[0] - car[0], cam[2] - car[2]));
                 focused = true;
                 std::memcpy(last, cam, sizeof last);
             }
@@ -3144,7 +3185,7 @@ void streaming_focus_frame(bool on) {
         FocusCall fc{nullptr};
         call_guarded(focus_call, &fc);
         focused = false;
-        logf("editor: the world loads around the car again");
+        tracef("editor: the world loads around the car again");
     }
 }
 

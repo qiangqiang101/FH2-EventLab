@@ -510,6 +510,7 @@ void bumprec_frame() {
 void bumprec_start(int seconds) { g_bumprec_until = GetTickCount() + static_cast<DWORD>(seconds) * 1000; }
 
 void trail_frame() {
+    if (!trace_on()) return;   // (testing; Trace=1) the trail and bumprec commands, and the drop watch
     bumprec_frame();
     const DWORD now = GetTickCount();
     std::scoped_lock lk{g_trail_mu};
@@ -598,7 +599,7 @@ void keep_body_limit(uint8_t* mgr) {
     if (now != want) {
         poke<int32_t>(mgr, 0x268, want);
         static int told = 0;
-        if (told++ < 5) logf("props: the loose pieces' body limit %d (the game's %d, EventLab's %d copies and held ones)", want, g_body_limit, copies);
+        if (told++ < 5) tracef("props: the loose pieces' body limit %d (the game's %d, EventLab's %d copies and held ones)", want, g_body_limit, copies);
     }
 }
 
@@ -669,7 +670,7 @@ void keep_layout(uint8_t* mgr) {
             if (const uint16_t f = peek_or<uint16_t>(p.obj, off::kObjFade, 0); f != 0) {
                 static int told = 0;
                 if (told++ < 3)
-                    logf("props: the game began fading %s (fade %04X, %.0f m from the car): stopped", p.name.c_str(), f,
+                    tracef("props: the game began fading %s (fade %04X, %.0f m from the car): stopped", p.name.c_str(), f,
                          std::hypot(p.pos[0] - g_player[0], p.pos[2] - g_player[2]));
                 poke<uint16_t>(p.obj, off::kObjFade, 0);
             }
@@ -682,7 +683,7 @@ void keep_layout(uint8_t* mgr) {
                     int* skip = reinterpret_cast<int*>(body - 0x20);
                     if (*skip != 1) {
                         static int told = 0;
-                        if (told++ < 30) logf("props: %s's body touched things again (field %d): set back", p.name.c_str(), *skip);
+                        if (told++ < 30) tracef("props: %s's body touched things again (field %d): set back", p.name.c_str(), *skip);
                         *skip = 1;
                     }
                 }
@@ -720,7 +721,7 @@ void keep_layout(uint8_t* mgr) {
                 if (ex * ex + ey * ey + ez * ez > 0.3f * 0.3f) {
                     static int told = 0;
                     if (told++ < 20)
-                        logf("props: %s moved %.1f m from its place (its collision stays there): made again there", p.name.c_str(),
+                        tracef("props: %s moved %.1f m from its place (its collision stays there): made again there", p.name.c_str(),
                              std::sqrt(ex * ex + ey * ey + ez * ez));
                     fade(mgr, p);
                     p.obj = nullptr;

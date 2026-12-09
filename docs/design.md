@@ -16,6 +16,9 @@ still has to be found, and the order to build it in. RVAs are offsets from the g
    and trees line up.
 5. **Prefabs.** Save a selection as a prefab; prefabs are files players can share (Discord, websites).
 6. **Custom races.** Place checkpoints, pick the race type, laps, car class and number of Drivatars, and race it.
+7. **Sharing (done 2026-12-09).** Events and prefabs on the CommunityGarage community server: COMMUNITY EVENTS,
+   FAVORITES, HISTORY, COMMUNITY PREFABS, search, sort, share codes, popularity (docs/community.md).
+8. **Other maps.** Storm Island (done: travel, races, the library), add-on maps later (the section at the end).
 
 ## What the game gives us
 
@@ -134,7 +137,7 @@ Each stage ends with something to try in game. Done ones were tested in game wit
 Xbox pad drives the game; screenshots in `C:/tmp/el`).
 
 1. **Menu — done.** The FORZA HUB tile on the COMMUNITY tab is EVENTLAB (the PORSCHE tab's is left alone) and opens the hub, in FH2's own
-   style (the game's tile templates): EVENT BLUEPRINTS, MY EVENTS (lists the saved layouts and loads one), PREFABS,
+   style (the game's tile templates): MY EVENTS (lists the saved layouts and loads one), PREFABS,
    FIND PREFABS. Needs the platform's new "ForzaHub" tile kind (`fh2-mod-platform/src/settings.cpp`, `kTiles`:
    the handlers `0xDBE2D0`/`0xDBF360` hooked; `tools/deploy.sh --platform` installs it, keeping the old
    `DWrite.dll` in `fh2-mods\EventLab\platform-backup`). Still to do: the tile's icon (it shows the Forza Hub
@@ -145,7 +148,8 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
    `fh2-mods\EventLab\layouts`. Props stay: spawned within 130 m, put back 80 m after they're knocked (`[Props]
    ResetRadius`). The catalog is the 763 names in `media\audio\AudioCollisionInfo.xml`, 261 of them on the mainland.
    Coming back after driving more than 150 m away (the game removes the props) respawns them: confirmed in game.
-3. **Editor — done.** F9 or LB+RB+D-pad up. The camera leaves the car (the cockpit camera's update, view and
+3. **Editor — done.** Opened from an event (route mode's View, the event page's EDIT BLUEPRINT); no shortcut of its own
+   since 2026-12-09 (an event is its objects and its route together: no props-only FREE ROAM layouts). The camera leaves the car (the cockpit camera's update, view and
    collision hooked; the car braked and its driving input held), flies level on the left stick, RT/LT up and down,
    and keeps 1.5 m above the ground. The cursor is a ray through the world's collision triangles (`GetPolys`).
    A places, X selects (several), LB held moves, D-pad up/down turns 15 degrees, D-pad left/right changes the prop,
@@ -213,97 +217,10 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
    - Open: sharing (a layout or prefab with copies needs their files in `models`), pictures and names of the copied
      objects (they're "World object <number>"), standing props' own collision objects (none found linked to placed
      models yet).
-8. **Races — time trial done; Drivatars racing it: first version (ai.cpp).** MY EVENTS: a layout with a route offers "Race it"
-   (or `fh2mod EventLab race [layout]`). A rolling start: follow the red smoke to the start line (the tip says how
-   far and which way); crossing it starts the clock. Only the next two gates smoke; each checkpoint shows its split,
-   a circuit counts laps (the route's `laps`, 3), and the finish shows the time; a new best is saved in the layout's
-   file and shown on the bar. D-pad down / Backspace restarts (drive back across the start), left / Delete quits.
-   The clock only runs while the game takes driving input (not paused, no menu). Tested in game (race_test.sh).
-   Drivatars racing it (ai.cpp, tested at the festival): as the clock starts, the `[Race] Drivatars` (5) free-roam
-   Drivatars within 250 m get the route: the gates after the start line (all laps) snapped to road nodes (a gate
-   with no road within 150 m is left out), as a target list in mode 3 (RaceTargetedFreeroam's road speeds), as
-   `0x18EA570` does for road trips but with mode 3's updater (+0x180) and speeds (+0x298). Their other mode changes
-   are refused while they race (the mode setter 0x18E8320 is hooked, which also lists the drivers). Each one's
-   progress is counted as it comes near where it goes through a gate (the gate's road node; the next gate or up to 3
-   further, so a missed gate or one off the road doesn't stop the count); the bar shows the player's place (POS 2/6)
-   and the finish says it. Afterwards they're set back to mode 1 (free roam).
-   - **Staying in the race:** free roam parks Drivatars it no longer wants (about 270 m from the player): an AI car
-     object flags itself (+0x92) and counts down (+0x94, 0x18EFA40), then `0x18D5300(car object)` switches its driver
-     (+0x38) to mode 0 and parks its car (+0x10); `0x18D52F0(obj, 0)` jumps there too. Hooked: a racing Drivatar's is
-     refused and its flag cleared (found by scanning the stack for return addresses when the mode-0 change came:
-     0x18D5313 < 0x18EFAAC < 0xA77768 < 0xF62239 < 0x18EF28F < 0x84356B, the AI car's update). Tested: three
-     Drivatars raced on 850-1160 m from the parked player, 8-12 gates of 66 along, a minute in.
-   - **Before the start:** when a race is armed, the Drivatars within 400 m of the player get a one-gate route, the
-     start line; at the end of a target list they stop and wait (tested: two of three stopped 6 m from the start
-     line and stayed a minute; one stopped 108 m short). The clock's start gives the ones within 250 m the race.
-   - Seen in game: they drive the route at speed (about 90 km/h through the festival roads). Limits: roads only,
-     the AI's own line between gates, and no grid: they wait wherever they stopped near the start line (AI cars aren't moved).
-   What the game does (2026-12-02, from the exe; [C] confirmed in code, [G] guessed):
-   - **A race's route** [C]: `Tracks.Route` in `gamedbRC.slt` → `media\tracks\anthem\trackroutes\RouteNNNN.nt` (XML
-     locators: `route_waypoint_%03d`, `route_checkpoint_%03d_left/right`, `start_location_%03d`, `finish_line`) and
-     `media\openworld\anthem\aitracks\RouteNNNN.owt` (the AI's track: 'FTWO' v3; branches of 0x30 (first node, next[3],
-     count...), nodes of 0x30 every ~2 m (centre float4, half-width float4, 4 uints not decoded)). `AITrackComponent`
-     loads the .owt (0x720D0B), `TrackLoader` parses it (0x18E0480/0x18E0300).
-   - **Routes from points** [C]: `0x3209B0` snaps each `route_waypoint` to a road node with
-     `0x1917040(navWorld, const float4*)` and plans with `0x191BAD0(RoutePlanner*, Navigation::Route* out,
-     const std::vector<Node*>*, int maxNodes 0x1000, 0)` (planner made by `0x1914270(planner, navWorld+0x20,
-     RoadSpeeds*)`, as at 0x320D0F-0x320DA7). `Navigation::Route` (ctor 0x19141F0): nodes at +0x18/+0x20.
-   - **An AI car's driving** [C]: its `Festival::Behavior` (from a car entity via 0x3D2D10): mode at +0x280, set by
-     `0x18E8320`; 2-5 TargetedFreeroam kinds (2 TargetedFreeroam, 3 RaceTargetedFreeroam, 4 RoadTripRoute, 5
-     RoadTripNoRoute), 6 a navigation route, 7 a racing track (.owt). `0x18E94A0 SetRaceTrack(driver, shared_ptr<Track>*)`
-     (mode 7, or 6 with none). `0x18EA570(driver, std::vector<Node*>* targets, int start, int mode)` gives a car a target
-     list (road trips' `SetAllFestivalAIRoutes`, 0x728620), planned with 0x191BAD0 from its own node.
-   - **Spawning a race's cars** [C]: race_flow.xml: `LoadFestivalCars` 0x8ADA70, `RouteAssignment` 0x9100D0,
-     `PlaceCarsOnGrid` 0x8EA730 at the `start_location_*` locators.
-   - **Plan:** first, target lists: snap the gates to road nodes, and give free-roam Drivatars near the start the list
-     (mode 3, racing speeds) — roads only, the AI's own line between gates. Later, a generated .owt for off-road
-     routes and the game's own racing behaviour.
-   - **The game's own races (2026-12-02, from the exe and data; [C] confirmed, [G] guessed):**
-     - *Starting* [C]: a `race_activation` (TriggerZones `tz_race_activations`, an `EventRaceId`) runs
-       `race_trigger_activation.root` (waits for `ARUIActivateButtonPress`) > `offline_race_entry_flow`
-       (`career.set_current_career_race`, car screen) > `prepare_offline_race_activation`: `PrepareRaceOptions`
-       (`CareerRaceOptionsComponent` 0x47E570 reads `AnthemEventRaces`: TrackId, NumLaps, RaceModeId,
-       NumberOfAIDrivers) writes the track id into `CGameOptions` (`*(*(0x34D6348)+0xB0)`, vfunc 0x1F, set 0x17D9E60,
-       +0x148; get vfunc 0x1E). Then `entities_route_race`'s `RaceRouteEntityCreateComponent::OnAdded` (0x61DF90)
-       reads it and makes `route` (template `route_race_fixed`: the .nt from `game:\media\tracks\%s\trackroutes\%s.nt`,
-       0x5E7A98; RouteId; ai_track RouteName) and `race_<id>` (template `race_flow`).
-     - *race_flow.xml* [C]: pre_race (setup_game_players, score manager, route_assignment, grid ordering,
-       `hud_checkpoint.LoadRouteCheckpoints`, PlaceCarsOnGrid, rollup) > `global.start_race` > `321_countdown`
-       (StartRaceCounter, enable_car_control) > race > `wait_for_end_condition` > post_race (`RaceFinished`, results
-       `ui_screens.show_event_results`, rewards) > quit (`QuitRace` > `RaceQuit`, unload_festival_cars, free roam
-       entity group). Restart: `RestartRace`.
-     - *Ending* [C]: a car's gate tracker 0x13DF6C0 (gates +0/+8, next +0x80; +0x8F finished); the participant update
-       0xFB3B20 times it (+0x58, splits +0xA0/+0xA8, finish +0x78) and sets state 1 (0xF99890); state 2 [G] via
-       CGameManager 0xFA4860; `WaitForEndCondition` 0x963DE0 fires onFinish at the local participant's +0xE0 == 2.
-     - *Race encounters* (1v1 vs a free-roam Drivatar) [C]: `RaceEncounterBegin` (event 0x34BE958; broadcast
-       0x1903CD0(component, eventId*, payload*), ids from 0x19048A0(out, name)); RaceEncounterRouteComponent
-       (vtable 0x2CB1EB8): destination 0x622F00 > SetDestination 0x628340(this, float4*); route plotted 0x626C70 adds
-       the finish gate with 0x742B40(ARCheckpoint, float4*, float4*, float4*, width, height) to ARCheckpoint+0x1D0,
-       shown by LoadDynamicCheckpoints 0x74B340; RouteComponent::Update 0x6257C0: progress >= 1 > RaceEncounterWon
-       (0x34BE898), the opponent's or too big a gap > RaceEncounterLost (0x34BE7B0).
-     - *Ways in*: (A) hijack a race encounter: our finish via 0x628340, our gates via 0x742B40 (one opponent, roads,
-       won by sat-nav progress [G]); (B) a real race: a `Tracks` + `AnthemEventRaces` row (database), our own
-       RouteNNNN.nt from the gates, our track id written after 0x47E570 on an activation: the game does grid,
-       countdown, AI, laps, results. Blocker for (B): the .owt AI track (4 node fields not decoded), or AI cars kept
-       on ai.cpp's target lists.
-   - **From FH2-TrackLoader (Trinculo54, suderek) and suderek's FH2_TopGearDLC (read 2026-12-02):**
-     - TrackLoader is mostly plans so far; its racing part ("routes, grid, AI lanes, races and Drivatars") is still to
-       be filled from Trinculo54's FM5 import pipeline, which raced Drivatars on Le Mans in FH2 but isn't public.
-       Its notes: new rows (Tracks, Environments) from id 10000, added with SQL that never replaces a stock row; a
-       race's route id, track id and event id are the same number.
-     - TopGearDLC's `build_dunsfold_garage.py` writes a route file the game reads (`trackroutes/route5001.nt`, served
-       from `mediaoverride\tracks\<media>\trackroutes\`): `<TrackLocators>` of `<Locator Version="3">` with Name,
-       GUID, SceneTransform (`value._11`..`_44`, the position in `_41`..`_43`) and AttachTo, named
-       `route_waypoint_%03d`, `route_checkpoint_%03d`(`_left`/`_right`), `start_location_000`, `finish_line`.
-     - Its `Tracks` row shows the columns a race needs, among them `Route`, `StartLine`, `FinishLine`,
-       `DefaultStartGridPositionsId`, `StrayWarningDistance`, `StrayTeleportDistance` and `UseCrossCountryAI` (the AI
-       off the road network).
-     - `track_flow.h` registers a state flow of its own at runtime: a Builder (0x98 bytes, ctor 0x191FDF0, vtable
-       0x2CA16F8), LoadFile 0x867E50(builder, "game:\media\StateFlow\<group>.xml", ...), ValidateGroup
-       0x1928B10, FindGroup 0x1922E20, through the GameStateMachineModule (0x3EB640, vtable 0x2CA1740). Its flows are
-       built from the game's own states (global.*, garage.*, ui_screens.*) and entity groups with RoutePresentation
-       (`ApplyRouteChange`): the way EventLab could run a race flow of its own on its own route.
-     - Neither has the .owt (AI track) writer.
+8. **Races: the game's own race on the route (gamerace.cpp).** EventLab's first race of its own (a rolling-start
+   time trial, its Drivatars given the route as road-node targets in mode 3, its D-pad restart; race.cpp, and that
+   race's half of ai.cpp) was removed on 2026-12-09: the game's race below replaced it. ai.cpp keeps only planning a
+   route's road line with a Drivatar (ai_plan_line), for routes drawn before EventLab recorded the line driven.
    - **The full race (gamerace.cpp; working, tested 2026-12-03):** MY EVENTS > "Full race with Drivatars", then any
      race started from a championship runs on the EventLab route as the game's own race (grid, countdown, Drivatars,
      the game's checkpoints and smoke, progress, results). What it took:
@@ -617,3 +534,28 @@ What the game does (stateflow.zip, EntityModel.zip):
 Plan: (1) travel: done (above); (2) island races: in (above); (2) island races: take over one of the island's stock races (its route points while there), the
 race files in tracks\test03\trackroutes and openworld\test03\aitracks; (3) the route creator and Blueprint Builder on
 the island (world models per track, their pictures); (4) add-on maps (TopGear) by their track ids.
+
+## Community sharing (2026-12-09)
+
+Done and tested in game against a local copy of the server; the contract and what the game does are in
+`docs/community.md`. Notes on how it's built:
+
+- `community.cpp`: the server (CommunityGarage's server.ini/account.ini, or EventLab.ini), WinHTTP requests on
+  threads of EventLab's, a small JSON parser, what comes back checked against the editor's limits, pictures as JPEG
+  (WIC, quality 0.85) up and JPEG or PNG down to 512 x 256 RGBA, cached in `community\pictures`. FAVORITES and HISTORY
+  as JSON (old .txt read once and renamed .txt.old).
+- `hub.cpp`: the views kViewCommEvents (the MY EVENTS showcase) and kViewCommunity (the PREFABS grid); 50 items (the
+  server's page): per item a page slot (`comm_slot`: 0 none, 1 its picture coming (a spinner), 2 in; slots 80..127 then
+  24..25, as the page has 128), page texts C<i> (title), CI<i> (its line), CX<i> (its picture's path), CP0..8 (the
+  chosen one's panel). Pictures go into 3 sets of 50 files (c<set>_<NN>, all claimed at start, as the override folder
+  is only read then), a new list into the next set so the page reads fresh paths.
+- The search menu and SORT SELECTION are XAML over the page (slot kSlotSearchOpen 1 / 2), the game's text-menu rows
+  (A_Style_ListBoxItem_TextMenu_Default, focusable, a Button in each so focus_page_element reaches it) over the game's
+  screen blur (FZMaterialGlassCapture + A_FZMaterialPresetGlass_ScreenBlurMedium). Their first row is focused again a
+  moment after they open (the slot showing them applies at the page's next update), and closing focuses the tile at
+  once (the delayed refocus after the game's message boxes stands back while they're open).
+- View (Search) and Menu (Sort): the platform passes both to a page of a mod's own (FH2_BUTTON_VIEW, FH2_BUTTON_MENU,
+  added for EventLab in 2.9.3).
+- POPULARITY: the game's A_Star.png five times, slot kSlotStars 0..5. Tab switches (LB/RB) don't replay the view's
+  slide-in (slot kSlotTabSwitch).
+

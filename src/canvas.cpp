@@ -12,6 +12,7 @@
 #include "editor.hpp"
 #include "eventlab.hpp"
 #include "fh2mod_hud.h"
+#include "kbm.hpp"
 
 #include <windows.h>
 
@@ -459,12 +460,15 @@ std::string row(RowGroup g, int i, const std::string& attrs, const std::string& 
 // brought 50 forward as FH2's focused menu rows are (A_StoryBoard_TextMenu_Focus_ZOffset).
 std::string dialog() {
     std::string x;
-    x += "<StackPanel Canvas.Left=\"685\" Canvas.Top=\"300\" Width=\"550\"><StackPanel.RenderTransform><TranslateTransform Y=\"" + N(nDlgY) +
-         "\" /></StackPanel.RenderTransform>";
+    // the rows at a place of EventLab's (nDlgY: the mouse finds them there, dlg_rows_top), the heading and the message
+    // over them, standing on them
+    x += "<Canvas><Canvas.RenderTransform><TranslateTransform Y=\"" + N(nDlgY) + "\" /></Canvas.RenderTransform>";
+    x += "<Grid Canvas.Left=\"685\" Canvas.Top=\"-700\" Width=\"550\" Height=\"1000\"><StackPanel VerticalAlignment=\"Bottom\">";
     x += "<Border Margin=\"0,0,0,30\">" + text("A_Style_FZTextBlock_Heading_Large_Tight", kWhite, T(tDlgTitle)) + "</Border>";
     x += "<Grid Margin=\"0,0,0,6\" Opacity=\"" + N(nDlgMsg) + "\">" + box(kPanel) + "<Border Margin=\"20\">" +
          text("A_Style_FZTextBlock_Body_Tight", kWhite, T(tDlgMsg), "TextWrapping=\"Wrap\"") + "</Border></Grid>";
-    x += "<StackPanel>";
+    x += "</StackPanel></Grid>";
+    x += "<StackPanel Canvas.Left=\"685\" Canvas.Top=\"300\" Width=\"550\">";
     for (int i = 0; i < kDlgRows; ++i) {
         auto words = [&](const char* c) {
             return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(tDlgRow0 + i), "Margin=\"20,0,20,0\" VerticalAlignment=\"Center\"");
@@ -472,7 +476,7 @@ std::string dialog() {
         x += row(kGroupDlg, i, "Height=\"50\" Margin=\"0,0,0,3\" Opacity=\"" + N(nDlgRow0 + i) + "\"", words(kDark), words(kWhite));
     }
     x += "</StackPanel>";
-    x += "</StackPanel>";
+    x += "</Canvas>";
     return "<Canvas>" + screen(bDlg, "#B8000000", x) + "</Canvas>";
 }
 
@@ -609,6 +613,14 @@ std::string event_page() {
 // ---- the dialog's state -------------------------------------------------------------------------------------
 std::mutex g_dlg_mu;
 Dialog g_dlg;
+// A dialog's rows' top: the whole (the heading, 34 high and its 30 under it; the message's panel, roughly; the rows) in
+// the middle of the screen
+constexpr float kDlgPitch = 53;
+float dlg_rows_top(const Dialog& d) {
+    const float above = 64.f + (d.message.empty() ? 0.f : 46.f + 30.f * static_cast<float>((d.message.size() + 44) / 45));
+    const float h     = above + kDlgPitch * static_cast<float>(d.choices.size());
+    return std::round(540.f - h / 2 + above);
+}
 DWORD g_dlg_closed_at = 0;   // the last one went then
 DWORD g_dlg_in_at     = 0;   // a new one comes in then (after the last one's gone out)
 
@@ -768,6 +780,46 @@ void flush() {
     if (send_b) hud->set_hud_canvas_switches(g_mod, b);
 }
 
+// ---- the mouse (kbm.cpp) ------------------------------------------------------------------------------------------
+// The tilted screens (screen(): A_Style_ContentControl_ScreenTilt, turned back about their bottom edge) are drawn
+// smaller the higher up they are: a point of theirs under the cursor is found by undoing that (a perspective about the
+// middle of the screen, measured in game).
+constexpr float kTiltDeg = 9.f, kTiltEye = 2220.f;   // (MORE OPTIONS' rows measured: within a pixel)
+void untilt(float X, float Y, float* x, float* y) {
+    const float c = std::cos(kTiltDeg * 3.14159265f / 180.f), s = std::sin(kTiltDeg * 3.14159265f / 180.f);
+    float f = 1.f, h = 0.f;
+    for (int i = 0; i < 12; ++i) {
+        const float yr = 540.f + (Y - 540.f) / f;   // where it'd be, tilted, before the perspective
+        h = (1080.f - yr) / c;                      // its height over the bottom edge, flat
+        f = kTiltEye / (kTiltEye + std::max(-kTiltEye * 0.5f, h * s));
+    }
+    *x = 960.f + (X - 960.f) / f;
+    *y = 1080.f - h;
+}
+
+// MORE OPTIONS' rows (list()): under the title (34 high, measured), its gap, the description (130) and its gap
+constexpr float kListTop = 200 + 34 + 20 + 130 + 6, kListPitch = 47;
+int list_row_at(float X, float Y, int* side) {
+    float x = 0, y = 0;
+    untilt(X, Y, &x, &y);
+    if (side) *side = 0;
+    if (x < 640 || x > 1280 || y < kListTop) return -1;
+    const int r = static_cast<int>((y - kListTop) / kListPitch);
+    if (r >= kListRows) return -1;
+    if (side && x >= 1010) *side = x < 1138 ? -1 : 1;   // the value, between its arrows: its left half back, its right on
+    return r;
+}
+
+// The event page's rows (event_page())
+int ev_row_at(float X, float Y) {
+    float x = 0, y = 0;
+    untilt(X, Y, &x, &y);
+    if (x < 100 || x > 620) return -1;
+    for (int r = 0; r < kEvRows; ++r)
+        if (y >= 170 + ev_row_y(r) && y <= 170 + ev_row_y(r) + kEvStep - 6) return r;
+    return -1;
+}
+
 // ---- dialogs ----------------------------------------------------------------------------------------------------
 void dialog_open(const std::string& title, const std::string& message, std::vector<std::string> choices, std::function<void(int)> done,
                  bool back) {
@@ -784,7 +836,7 @@ void dialog_open(const std::string& title, const std::string& message, std::vect
     g_dlg_in_at     = (g_dlg.open || now - g_dlg_closed_at < 250) ? now + 220 : now;
     g_dlg.open      = true;
     play_sound(Sound::PopUpOpen);   // the game's pop-up menu opening
-    logf("dialog: %s", title.c_str());
+    tracef("dialog: %s", title.c_str());
 }
 bool dialog_is_open() {
     std::scoped_lock lk{g_dlg_mu};
@@ -812,6 +864,17 @@ bool dialog_frame(uint16_t press) {
         }
         const int n = static_cast<int>(g_dlg.choices.size());
         const int sel_was = g_dlg.sel;
+        // the mouse (kbm.cpp): a row under the cursor as it moves is chosen; a click on one takes it (A, next frame)
+        if (const KbmPointer m = kbm_pointer(); m.shown && n && (m.moved || m.click)) {
+            float x = 0, y = 0;
+            untilt(m.x, m.y, &x, &y);
+            const float top = dlg_rows_top(g_dlg);
+            const int r     = x >= 685 && x <= 1235 && y >= top ? static_cast<int>((y - top) / kDlgPitch) : -1;
+            if (r >= 0 && r < n) {
+                g_dlg.sel = r;
+                if (m.click) kbm_press(0x1000);
+            }
+        }
         if (n && (press & 0x1)) g_dlg.sel = (g_dlg.sel + n - 1) % n;   // d-pad up
         if (n && (press & 0x2)) g_dlg.sel = (g_dlg.sel + 1) % n;       // d-pad down
         if (n && (press & 0x1000)) chosen = g_dlg.sel;                  // A
@@ -830,9 +893,7 @@ bool dialog_frame(uint16_t press) {
             set_n(nDlgRow0 + i, i < n ? 1.f : 0.f);
         }
         rows_focus(kGroupDlg, n ? g_dlg.sel : -1);
-        // centred: the rows and message's height, roughly
-        const float h = 80 + (g_dlg.message.empty() ? 0.f : 36.f + 30.f * static_cast<float>((g_dlg.message.size() + 44) / 45)) + 53.f * n;
-        set_n(nDlgY, 240 - h / 2);
+        set_n(nDlgY, dlg_rows_top(g_dlg) - 300);
         if (g_dlg.back) set_help({hSelect, hCancel});
         else set_help({hSelect});
         if (chosen != -2) {

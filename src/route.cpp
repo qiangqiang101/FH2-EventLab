@@ -20,6 +20,7 @@
 #include "route.hpp"
 
 #include "canvas.hpp"
+#include "kbm.hpp"
 #include "editor.hpp"
 #include "env.hpp"
 #include "eventlab.hpp"
@@ -116,8 +117,8 @@ XPad read_pad() {
     XPad all{};
     DWORD pid = 0;
     if (HWND w = GetForegroundWindow()) GetWindowThreadProcessId(w, &pid);
-    if (!fn || pid != GetCurrentProcessId()) return all;
-    for (DWORD i = 0; i < 4; ++i) {
+    if (pid != GetCurrentProcessId()) return all;
+    for (DWORD i = 0; fn && i < 4; ++i) {
         XPad p{};
         if (fn(i, &p) != 0) continue;
         all.buttons |= p.buttons;
@@ -125,6 +126,7 @@ XPad read_pad() {
         if (std::abs(p.lx) > std::abs(all.lx)) all.lx = p.lx;
         if (std::abs(p.ly) > std::abs(all.ly)) all.ly = p.ly;
     }
+    kbm_add(&all.buttons, &all.lt, &all.rt, &all.lx, &all.ly);   // FH2 Mouse & Keyboard's keys (kbm.cpp), polled each frame
     return all;
 }
 float stick(int16_t v) {
@@ -806,6 +808,12 @@ void event_action(int row) {
 
 void event_frame(uint16_t press) {
     if (g_redraw_at.load()) return;   // leaving for the start line: the page fades with the dialog first (g_redraw_at)
+    // the mouse (kbm.cpp): the row under the cursor is chosen, a click on one takes it (A, next frame)
+    if (const KbmPointer m = kbm_pointer(); m.shown && (m.moved || m.click) && g_mode == Mode::Event && !ui::dialog_is_open()) {
+        const int r = ui::ev_row_at(m.x, m.y);
+        if (r >= 0 && r != g_ev_row) g_ev_row = r, play_sound(Sound::Move);
+        if (r >= 0 && m.click) kbm_press(kA);
+    }
     if (press & (kUp | kDown)) play_sound(Sound::Move);   // the game's menu sounds
     if (press & kUp) g_ev_row = (g_ev_row + ui::kEvRows - 1) % ui::kEvRows;
     if (press & kDown) g_ev_row = (g_ev_row + 1) % ui::kEvRows;
@@ -901,7 +909,7 @@ void measure_road(const Gate& g, float* left, float* right) {
         edge[side] = d + 0.25f;
     }
     *left = std::min(kHalfMax * 2, edge[0]), *right = std::min(kHalfMax * 2, edge[1]);
-    logf("route: the road (surface %04X) is %.1f m left and %.1f m right of the car (beyond: %04X, %04X)", road & 0xFFFF, *left, *right, beyond[0] & 0xFFFF, beyond[1] & 0xFFFF);
+    tracef("route: the road (surface %04X) is %.1f m left and %.1f m right of the car (beyond: %04X, %04X)", road & 0xFFFF, *left, *right, beyond[0] & 0xFFFF, beyond[1] & 0xFFFF);
 }
 
 
@@ -994,9 +1002,10 @@ void frame(void*) {
                 FH2_TR(g_api, g_mod, "route.rename.description", "The game's race shows this name. Enter saves it; Esc keeps the one it had."), g_r.title);
         }
     }
-    if (g_mode == Mode::Off) return;
+    if (g_mode == Mode::Off) return kbm_wants(KbmFrom::Route, 0);
     // the Blueprint Builder (or its PHOTO) has the screen and the buttons while it's on
     if (builder) {
+        kbm_wants(KbmFrom::Route, 0);
         g_shown = false;   // the editor took the layer; ours comes back after
         if (g_held) editor_hold_input(false), g_held = false;
         g_have_last = false;
@@ -1004,11 +1013,20 @@ void frame(void*) {
         return;
     }
     if (!editor_driving() && !g_held && !editor_view_only()) {   // a menu (the pause menu, the map, the rewind) is in front
+        kbm_wants(KbmFrom::Route, 0);
         g_have_last = g_have_last && g_mode == Mode::Drive;
         return;
     }
+    // a keyboard and mouse (kbm.cpp): driving, X, Y, View and Menu (its Pause key) are ours and the rest the game's;
+    // on the menus and pages, all its keys (none while the on-screen keyboard's up: that's typed into)
+    if (g_kb.load() == 1 || g_ask == Ask::Rename) kbm_wants(KbmFrom::Route, 0);
+    else if (g_mode == Mode::Drive && !ui::dialog_is_open()) kbm_wants(KbmFrom::Route, EVENTLAB_WANTS_DRIVE);
+    else kbm_wants(KbmFrom::Route, EVENTLAB_WANTS_KEYS);
+    if (g_mode == Mode::Place && !ui::dialog_is_open()) kbm_poll(0, 0);
+    else kbm_poll(kUp, kDown, ui::dialog_is_open() || g_mode == Mode::Event);   // (a dialog and the event page take the mouse)
     const XPad p         = read_pad();
-    const uint16_t press = static_cast<uint16_t>(p.buttons & ~g_pad_was);   // the pad only: no keyboard keys (the user's choice)
+    // the pad, and FH2 Mouse & Keyboard's keys through kbm.cpp: EventLab reads no keys itself (the user's choice)
+    const uint16_t press = static_cast<uint16_t>(p.buttons & ~g_pad_was);
     g_pad_was            = p.buttons;
     const bool typing    = g_kb.load() == 1;
     if (g_ask == Ask::Rename) {   // only the keyboard
@@ -1071,14 +1089,14 @@ void frame(void*) {
                     // checkpoint and put the car back, again and again)
                     if (g_len > kCircuitAfter && crossed(g_r.gates[0], g_last, pos)) {
                         if (g_r.gates.size() >= 2) {
-                            logf("route: crossed the start line: a circuit");
+                            tracef("route: crossed the start line: a circuit");
                             finish(kRouteCircuit, pos, fwd);
                         } else {
                             // L10N(max=90): a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
                             ui::toast(FH2_TR(g_api, g_mod, "route.toast.circuitNeedsCheckpoint",
                                              "Place a checkpoint (X) before you come back to the start line: a circuit needs one"),
                                       5000);
-                            logf("route: crossed the start line with no checkpoint: not a circuit yet");
+                            tracef("route: crossed the start line with no checkpoint: not a circuit yet");
                         }
                     }
                 }
@@ -1130,8 +1148,8 @@ void frame(void*) {
                 show_route();
                 set_mode(Mode::Drive);
                 g_have_last = false;
-                if (start) logf("route: start line at (%.1f, %.1f, %.1f)", g.pos[0], g.pos[1], g.pos[2]);
-                else logf("route: checkpoint %zu", g_r.gates.size() - 1);
+                if (start) tracef("route: start line at (%.1f, %.1f, %.1f)", g.pos[0], g.pos[1], g.pos[2]);
+                else tracef("route: checkpoint %zu", g_r.gates.size() - 1);
                 break;
             }
             if (press & kB) {

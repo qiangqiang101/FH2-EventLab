@@ -14,9 +14,11 @@ struct CommunityItem {
     std::string info;           // a line for its tile: "SPRINT 0.7 KM, 7 GATES, 142 OBJECTS"
     int track = 542;            // the map it's made for (the game's track id; 542 the mainland, 549 Storm Island)
     int downloads = 0;
+    int popularity = 0;         // 0..5 stars: how many players have it in their FAVORITES (the server's)
     std::string code;           // its share code from the server, 9 digits ("" from an older server or list)
     bool mine = false, hidden = false;
     bool picture = false;       // its picture is in its slot (community_picture_xaml)
+    bool tried   = false;       // its picture asked for (in or not): its tile's spinner goes
 };
 
 struct CommunityList {
@@ -27,7 +29,7 @@ struct CommunityList {
     uint32_t serial = 0;        // changes each time the list (or a picture in it) changes
 };
 
-constexpr int kCommunityItems = 24;   // a page of the server's list (and picture slots)
+constexpr int kCommunityItems = 50;   // a page of the server's list (and picture slots; the server's PAGE)
 
 std::string community_location(int track);
 std::string community_code_text(const std::string& code);   // "482 913 057" (the digits in threes), "" for none   // a map's name for the player: MAINLAND, STORM ISLAND...
@@ -36,6 +38,10 @@ std::string community_unavailable();   // why sharing can't work (no CommunityGa
 // fetched on a thread; `by` what the query's looked for in: "name" (titles), "creator" (gamertags), "code" (share codes),
 // "" all of them
 void community_list(const std::string& kind, const std::string& query, bool mine, const std::string& by = "");
+// the search menu's: name in the titles, creator in the gamertags, code a share code; those that aren't "" together
+// sort: "" or "latest" (newest first), "popularity", "downloads"
+void community_find(const std::string& kind, const std::string& name, const std::string& creator, const std::string& code,
+                    const std::string& sort = "");
 CommunityList community_list_now();
 void community_share(const std::string& kind, const std::string& name);   // a saved event (layouts) or prefab, by file name
 void community_download(const CommunityItem& it);

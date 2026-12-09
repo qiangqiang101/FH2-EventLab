@@ -855,7 +855,7 @@ float d_car_route(uint8_t* car, void* trackable) {
         if (s > it->second + 25.f + allow) {
             static uint32_t told = 0;
             if (told++ < 20)
-                logf("gamerace: a car's place on the line jumped %.0f m -> %.0f m (at (%.1f, %.1f, %.1f), %.1f m off it): kept at %.0f m",
+                tracef("gamerace: a car's place on the line jumped %.0f m -> %.0f m (at (%.1f, %.1f, %.1f), %.1f m off it): kept at %.0f m",
                      it->second, s, q[0], q[1], q[2], dist, it->second);
             s    = it->second;
             kept = true;
@@ -1021,6 +1021,7 @@ std::atomic<int> g_host_track{-1};
 std::mutex g_title_mu;
 std::string g_race_title;
 std::string g_race_title_en;   // its English (the default title's), for a code page without its letters (game_text)
+std::string g_race_creator;    // the race intro's "<GAMERTAG> PRESENTS": the event's creator, in capitals
 std::string game_text(const std::string& utf8, const char* english);   // below
 using TrackNameFn = void** (*)(void**, int);
 TrackNameFn o_track_name = nullptr;
@@ -1045,8 +1046,8 @@ void** d_track_name(void** out, int track) {
 // for an online event (EventLab's solo race's host) by 0xE58F90(panel) (the town of the event in the game options;
 // Castelletto for EventLab's host), for an AnthemEvent by 0xE59410(panel), elsewhere by the setter 0xE6E7A0(panel,
 // display string). After either filler, while EventLab's race is armed, it's set again, through the setters, to
-// "EVENTLAB" over the route's kind, "CIRCUIT" or "SPRINT" (Panel1Content1, +0x418, setter 0xE6E6C0; it was
-// "HORIZON SOLO").
+// the event's creator's gamertag over "PRESENTS" (Panel1Content1, +0x418, setter 0xE6E6C0; it was "HORIZON SOLO"),
+// as FH5's EventLab races open.
 // Text for the game's MakeDisplayString (0x323310), which reads it in the Windows code page, not UTF-8 (the
 // platform's game-notes.md): `utf8` (a translation) in the code page; `english` instead when the code page hasn't
 // one of its letters (Japanese on a Western Windows, say), so it never shows garbled.
@@ -1079,15 +1080,15 @@ void panel_text(uint8_t* panel, uintptr_t setter, const char* utf8) {
     if (InterlockedDecrement(reinterpret_cast<volatile LONG*>(text + 0x10)) == 0) reinterpret_cast<void (*)(uint8_t*)>(g_base + 0x257730)(text);
 }
 void eventlab_title(uint8_t* panel) {
-    panel_text(panel, 0xE6E7A0, "EVENTLAB");   // the mod's name: stays English
-    const bool sprint = g_event_race.load() == kSprintEvent;
-    const std::string kind = game_text(sprint
-                                           // L10N(max=24): the race intro's title panel, under EVENTLAB (the mod's name): a sprint race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-                                           ? FH2_TR(g_api, g_mod, "race.intro.sprint", "SPRINT")
-                                           // L10N(max=24): the race intro's title panel, under EVENTLAB (the mod's name): a circuit race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-                                           : FH2_TR(g_api, g_mod, "race.intro.circuit", "CIRCUIT"),
-                                       sprint ? "SPRINT" : "CIRCUIT");
-    panel_text(panel, 0xE6E6C0, kind.c_str());
+    std::string creator;
+    {
+        std::scoped_lock lk{g_title_mu};
+        creator = g_race_creator;
+    }
+    // the gamertag as it is ("EVENTLAB" where it's empty, or has a letter the PC's Windows code page lacks)
+    panel_text(panel, 0xE6E7A0, game_text(creator.empty() ? "EVENTLAB" : creator, "EVENTLAB").c_str());
+    // L10N(max=24): the race intro's title panel, under the event's creator's gamertag ("<GAMERTAG> PRESENTS"), in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+    panel_text(panel, 0xE6E6C0, game_text(FH2_TR(g_api, g_mod, "race.intro.presents", "PRESENTS"), "PRESENTS").c_str());
 }
 using PanelFillFn = void (*)(uint8_t* panel, void* a, void* b, void* c);
 PanelFillFn o_fill_online = nullptr, o_fill_anthem = nullptr;
@@ -1109,7 +1110,7 @@ RivalsCarFn o_rivals_car = nullptr;
 bool d_rivals_car(uint8_t* module) {
     if (!g_armed.load()) return o_rivals_car(module);
     static DWORD told = 0;
-    if (GetTickCount() - told > 10000) told = GetTickCount(), logf("gamerace: no rival after this race (EventLab's)");
+    if (GetTickCount() - told > 10000) told = GetTickCount(), tracef("gamerace: no rival after this race (EventLab's)");
     return false;
 }
 
@@ -1313,13 +1314,13 @@ void go_frame() {
     if (!c.r2r) {
         logf("gamerace: free roam's race-to-race switch isn't there (not in offline free roam?); start a race from a championship");
         std::scoped_lock lk{g_r2r_mu};   // the ones there are, and their flows (to see why)
-        logf("gamerace: %zu race-to-race components made", g_r2r.size());
+        tracef("gamerace: %zu race-to-race components made", g_r2r.size());
         for (uint8_t* rc : g_r2r) {
             const size_t size = peek_or<size_t>(rc, 0xF8, 0), cap = peek_or<size_t>(rc, 0x100, 0);
             char flow[128] = {};
             const void* text = cap >= 16 ? peek_or<void*>(rc, 0xE8, nullptr) : static_cast<const void*>(rc + 0xE8);
             if (size && size < 120 && text) copy_safe(flow, text, size);
-            logf("gamerace:   %p flow (%zu) \"%s\"", static_cast<void*>(rc), size, flow);
+            tracef("gamerace:   %p flow (%zu) \"%s\"", static_cast<void*>(rc), size, flow);
         }
         return;
     }
@@ -1385,7 +1386,7 @@ void gamerace_world_frame(const float player[3]) {
     static DWORD traced = 0;
     if (const DWORD until = g_trace_until.load(); until && static_cast<int32_t>(until - GetTickCount()) > 0 && GetTickCount() - traced > 2000) {
         traced = GetTickCount();
-        logf("gamerace: the player's car at (%.1f, %.1f, %.1f)", player[0], player[1], player[2]);
+        tracef("gamerace: the player's car at (%.1f, %.1f, %.1f)", player[0], player[1], player[2]);
     }
     // The race's start puts the car on its grid slot, then, as the countdown comes, back behind it and drives it in,
     // on the map's own ground: under any of EventLab's objects there (tested: a start on a deck 5 m up, the car put
@@ -1469,6 +1470,7 @@ void gamerace_world_frame(const float player[3]) {
                            // L10N(max=24): a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
                            : FH2_TR(g_api, g_mod, "race.title.sprint", "EVENTLAB SPRINT");
         g_race_title_en = !r.title.empty() ? r.title : r.type == kRouteCircuit ? "EVENTLAB CIRCUIT" : "EVENTLAB SPRINT";
+        g_race_creator  = text_upper(!r.creator.empty() ? r.creator : creator_name());
     }
     std::string log;
     std::vector<float> road;

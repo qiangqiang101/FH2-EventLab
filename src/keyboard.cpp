@@ -105,7 +105,7 @@ void run(void* p) {
     }
     if (info) vcall<ULONG>(info, 2);
     vcall<ULONG>(op, 2);
-    logf("keyboard: %s", r.ok ? ("typed \"" + r.result + "\"").c_str() : status == 2 ? "cancelled" : "no text (error)");
+    tracef("keyboard: %s", r.ok ? ("typed \"" + r.result + "\"").c_str() : status == 2 ? "cancelled" : "no text (error)");
 }
 
 DWORD WINAPI ask_thread(LPVOID p) {

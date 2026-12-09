@@ -61,7 +61,7 @@ MakeCollFn o_make_coll = nullptr;
 void d_make_coll(uint8_t* tp, const uint32_t* idx) {
     if (g_tp.load(std::memory_order_relaxed) != tp) {
         g_tp = tp;
-        logf("wm: track presentation %p", static_cast<void*>(tp));
+        tracef("wm: track presentation %p", static_cast<void*>(tp));
     }
     o_make_coll(tp, idx);
 }
@@ -118,7 +118,7 @@ bool pin_model(uint8_t* tp, int model) {
         const uint32_t ti = peek_or<uint32_t>(t, 0, 0) & 0xFFFFFF;
         if (uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(ti) * 8, nullptr)) poke<uint8_t>(tex, 8, 1);
     }
-    logf("wm: world model %d kept loaded (%d textures)", model, n);
+    tracef("wm: world model %d kept loaded (%d textures)", model, n);
     return true;
 }
 
@@ -192,15 +192,16 @@ struct DirectLoad {
 void piece_info(uint8_t* info, int model);   // below: an add-on piece's slot record
 
 // Storm Island names models for many props (their breakable definitions do: the Postbox's 164, the Apple Trees' 203,
-// most road signs, the Bus Shelter) that none of its packages has, and many textures its records list without their
-// pictures: the island itself never draws those. The mainland has them: EventLab's copy of the island's smallest package,
-// fh2-mods\EventLab\island_package\GeoChunk3.minizip with ChunkMap3.dat (tools/prop_pictures/island_package.py: its 4
-// entries as they were, then the mainland's parts of those textures by their island slots, 0x05000000 | slot << 4 |
-// part; the two maps' records of each are the same), served as media\tracks\test03\ at the game's start (the override
-// folder is only seen then). The models are loose files (fh2-mods\EventLab\island_models\Test03out.NNNNN.modelbin, the
-// mainland's file of the same mesh by the island's number, put in game:\Media\tracks\Test03\patch_bin\ and read for a
-// model whose resource has +0x10 set, as the Hot Wheels pieces are): put in the package too, they never came in. Their
-// textures come from the package (direct_load asks for each from the package that has it).
+// most road signs, the Bus Shelter) that none of its packages has: the island itself never draws those. They're loaded
+// from the mainland's files (fh2-mods\EventLab\island_models\Test03out.NNNNN.modelbin, the mainland's file of the same
+// mesh by the island's number; tools/prop_pictures island_models), put in game:\Media\tracks\Test03\patch_bin\ at the
+// game's start and read for a model whose resource has +0x10 set, as the Hot Wheels pieces are; with the textures
+// their materials name (g_island_tex) where the island has them.
+// Textures the island has no pictures of can't be added (tested 2026-12-09): a track texture is only ever an entry of
+// one of the track's archives (0x1391040: "<*>N" of the package), and Azimuth mounts the island as a content package
+// (H:\media\tracks\test03\geochunkN.minizip) the override folder doesn't reach: a replaced ChunkMap3.dat was read
+// (it's game:\), its archive wasn't, and a bigger one crashed Azimuth at start. The 32 borrowed props that need such
+// textures drew black, so they're left out of the island's library (library_hidden_549.txt).
 std::set<int> g_island_loose;
 std::map<int, std::vector<uint32_t>> g_island_tex;   // the textures each loose file's materials name (their hashes)
 bool island_loose(int m) { return current_track() == 549 && g_island_loose.count(m) > 0; }
@@ -256,7 +257,7 @@ void direct_load(void* a) {
     MsString name;
     int mm = from, k = -1, ee = e;
     void* src = reinterpret_cast<void* (*)(uint8_t*, int*, int*, MsString*, int, int*, int)>(g_base + 0x1333410)(tp, &mm, &k, &name, e, &ee, 4);
-    if (loose) logf("wm: model %d read from \"%s\" (entry %d, source %p)", m, name.c_str(), k, src);
+    if (loose) tracef("wm: model %d read from \"%s\" (entry %d, source %p)", m, name.c_str(), k, src);
     uint8_t* info = infos + static_cast<std::ptrdiff_t>(m) * 0x90;
     void** tvt    = *reinterpret_cast<void***>(tp);
     void* q       = reinterpret_cast<void* (*)(uint8_t*)>(tvt[0x458 / 8])(tp);
@@ -311,7 +312,8 @@ void direct_load(void* a) {
     // format, then a word a part, its levels in the top 4 bits) and its object's part count (+9) made to say so first.
     std::vector<std::pair<uint32_t, int>> list;   // slot, package (-1: the model's); the pack's first (a slot the
                                                   // model lists too is asked for once, the first time)
-    if (loose && current_track() == 542 && packs_piece(m) && texs && hashes) {
+    const bool pack_piece = loose && current_track() == 542 && packs_piece(m);
+    if (pack_piece && texs && hashes) {
         uint8_t* tend   = peek_or<uint8_t*>(tp, 0xF798, nullptr);
         const size_t nt = tend > texs ? static_cast<size_t>(tend - texs) / 8 : 0;
         for (const PackTexture& pt : packs_textures()) {
@@ -339,7 +341,7 @@ void direct_load(void* a) {
                 poke<uint8_t>(tex, 0xA, 0);
                 // the object keeps its own copy of the record's part words (+0x30: one a part)
                 for (int k = 0; k < 8; ++k) poke<uint32_t>(tex, 0x30 + 4 * k, r[6 + k]);
-                logf("wm: texture %d (%08X) is the pack's (package %d, %d x %d)", pt.slot, pt.hash, pt.package, pt.width, pt.height);
+                tracef("wm: texture %d (%08X) is the pack's (package %d, %d x %d)", pt.slot, pt.hash, pt.package, pt.width, pt.height);
             }
             list.push_back({static_cast<uint32_t>(pt.slot), pt.package});
         }
@@ -375,12 +377,6 @@ void direct_load(void* a) {
                 pe            = own >= 0 && own < 256 ? own : e;
             }
             uint8_t* tex = peek_or<uint8_t*>(texs, static_cast<std::ptrdiff_t>(ti) * 8, nullptr);
-            if (island_loose(m)) {   // (testing)
-                static int told = 0;
-                if (told++ < 60)
-                    logf("wm: island model %d texture %d (%08X): package %d, %s", m, ti, peek_or<uint32_t>(hashes, static_cast<std::ptrdiff_t>(ti) * 0x38, 0), pe,
-                         !tex ? "no texture object" : peek_or<uint8_t>(tex, 8, 1) ? "asked for already" : "asked for now");
-            }
             if (!tex || peek_or<uint8_t>(tex, 8, 1)) continue;
             poke<uint8_t>(tex, 8, 1);
             const int which  = peek_or<uint8_t>(tex, 0xA, 0) ? 1 : 0;
@@ -400,7 +396,7 @@ void direct_load(void* a) {
             ++asked;
         }
     }
-    logf("wm: world model %d asked for on its own (package %d, %d textures asked for)", m, e, asked);
+    tracef("wm: world model %d asked for on its own (package %d, %d textures asked for)", m, e, asked);
     dl->result = 1;
 }
 
@@ -460,7 +456,7 @@ void zone_step(void* a) {
             } else {
                 reinterpret_cast<void (*)(uint8_t*, int)>(g_base + 0x1330100)(tp, z.zone);
                 z.state = 1, z.since = now;
-                logf("wm: loading world model %d (its original's zone %d)", z.model, z.zone);
+                tracef("wm: loading world model %d (its original's zone %d)", z.model, z.zone);
             }
         } else if (z.state == 1 && model_ready(tp, z.model)) {
             z.state = 2, z.since = now;
@@ -801,7 +797,7 @@ void piece_info(uint8_t* info, int m) {
         poke(info, 0x30, centre);
         poke(info, 0x40, half);
         for (int l = 0; l < 4; ++l) poke<int32_t>(info, 0x6C + 4 * l, m);
-        logf("wm: piece %d: its box (%.1f x %.1f x %.1f m) and every detail level its own", m, half[2] * 2, half[1] * 2, half[0] * 2);
+        tracef("wm: piece %d: its box (%.1f x %.1f x %.1f m) and every detail level its own", m, half[2] * 2, half[1] * 2, half[0] * 2);
     }
 }
 
@@ -1221,7 +1217,7 @@ void pick_frame() {
                     std::scoped_lock lk{g_shapes_mu};
                     g_shapes[{track, p.model}] = std::make_shared<Shape>(sh);
                 }
-                logf("wm: copied world model %d (#%d): %zu triangles, box %.1f x %.1f x %.1f m", p.model, p.index, sh.tri.size() / 4, p.box.half[0] * 2,
+                tracef("wm: copied world model %d (#%d): %zu triangles, box %.1f x %.1f x %.1f m", p.model, p.index, sh.tri.size() / 4, p.box.half[0] * 2,
                      p.box.half[1] * 2, p.box.half[2] * 2);
             }
         }
@@ -1908,20 +1904,6 @@ std::string worldmodels_command(const std::string& args) {
 int worldmodels_track() { return current_track(); }
 
 void worldmodels_install_files() {
-    const std::string dir = eventlab_folder("") + "\\island_package\\";
-    int n = 0;
-    for (const char* f : {"GeoChunk3.minizip", "ChunkMap3.dat"}) {
-        std::string data;
-        if (FILE* fp = std::fopen((dir + f).c_str(), "rb")) {
-            char buf[65536];
-            for (size_t k; (k = std::fread(buf, 1, sizeof buf, fp)) > 0;) data.append(buf, k);
-            std::fclose(fp);
-        }
-        const std::string media = std::string("media\\tracks\\test03\\") + f;
-        if (!data.empty() && g_api->set_file(g_mod, media.c_str(), data.data(), data.size())) ++n;
-        else g_api->clear_file(g_mod, media.c_str());
-    }
-    logf("wm: Storm Island's added package %s", n == 2 ? "put in (the missing models' textures)" : "not put in: the island's own");
     WIN32_FIND_DATAA fd;
     const std::string models = eventlab_folder("") + "\\island_models\\";
     HANDLE h = FindFirstFileA((models + "Test03out.*.modelbin").c_str(), &fd);

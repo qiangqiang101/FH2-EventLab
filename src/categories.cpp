@@ -5,6 +5,7 @@
 
 #include "eventlab.hpp"
 #include "layout.hpp"
+#include "world.hpp"
 #include "worldmodels.hpp"
 #include "travel.hpp"
 #include "eventlab_objnames.inc"   // kObjectNames (objinc.py from l10n/objects/objects.pot)
@@ -13,6 +14,7 @@
 #include <cctype>
 #include <cstring>
 #include <map>
+#include <set>
 #include <mutex>
 
 namespace el {
@@ -122,9 +124,8 @@ int category_of(const std::string& n) {
 
 // Props never drawn away from where the game itself has them, left out of the library: one list per map, as each map
 // loads its own models. The mainland's (assets/library_hidden.txt, from tools/prop_pictures/propzones.py): models no PVS
-// zone lists. Storm Island's (library_hidden_549.txt, tested 2026-12-09): asked for from their zones the island's never
-// loaded (its zone loads didn't take), so only the models the island keeps loaded everywhere are shown, the ones that
-// were loaded at two places 1.2 km apart (the rest drew there and not elsewhere, or nowhere).
+// zone lists. Storm Island's (library_hidden_549.txt, 2026-12-09): the 7 props whose models no file of either map has,
+// and the 32 borrowed from the mainland (worldmodels.cpp) that need textures the island has no pictures of (drawn black).
 bool listed_hidden(const std::string& n) {
     static std::mutex mu;
     static std::map<int, std::vector<std::string>> lists;   // by track
@@ -235,6 +236,24 @@ std::string library_name(const std::string& n) {
                                        [](const ObjectName& o, const std::string& k) { return std::strcmp(o.key, k.c_str()) < 0; });
     const char* english = it != end && key == it->key ? it->english : key.c_str();
     return fh2_tr(g_api, g_mod, ("obj." + key).c_str(), english);   // keys made at run time: l10n/objects, not the .pot
+}
+
+std::vector<std::string> library_prefabs_here(const std::vector<std::string>& prefabs) {
+    const std::vector<CatalogItem> cat = world_catalog();
+    if (cat.empty()) return prefabs;
+    std::set<std::string> here;
+    for (const CatalogItem& c : cat)
+        if (!hidden(c.name)) here.insert(c.name);
+    std::vector<std::string> out;
+    for (const std::string& name : prefabs) {
+        std::vector<Prop> props;
+        if (!prefab_load(name, &props).empty()) continue;
+        const bool fits = std::all_of(props.begin(), props.end(), [&](const Prop& p) {
+            return p.name.rfind("model:", 0) == 0 ? worldmodels_model_of(p.name) >= 0 : here.count(p.name) > 0;
+        });
+        if (fits) out.push_back(name);
+    }
+    return out;
 }
 
 } // namespace el

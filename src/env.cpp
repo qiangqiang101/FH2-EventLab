@@ -81,12 +81,12 @@ void set_tod(int i) {
         g_tod_was   = peek_or<float>(t, 0x10, 0);
         g_stop_was  = peek_or<uint8_t>(t, 0x24, 0);
         g_saved_tod = true;
-        logf("env: the time was %.0f s (%s)", g_tod_was, g_stop_was ? "stopped" : "running");
+        tracef("env: the time was %.0f s (%s)", g_tod_was, g_stop_was ? "stopped" : "running");
     }
     const float secs = i > 0 ? kTimes[i].hours * 3600.f : g_tod_was;
     reinterpret_cast<void (*)(void*, float, int)>(g_base + kSetTime)(t, secs, 1);
     if (!peek_or<uint8_t>(t, 0x27, 0)) poke<uint8_t>(t, 0x24, i > 0 ? 1 : g_stop_was);
-    logf("env: time of day %s (%.0f s)", kTimes[i].name, secs);
+    tracef("env: time of day %s (%.0f s)", kTimes[i].name, secs);
 }
 
 // A preset forced (its index in Presets.xml's order).
@@ -114,7 +114,7 @@ void set_weather(int i) {
         if (g_preset_was >= 0) force(w, g_preset_was), g_free_at = GetTickCount() + 10000;
         else reinterpret_cast<void (*)(void*)>(g_base + kFreeWeather)(w);
         g_weather_forced = false;
-        logf("env: the weather back to preset %d", g_preset_was);
+        tracef("env: the weather back to preset %d", g_preset_was);
         g_preset_was = -1;
         return;
     }
@@ -124,13 +124,13 @@ void set_weather(int i) {
     const int preset = reinterpret_cast<int (*)(void*, const MsvcString*)>(g_base + kPresetIndex)(w, &name);
     force(w, preset);
     g_weather_forced = true;
-    logf("env: weather %s (preset %d; it was %d)", kWeathers[i].name, preset, g_preset_was);
+    tracef("env: weather %s (preset %d; it was %d)", kWeathers[i].name, preset, g_preset_was);
 }
 void free_later() {
     if (!g_free_at || static_cast<int32_t>(GetTickCount() - g_free_at) < 0) return;
     g_free_at = 0;
     if (uint8_t* w = weather()) reinterpret_cast<void (*)(void*)>(g_base + kFreeWeather)(w);
-    logf("env: the weather goes its own way again");
+    tracef("env: the weather goes its own way again");
 }
 
 void apply(void*) {
@@ -145,7 +145,7 @@ void apply(void*) {
         }
         if (g_weather_forced) set_weather(0);
         g_tod_now = g_weather_now = 0;
-        logf("env: the time and weather are as they were");
+        tracef("env: the time and weather are as they were");
         return;
     }
     if (!g_want.exchange(false)) return;

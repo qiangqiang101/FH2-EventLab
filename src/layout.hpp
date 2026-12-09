@@ -51,6 +51,7 @@ struct Route {
     int drivatars = 5;         // Drivatars racing it (0 to 11)
     bool tested = false;       // its test drive was finished (PUBLISH needs it)
     bool published = false;    // published: shared in fh2-mods\EventLab\published
+    std::string creator;       // who made it: the file's "creator" (its top level, read with the route; saving writes creator_name())
 };
 
 // The layout being edited. Guarded by g_layout_mu: the world update, commands and hotkeys all touch it.

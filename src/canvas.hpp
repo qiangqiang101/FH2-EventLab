@@ -250,6 +250,14 @@ void outline_at(float x, float y, float scale);
 constexpr float kEvStep = 90, kEvGap = 18;   // the event page's rows: a row's height and its gap, and the gap before TEST DRIVE
 inline float ev_row_y(int row) { return row * kEvStep + (row >= 5 ? kEvGap : 0); }
 
+// ---- the mouse (kbm.cpp's pointer, in the canvas's 1920 x 1080) ----
+// The point of a tilted screen (a dialog, MORE OPTIONS, the event page) under the cursor at (X, Y).
+void untilt(float X, float Y, float* x, float* y);
+// MORE OPTIONS' row under the cursor (-1 none); `side` -1 / 1 on its value's left / right half, else 0.
+int list_row_at(float X, float Y, int* side);
+// The event page's row under the cursor (-1 none).
+int ev_row_at(float X, float Y);
+
 // The event page's row labels.
 extern const char* const kEvLabels[kEvRows];
 

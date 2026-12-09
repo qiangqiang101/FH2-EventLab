@@ -1,25 +1,30 @@
 <h1 align="center">EventLab for Forza Horizon 2</h1>
 
-**EventLab**, the event creator from Forza Horizon 5, brought to **Forza Horizon 2** on PC (Azimuth). Place the game's props anywhere in the open world, build layouts with a free-flying editor, share groups of props as prefab files, drive your own routes, and race them against the clock.
+**EventLab**, the event creator from Forza Horizon 5, brought to **Forza Horizon 2** on PC (Azimuth). Place the game's props anywhere in the open world, build layouts with a free-flying editor, drive your own routes and race them against Drivatars, and share your events and prefabs with everyone, on the mainland and on Storm Island.
 
 EventLab is a mod for the [FH2 Mod Platform](https://github.com/Trinculo54/fh2-mod-platform).
 
+![Main](screenshots/main.png)
+![Blueprint](screenshots/blueprints.png)
+![Creator](screenshots/creator.png)
+![Objects](screenshots/objects.png)
+
 > [!NOTE]
-> EventLab is a work in progress. Custom models (your own meshes) aren't in yet.
+> EventLab is a work in progress. Custom models (your own meshes) aren't in yet: [docs/custom-models.md](docs/custom-models.md) explains how add-on pieces work and what's missing.
 
 ## The EventLab hub
 
 **Pause > COMMUNITY**: the FORZA HUB tile is now **EVENTLAB**, with a picture of its own (the PORSCHE tab's FORZA HUB tile is left as it is). It opens the hub:
 
-- **BLUEPRINTS**: start a new, empty FREE ROAM LAYOUT (the other kinds are coming later).
-- The hub: **MY EVENTS** (the big tile), **CREATE ROUTE** and **PREFABS**.
+- The hub: **BLUEPRINT EVENTS** (the big tile), **CREATE EVENT** and **PREFABS**.
+- **EVENTS** has four tabs (LB / RB): **COMMUNITY EVENTS** (it opens on this one), **MY EVENTS**, **FAVORITES** and **HISTORY**. See [Community events and prefabs](#community-events-and-prefabs).
 - **MY EVENTS**: your saved events and layouts, in a row of tiles like the game's own (the chosen one on the second tile, lifted; the row slides as you move), each with its flyer and its event's name. Choosing one puts it in the world. If it has a route, you can race it (**Enter Event**, the game's own race) or **Edit Event**; Back takes it away again. **X** deletes one (it asks first; its file and picture are deleted for good), **Y** renames it (an event's name; a layout without a route, its file's), with the keyboard.
-- **CREATE ROUTE**: drive a route of your own (see below).
-- **PREFABS**: your prefabs and ones others have shared (put their files in the prefabs folder), in a grid with their pictures. Choose one and the Blueprint Builder starts holding it. **View** searches them by name or creator (it opens the keyboard), **Y** renames one. A prefab or layout you save records you as its creator (your gamertag as Azimuth signs you in, or `[EventLab] Creator` in EventLab.ini).
+- **CREATE EVENT**: a new event, starting with driving its route (see below).
+- **PREFABS** has two tabs: **COMMUNITY PREFABS** (shared by others) and **MY PREFABS** (yours, and ones you've downloaded or put in the prefabs folder), in a grid with their pictures. Choose one of yours for its menu: **Rename**, **Share** or **Delete** (they're in the Blueprint Builder's library too). **View** opens the same search as the events' (prefab name, creator, share code: a prefab keeps its share code once it's shared or downloaded), **X** shares one, **Y** renames one. Only prefabs whose pieces the map you're on has are listed (a mainland prefab doesn't show on Storm Island, and the other way round). A prefab or layout you save records you as its creator (your gamertag as Azimuth signs you in, or `[EventLab] Creator` in EventLab.ini).
 
 ## The Blueprint Builder
 
-The Blueprint Builder is EventLab's editor, made to work like FH5's. Open it from CREATE ROUTE (**View**), or while driving with **LB + RB + D-pad up**. The camera leaves the car and flies. The crosshair in the middle of the screen is where things go; a hand shows in it when it's over one of your objects. The top left says the mode (CREATION MODE or SELECTION MODE) and the camera, the top right your blueprint's OBJECTS budget and how many props are selected.
+The Blueprint Builder is EventLab's editor, made to work like FH5's. Open it from an event: CREATE EVENT (**View** while driving the route), or **EDIT BLUEPRINT** on the event's page. An event is always its objects and its route together. The camera leaves the car and flies. The crosshair in the middle of the screen is where things go; a hand shows in it when it's over one of your objects. The top left says the mode (CREATION MODE or SELECTION MODE) and the camera, the top right your blueprint's OBJECTS budget and how many props are selected.
 
 **Cameras** (**L3**, or MORE OPTIONS): FREE CAM flies (left stick level, right stick look, RT / LT up and down). ORBIT CAM turns round a point on the ground: the left stick moves the point, the right stick turns round it, RT / LT bring the camera nearer or further.
 
@@ -54,7 +59,7 @@ Props stay where you put them: when you drive away and come back, they're back i
 
 ## Creating a route
 
-Choose **CREATE ROUTE** in the hub: the menus close and you're back on the road. There's no start line yet: drive to where your route should start (the Blueprint Builder works meanwhile) and press **X** to place the start line, as a checkpoint is placed (left stick slides it, the triggers narrow or widen it, A confirms). Then drive. The top right shows ROUTE LENGTH and the checkpoints.
+Choose **CREATE EVENT** in the hub: the menus close and you're back on the road. There's no start line yet: drive to where your route should start (the Blueprint Builder works meanwhile) and press **X** to place the start line, as a checkpoint is placed (left stick slides it, the triggers narrow or widen it, A confirms). Then drive. The top right shows ROUTE LENGTH and the checkpoints.
 
 | Controller | Does |
 |---|---|
@@ -79,6 +84,24 @@ Laps, Drivatars, time of day and weather are chosen in the game's own EVENT OPTI
 
 While you're creating (the Blueprint Builder or a route), the traffic and the free-roam Drivatars are taken away and none join the roads (they come back when you're done), so nothing knocks your props about or hits your car; Nitro System's NOS is off, and FH2 ANNA is hidden.
 
+## Community events and prefabs
+
+Events and prefabs can be shared on the **CommunityGarage** community server, the one CommunityGarage's liveries and tunes use, under the same accounts, limits and moderation.
+
+- **Sharing**: an event from its event page (**PUBLISH**, then **SHARE**: it has to have been test driven first), a prefab with **X** in MY PREFABS. Each share gets a 9-digit **share code** (shown under its description) anyone can search for. Sharing needs the CommunityGarage mod (its account); without it you can still browse, download and race.
+- **COMMUNITY EVENTS**: the 50 newest shared events, each with its picture, creator, downloads, map (LOCATION) and **POPULARITY** (stars: how many players have it in their FAVORITES; 6, 16, 26, 41 and 61 favourites for one to five). **A** races one (**Enter Event**: it isn't added to MY EVENTS), **X** reports it to the moderators, **Y** adds it to FAVORITES or takes it out.
+- **Search** (**View**): EVENT NAME, CREATOR (gamertag) and SHARE CODE, any or all of them, then SEARCH. **Sort** (**Menu**): LATEST (the default), POPULARITY or DOWNLOADS. Both reset when you leave EVENTS.
+- **FAVORITES** and **HISTORY** (the community events you've raced) are kept on your PC (`fh2-mods\EventLab\community\favorites.json`, `history.json`), with the pictures, so they show without the server too.
+- **COMMUNITY PREFABS**: **A** downloads one into MY PREFABS, **X** reports it, **Y** takes one of yours off the server.
+
+## Storm Island
+
+EventLab works on Storm Island too: the Blueprint Builder, routes, races and sharing. Events record the map they were made on. Entering an event made on the other map takes you there first with the game's own trip (its loading screen), then starts the race or opens the event page. On the island the library shows the objects the island can draw; the 39 it can't (models or textures the island doesn't have) are left out.
+
+## Keyboard and mouse
+
+EventLab's own screens (the Blueprint Builder, the route creator, the event page and their menus) read the controller themselves, so keys and the mouse reach them only through [FH2 Mouse & Keyboard](https://github.com/qiangqiang101/FH2-MouseKeyboard), which gives them its keys (EventLab's `EventLab.Input` interface, `include/eventlab_input.h`). With it, its menu keys work them as the controller's buttons do (Enter select, Esc back, the arrows, X / Y, Tab for View, M for Menu, Page Up / Page Down, Z / C the triggers, F / V the stick clicks), right click is B. Their menus take the mouse as the game's do: the row under the cursor is chosen and a click takes it (on a MORE OPTIONS value, a click on its left or right half changes it), a click on a library tab goes to it, and a click on a library tile chooses it (a second click on the chosen one picks it up). The tabs on EventLab's EVENTS and PREFABS pages can be clicked too. In the Blueprint Builder W A S D fly, Q / E go down and up, the mouse looks around and the wheel turns what you hold (in the library it steps along the row). In the route creator the car drives on the driving keys, and X, Y, Tab and M (or Esc) are the route creator's. While you type a name no key does anything else. The keys are FH2 Mouse & Keyboard's, set on its Keyboard & Mouse page. Without it, EventLab is the controller's, as before.
+
 ## Racing a route
 
 In **MY EVENTS**, choose an event, then **Enter Event**: the game's own solo race on your route. The menus close and it starts where you are (it needs **Extra Options** with its **Show All Events** switched on):
@@ -87,7 +110,7 @@ In **MY EVENTS**, choose an event, then **Enter Event**: the game's own solo rac
 2. Your car.
 3. The race: a grid of Drivatars, your checkpoints, and the game's results.
 
-It's a standalone race, not tied to any championship, so your career isn't touched. The race shows your event's name, and when it's over the event's props and route are taken away. Drive the route again in CREATE ROUTE if it was made before EventLab recorded the line you drive, so the Drivatars can follow it off the road too.
+It's a standalone race, not tied to any championship, so your career isn't touched. The race shows your event's name, and when it's over the event's props and route are taken away. Drive the route again (CREATE/CHOOSE ROUTE on the event's page) if it was made before EventLab recorded the line you drive, so the Drivatars can follow it off the road too.
 
 The event page's **TEST DRIVE** is the same game race with no Drivatars, you alone on your route. Reach the finish and PUBLISH unlocks; after the results you're back on the event page. During the game's race only its own checkpoint flares show (EventLab's are off until it's over).
 
@@ -113,7 +136,7 @@ Saving a blueprint or prefab in the Blueprint Builder (and the event page's CUST
 
 MY EVENTS and PREFABS show the photo. Finishing a route takes a picture of the road ahead, until you take a flyer. A picture is saved next to its layout or prefab as `<name>.swatchbin`, the game's own picture format, so share it with the `.json`.
 
-## Sharing prefabs and layouts
+## Files
 
 Everything is saved as small text files (JSON) in your Azimuth folder:
 
@@ -122,13 +145,18 @@ Everything is saved as small text files (JSON) in your Azimuth folder:
 - `fh2-mods\EventLab\models\`: the world objects you've copied (their shapes). Share these with a layout or prefab that uses copies.
 - `fh2-mods\EventLab\worldmodels\` and `worldmodels.tsv`: the library's models and their shapes, and `fh2-mods\EventLab\props\`: the library's pictures. These come with EventLab; layouts that use them work for everyone who has it.
 
-To share a prefab, send its `.json` file (Discord, a website). To use one, put it in the `prefabs` folder. Props are saved by name, so they work for everyone.
+- `fh2-mods\EventLab\community\`: community events you've raced (fetched to race them), FAVORITES and HISTORY, and the pictures shown.
+
+Besides sharing in game (above), a prefab can be shared as its `.json` file (Discord, a website): put one in the `prefabs` folder to use it. Props are saved by name, so they work for everyone.
 
 ## Installing
 
 1. Put `EventLab.dll` in the `fh2-mods` folder of your Azimuth folder (the one with `azimuth.exe`), and the `EventLab` folder (the library's pictures and models) beside it.
-2. EventLab needs FH2 Mod Platform 2.9.3 (API 12: the FORZA HUB tile, closing the menus, fast travel, tile pictures and canvas pictures; made for EventLab and offered to the platform, not yet in a platform release). It's `DWrite.dll` next to `azimuth.exe`.
-3. Optional: an FH2 ANNA with its `set_blocked` interface (version 7) hides ANNA while you create; older ones carry on as before.
+2. EventLab needs FH2 Mod Platform 2.9.3 (API 12: the FORZA HUB tile, closing the menus, fast travel, tile pictures, canvas pictures, and the View and Menu buttons on a page of its own; made for EventLab and offered to the platform). It's `DWrite.dll` next to `azimuth.exe`.
+
+   > **The release zip ships an unreleased FH2 Mod Platform 2.9.3.** Its `DWrite.dll` is built from the `eventlab` branch of [qiangqiang101/fh2-mod-platform](https://github.com/qiangqiang101/fh2-mod-platform/tree/eventlab), a fork with the changes above; they've been offered to the platform but aren't in an official release yet. Extracting the zip replaces the `DWrite.dll` you have. It's meant to run your other platform mods as 2.9.2 does; if one misbehaves, put your old `DWrite.dll` back to check whether it's this build.
+3. For sharing: the **CommunityGarage** mod (its account and server). Without it, community events can be browsed, downloaded and raced, not shared.
+4. Optional: an FH2 ANNA with its `set_blocked` interface (version 7) hides ANNA while you create; older ones carry on as before.
 
 ## Settings
 
@@ -142,7 +170,7 @@ To share a prefab, send its `.json` file (Discord, a website). To use one, put i
 | `[Editor] FovAxis` | `v` | `h` if the selection's markers sit beside the props |
 | `[Race] Drivatars` | `5` | How many Drivatars join a race (0: a time trial on your own) |
 | `[Race] Solo` | `1` | 0: hide Enter Event |
-| `[EventLab] Trace` | `0` | 1: more detail in `platform.log` |
+| `[EventLab] Trace` | `0` | 1: more detail in `platform.log`, and the testing commands (`fh2mod EventLab ...`) |
 
 EventLab has no keyboard keys: everything is on the controller (keys acted even while typing in another window). Typing a name uses the keyboard box.
 

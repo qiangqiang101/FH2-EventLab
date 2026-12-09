@@ -1,0 +1,103 @@
+name: Build
+
+# Builds EventLab:
+#   - publishing a release builds it and attaches EventLab-<tag>.zip to that release
+#   - a pull request builds it and uploads the zip as an artifact (a check that it still builds)
+#   - "Run workflow" on the Actions tab builds it and uploads the zip as an artifact
+#
+# The zip is extracted into the Azimuth folder (next to azimuth.exe). It carries the FH2 Mod Platform
+# (DWrite.dll) built from the fh2-mod-platform submodule, as EventLab needs that build's page and HUD features.
+
+on:
+  release:
+    types: [published]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # attaching the zip to the release
+    env:
+      LLVM_MINGW_VERSION: "20260922"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install llvm-mingw + ninja
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+          curl -fsSL "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz" -o llvm-mingw.tar.xz
+          sudo mkdir -p /opt/llvm-mingw
+          sudo tar -xJf llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
+
+      - name: Name the build
+        id: name
+        run: |
+          # What EventLab reports (CMakeLists.txt: project VERSION, then EVENTLAB_VERSION_TEXT's suffix, e.g. 1.0.0-rc1);
+          # a release's tag has to match it.
+          base=$(sed -n 's/^project([^ ]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          text=$(sed -n 's/^set(EVENTLAB_VERSION_TEXT "\([^"]*\)".*/\1/p' CMakeLists.txt)
+          version="${text//\$\{PROJECT_VERSION\}/$base}"
+          version="${version:-$base}"
+          echo "EventLab version: $version"
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            tag="${GITHUB_REF_NAME#[vV]}"
+            if [[ "$tag" != "$version" ]]; then
+              echo "::error::Release tag $GITHUB_REF_NAME doesn't match EventLab's version $version in CMakeLists.txt; change it first."
+              exit 1
+            fi
+            echo "name=EventLab-${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=EventLab-v${version}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=fh2-mod-platform/cmake/mingw-w64-x86_64.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Stage the zip's contents
+        run: |
+          # As tools/deploy.sh installs it:
+          #   DWrite.dll                     the FH2 Mod Platform
+          #   fh2-mods/EventLab.dll          this mod
+          #   fh2-mods/EventLab/...          the props' pictures, the library's world models, Storm Island's models
+          set -e
+          mkdir -p dist/fh2-mods/EventLab/props dist/fh2-mods/EventLab/worldmodels dist/fh2-mods/EventLab/island_models
+          cp build/fh2-mod-platform/DWrite.dll dist/
+          cp build/EventLab.dll dist/fh2-mods/
+          cp assets/props/*.png dist/fh2-mods/EventLab/props/
+          cp assets/worldmodels/*.json dist/fh2-mods/EventLab/worldmodels/
+          cp assets/worldmodels.tsv assets/model_zones.tsv assets/model_zones_549.tsv \
+             assets/library_hidden.txt assets/library_hidden_549.txt dist/fh2-mods/EventLab/
+          cp assets/island_models/*.modelbin dist/fh2-mods/EventLab/island_models/
+          cp fh2-mod-platform/third_party/minhook/LICENSE.txt dist/LICENSE-MinHook.txt   # the platform includes MinHook
+          cp LICENSE dist/LICENSE.txt
+          cp README.md dist/README.md
+          if [ -e dist/d3dcompiler_47.dll ]; then echo "::error::d3dcompiler_47.dll must not ship"; exit 1; fi
+          (cd dist && find . -type f | wc -l && find . -maxdepth 2 -type f | sort)
+
+      - name: Zip
+        run: cd dist && zip -r -9 -q "../${{ steps.name.outputs.name }}.zip" .
+
+      - name: Upload as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: dist/
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" "${{ steps.name.outputs.name }}.zip" --repo "$GITHUB_REPOSITORY" --clobber

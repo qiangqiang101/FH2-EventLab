@@ -13,6 +13,7 @@ extern FH2Mod* g_mod;
 
 void logf(const char* fmt, ...);   // always, to platform.log
 void tracef(const char* fmt, ...); // only with Trace=1
+bool trace_on();                   // [EventLab] Trace=1: testing commands, probes and detail in the log
 
 // fh2-mods\EventLab.ini
 int ini_int(const char* section, const char* key, int fallback);

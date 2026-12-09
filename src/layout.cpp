@@ -213,6 +213,8 @@ struct Reader {
             if (!string(&key) || !eat(':')) return fail("expected a key");
             if (key == "route" && rt) {
                 if (!route(rt)) return false;
+            } else if (key == "creator" && rt) {
+                if (!string(&rt->creator)) return false;
             } else if (key == "props") {
                 if (!eat('[')) return fail("expected [ after props");
                 if (eat(']')) continue;

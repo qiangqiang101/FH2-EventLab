@@ -1,5 +1,6 @@
 // EventLab: Forza Horizon 5/6-style EventLab for Forza Horizon 2 (PC, Azimuth), on the FH2 Mod Platform.
 // The plan, and what's known about the game, is in docs/design.md.
+#include "kbm.hpp"
 #include "eventlab.hpp"
 #include "eventlab_l10n.inc"   // l10n/*.po (po2inc.py): eventlab_translations
 #include "eventlab_objects_l10n.inc"   // l10n/objects/*.po (po2inc.py): eventlab_object_translations
@@ -60,13 +61,13 @@ void find_ini() {
     if (FILE* f = std::fopen(p.c_str(), "wb")) {
         std::fputs("; EventLab settings\r\n"
                    "[EventLab]\r\n"
-                   "; 1 = write extra detail to fh2-mods\\platform.log, for reporting problems\r\n"
+                   "; 1 = write extra detail to fh2-mods\\platform.log, for reporting problems; also turns on the testing commands\r\n"
                    "Trace=0\r\n"
                    "\r\n"
                    "\r\n"
-                   "; ---- placing props ahead of the car (F7; Shift+F7 takes the last one away) ----\r\n"
+                   "; ---- placing props ahead of the car (fh2mod EventLab place; undo takes the last one away) ----\r\n"
                    "[Place]\r\n"
-                   "; the game's name for the prop F7 places (the list: fh2mod EventLab catalog)\r\n"
+                   "; the game's name for the prop \"place\" puts down (the list: fh2mod EventLab catalog)\r\n"
                    "Prop=GEN_OBJ_TrafficCone_Medium\r\n"
                    "; metres ahead of the car\r\n"
                    "Ahead=8\r\n",
@@ -198,6 +199,8 @@ void logf(const char* fmt, ...) {
     va_end(ap);
 }
 
+bool trace_on() { return g_trace; }
+
 void tracef(const char* fmt, ...) {
     if (!g_trace) return;
     va_list ap;
@@ -298,10 +301,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
     art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
     hub_register();
+    kbm_install();     // keyboard and mouse on EventLab's screens, given by FH2 Mouse & Keyboard (kbm.cpp)
     editor_init_hud();
     route_init();
 
-    // Commands (fh2mod EventLab <command>): for testing, and for tools.
+    // Commands (fh2mod EventLab <command>): for tools; the testing ones with Trace=1.
     api->add_command(g_mod, "place", "place [name]: a prop ahead of the car (default: [Place] Prop in EventLab.ini)", cmd_place, nullptr);
     api->add_command(g_mod, "undo", "undo: takes the last placed prop away", cmd_undo, nullptr);
     api->add_command(g_mod, "clear", "clear: takes every prop away", cmd_clear, nullptr);
@@ -312,23 +316,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     api->add_command(g_mod, "catalog", "catalog [filter]: the props this map has", cmd_catalog, nullptr);
     api->add_command(g_mod, "status", "status: whether the world is running, where the player is, the layout",
                      [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_status()); }, nullptr);
-    api->add_command(g_mod, "standin", "standin <metres>: the world model copies' stand-in radius (testing)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) { reply_text(reply, size, world_standin_radius(static_cast<float>(std::atof(args ? args : "0")))); }, nullptr);
-    api->add_command(g_mod, "camrange", "camrange <metres>: testing: how far from the car the Blueprint Builder camera may fly",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const double m = std::atof(args ? args : "");
-                         if (m < 50) return reply_text(reply, size, "camrange <metres> (50 or more)");
-                         editor_set_range(m);
-                         reply_text(reply, size, "the camera may fly " + std::to_string(static_cast<int>(m)) + " m from the car");
-                     }, nullptr);
-    api->add_command(g_mod, "bumprec", "bumprec <seconds>: testing: the car's pose every frame to the log",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         world_bumprec(std::max(1, std::atoi(args)));
-                         reply_text(reply, size, "recording");
-                     }, nullptr);
-    api->add_command(g_mod, "trail", "trail: the car body's positions over the last 20 s (testing falls through objects)",
-                     [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_trail()); }, nullptr);
-    api->add_command(g_mod, "editor", "editor: the editor on or off (as F9)",
+    api->add_command(g_mod, "editor", "editor: the Blueprint Builder on or off (testing: it has no shortcut; it opens from an event)",
                      [](void*, const char*, const char*, char* reply, size_t size) {
                          editor_toggle();
                          reply_text(reply, size, "editor toggled");
@@ -359,152 +347,171 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                          route_event_when_driving();
                          reply_text(reply, size, "the event page opens while driving");
                      }, nullptr);
-    api->add_command(g_mod, "smoketest", "smoketest <effect>: testing: a particle effect 12 m ahead of the car for 20 s",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         smoke_test(trim(args));
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "snaptest", "snaptest <name> x y z yaw pitch roll: testing: where a held piece there would snap",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         char n[64] = {};
-                         float a[3], r[3];
-                         if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "snaptest <name> x y z yaw pitch roll");
-                         reply_text(reply, size, editor_snaptest(n, a, r));
-                     }, nullptr);
-    api->add_command(g_mod, "share", "share event|prefab <file name>: testing: SHARE, as the event page or PREFABS does it (community.cpp)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string a = trim(args);
-                         const size_t sp     = a.find(' ');
-                         if (sp == std::string::npos) return reply_text(reply, size, "share event|prefab <file name>");
-                         community_share(a.substr(0, sp), trim(a.substr(sp + 1).c_str()));
-                         reply_text(reply, size, "sharing (platform.log says how it went)");
-                     }, nullptr);
-    api->add_command(g_mod, "travel", "travel island|mainland: testing: the game's own trip to that map (travel.cpp)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string a = trim(args);
-                         if (a != "island" && a != "mainland") return reply_text(reply, size, "travel island|mainland");
-                         travel_to(a == "island" ? kTrackIsland : kTrackMainland);
-                         reply_text(reply, size, "the trip starts at free roam's next update, within 30 s (platform.log)");
-                     }, nullptr);
-    api->add_command(g_mod, "camto", "camto x y z yaw pitch: testing: the editor's free camera there, looking so (degrees)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         float a[3], yaw = 0, pitch = 0;
-                         if (std::sscanf(args, "%f %f %f %f %f", &a[0], &a[1], &a[2], &yaw, &pitch) < 5) return reply_text(reply, size, "camto x y z yaw pitch");
-                         editor_camto(a, yaw, pitch);
-                         reply_text(reply, size, "camera moved");
-                     }, nullptr);
-    api->add_command(g_mod, "put", "put <name> x y z yaw pitch roll: testing: a prop placed there, turned so",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         char n[64] = {};
-                         float a[3], r[3];
-                         if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "put <name> x y z yaw pitch roll");
-                         reply_text(reply, size, world_place_rot(n, a, r, true) >= 0 ? "placed" : "not placed");
-                     }, nullptr);
-    api->add_command(g_mod, "aimtest", "aimtest <name> ox oy oz tx ty tz yaw pitch roll: testing: a held piece aimed from o towards t",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         char n[64] = {};
-                         float o[3], t[3], r[3];
-                         if (std::sscanf(args, "%63s %f %f %f %f %f %f %f %f %f", n, &o[0], &o[1], &o[2], &t[0], &t[1], &t[2], &r[0], &r[1], &r[2]) < 10)
-                             return reply_text(reply, size, "aimtest <name> ox oy oz tx ty tz yaw pitch roll");
-                         const float d[3] = {t[0] - o[0], t[1] - o[1], t[2] - o[2]};
-                         reply_text(reply, size, editor_aimtest(n, o, d, r));
-                     }, nullptr);
-    api->add_command(g_mod, "raytest", "raytest <x> <z> [top]: testing: the Blueprint Builder's aim ray straight down there",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         float x = 0, z = 0, top = 160;
-                         if (std::sscanf(args, "%f %f %f", &x, &z, &top) < 2) return reply_text(reply, size, "raytest <x> <z> [top]");
-                         const std::string r = editor_raytest(x, z, top);
-                         logf("%s", r.c_str());
-                         reply_text(reply, size, r);
-                     }, nullptr);
-    api->add_command(g_mod, "wallscan", "wallscan <x> <z> [r]: testing: the world's collision surfaces around there",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         float x = 0, z = 0, r = 100;
-                         if (std::sscanf(args, "%f %f %f", &x, &z, &r) < 2) return reply_text(reply, size, "wallscan <x> <z> [r]");
-                         reply_text(reply, size, editor_wallscan(x, z, r));
-                     }, nullptr);
-    api->add_command(g_mod, "surfaces", "surfaces: testing: the ground's surfaces across the road at the car, to the log",
-                     [](void*, const char*, const char*, char* reply, size_t size) {
-                         route_probe_surfaces();
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "weather", "weather [0-4]: testing: the weather manager to the log; with a number, that weather (0: its own)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string a = trim(args);
-                         if (!a.empty()) env_preview(0, std::atoi(a.c_str()));
-                         env_dump();
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "ai", "ai: testing: the AI drivers seen, and where they are (platform.log)",
-                     [](void*, const char*, const char*, char* reply, size_t size) {
-                         ai_request_status();
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "gamerace", "gamerace [off]: experiment: the loaded layout's route written as stock race 201's (its start at 5920 -5942)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         if (trim(args) == "status") return reply_text(reply, size, gamerace_status());
-                         if (trim(args) == "tracker") return reply_text(reply, size, gamerace_tracker());
-                         if (int id = 0; std::sscanf(args, "id %d", &id) == 1) {
-                             gamerace_use_route(id);
-                             return reply_text(reply, size, "the next full race is served as route " + std::to_string(id));
-                         }
-                         if (trim(args) == "go") {   // testing: start it, as MY EVENTS does after arming
-                             gamerace_start_when_driving();
-                             return reply_text(reply, size, "the race starts once driving");
-                         }
-                         const bool off = trim(args) == "off";
-                         gamerace_request(!off);
-                         reply_text(reply, size, off ? "race 201's own route back" : "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "pic", "pic <layouts|prefabs> <name>: a picture of the view for that layout or prefab (as saving takes one)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         char kind[16] = {}, name[128] = {};
-                         if (std::sscanf(args, "%15s %127s", kind, name) < 2 || (std::strcmp(kind, "layouts") && std::strcmp(kind, "prefabs")))
-                             return reply_text(reply, size, "pic <layouts|prefabs> <name>");
-                         pictures_take(kind, name);
-                         reply_text(reply, size, "taking it (see platform.log)");
-                     }, nullptr);
-    api->add_command(g_mod, "photo", "photo <layout>: testing: the Blueprint Builder's PHOTO camera for that layout's picture",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         if (!args || !*args) return reply_text(reply, size, "photo <layout>");
-                         editor_take_photo(args);
-                         reply_text(reply, size, "PHOTO for " + std::string(args));
-                     }, nullptr);
-    api->add_command(g_mod, "kb", "kb: research: the Xbox keyboard (Azimuth's box); what's typed goes to platform.log",
-                     [](void*, const char*, const char*, char* reply, size_t size) {
-                         const bool ok = keyboard_open("PREFAB NAME", "Enter text to search for in prefab names.", "", nullptr);
-                         reply_text(reply, size, ok ? "the keyboard's open" : "the keyboard's open already");
-                     }, nullptr);
-    api->add_command(g_mod, "wm", "wm scan | near [metres]: research: the world's placed models",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         const std::string out = worldmodels_command(trim(args));
-                         logf("wm: %s", out.c_str());
-                         reply_text(reply, size, out);
-                     }, nullptr);
-    api->add_command(g_mod, "goto", "goto <x> <z> [y]: the car to the road nearest there (the game's fast travel)",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         float at[3] = {0, 0, 0};
-                         if (std::sscanf(args, "%f %f %f", &at[0], &at[2], &at[1]) < 2) return reply_text(reply, size, "goto <x> <z>");
-                         world_teleport(at);
-                         reply_text(reply, size, "on the way");
-                     }, nullptr);
-    api->add_command(g_mod, "padprobe", "padprobe: logs the controller's buttons as the platform reads them, for 3 s",
-                     [](void*, const char*, const char*, char* reply, size_t size) {
-                         route_pad_probe();
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "checkmodels", "checkmodels [skip] [count]: testing: loads library objects' models in turn, to the log",
-                     [](void*, const char*, const char* args, char* reply, size_t size) {
-                         int skip = 0, count = 0;
-                         std::sscanf(args ? args : "", "%d %d", &skip, &count);
-                         world_check_models(skip, count);
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
-    api->add_command(g_mod, "survey", "survey: logs how the world's object slots are used",
-                     [](void*, const char*, const char*, char* reply, size_t size) {
-                         world_survey();
-                         reply_text(reply, size, "see platform.log");
-                     }, nullptr);
+    // Testing and research: only with [EventLab] Trace=1 (they poke the game, fill the log or go round EventLab's menus).
+    if (g_trace) {
+        api->add_command(g_mod, "standin", "standin <metres>: the world model copies' stand-in radius (testing)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) { reply_text(reply, size, world_standin_radius(static_cast<float>(std::atof(args ? args : "0")))); }, nullptr);
+        api->add_command(g_mod, "camrange", "camrange <metres>: testing: how far from the car the Blueprint Builder camera may fly",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             const double m = std::atof(args ? args : "");
+                             if (m < 50) return reply_text(reply, size, "camrange <metres> (50 or more)");
+                             editor_set_range(m);
+                             reply_text(reply, size, "the camera may fly " + std::to_string(static_cast<int>(m)) + " m from the car");
+                         }, nullptr);
+        api->add_command(g_mod, "bumprec", "bumprec <seconds>: testing: the car's pose every frame to the log",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             world_bumprec(std::max(1, std::atoi(args)));
+                             reply_text(reply, size, "recording");
+                         }, nullptr);
+        api->add_command(g_mod, "trail", "trail: the car body's positions over the last 20 s (testing falls through objects)",
+                         [](void*, const char*, const char*, char* reply, size_t size) { reply_text(reply, size, world_trail()); }, nullptr);
+        api->add_command(g_mod, "smoketest", "smoketest <effect>: testing: a particle effect 12 m ahead of the car for 20 s",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             smoke_test(trim(args));
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "snaptest", "snaptest <name> x y z yaw pitch roll: testing: where a held piece there would snap",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             char n[64] = {};
+                             float a[3], r[3];
+                             if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "snaptest <name> x y z yaw pitch roll");
+                             reply_text(reply, size, editor_snaptest(n, a, r));
+                         }, nullptr);
+        api->add_command(g_mod, "share", "share event|prefab <file name>: testing: SHARE, as the event page or PREFABS does it (community.cpp)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             const std::string a = trim(args);
+                             const size_t sp     = a.find(' ');
+                             if (sp == std::string::npos) return reply_text(reply, size, "share event|prefab <file name>");
+                             community_share(a.substr(0, sp), trim(a.substr(sp + 1).c_str()));
+                             reply_text(reply, size, "sharing (platform.log says how it went)");
+                         }, nullptr);
+        api->add_command(g_mod, "travel", "travel island|mainland: testing: the game's own trip to that map (travel.cpp)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             const std::string a = trim(args);
+                             if (a != "island" && a != "mainland") return reply_text(reply, size, "travel island|mainland");
+                             travel_to(a == "island" ? kTrackIsland : kTrackMainland);
+                             reply_text(reply, size, "the trip starts at free roam's next update, within 30 s (platform.log)");
+                         }, nullptr);
+        api->add_command(g_mod, "camto", "camto x y z yaw pitch: testing: the editor's free camera there, looking so (degrees)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             float a[3], yaw = 0, pitch = 0;
+                             if (std::sscanf(args, "%f %f %f %f %f", &a[0], &a[1], &a[2], &yaw, &pitch) < 5) return reply_text(reply, size, "camto x y z yaw pitch");
+                             editor_camto(a, yaw, pitch);
+                             reply_text(reply, size, "camera moved");
+                         }, nullptr);
+        api->add_command(g_mod, "put", "put <name> x y z yaw pitch roll: testing: a prop placed there, turned so",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             char n[64] = {};
+                             float a[3], r[3];
+                             if (std::sscanf(args, "%63s %f %f %f %f %f %f", n, &a[0], &a[1], &a[2], &r[0], &r[1], &r[2]) < 7) return reply_text(reply, size, "put <name> x y z yaw pitch roll");
+                             reply_text(reply, size, world_place_rot(n, a, r, true) >= 0 ? "placed" : "not placed");
+                         }, nullptr);
+        api->add_command(g_mod, "aimtest", "aimtest <name> ox oy oz tx ty tz yaw pitch roll: testing: a held piece aimed from o towards t",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             char n[64] = {};
+                             float o[3], t[3], r[3];
+                             if (std::sscanf(args, "%63s %f %f %f %f %f %f %f %f %f", n, &o[0], &o[1], &o[2], &t[0], &t[1], &t[2], &r[0], &r[1], &r[2]) < 10)
+                                 return reply_text(reply, size, "aimtest <name> ox oy oz tx ty tz yaw pitch roll");
+                             const float d[3] = {t[0] - o[0], t[1] - o[1], t[2] - o[2]};
+                             reply_text(reply, size, editor_aimtest(n, o, d, r));
+                         }, nullptr);
+        api->add_command(g_mod, "raytest", "raytest <x> <z> [top]: testing: the Blueprint Builder's aim ray straight down there",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             float x = 0, z = 0, top = 160;
+                             if (std::sscanf(args, "%f %f %f", &x, &z, &top) < 2) return reply_text(reply, size, "raytest <x> <z> [top]");
+                             const std::string r = editor_raytest(x, z, top);
+                             logf("%s", r.c_str());
+                             reply_text(reply, size, r);
+                         }, nullptr);
+        api->add_command(g_mod, "wallscan", "wallscan <x> <z> [r]: testing: the world's collision surfaces around there",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             float x = 0, z = 0, r = 100;
+                             if (std::sscanf(args, "%f %f %f", &x, &z, &r) < 2) return reply_text(reply, size, "wallscan <x> <z> [r]");
+                             reply_text(reply, size, editor_wallscan(x, z, r));
+                         }, nullptr);
+        api->add_command(g_mod, "surfaces", "surfaces: testing: the ground's surfaces across the road at the car, to the log",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             route_probe_surfaces();
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "weather", "weather [0-4]: testing: the weather manager to the log; with a number, that weather (0: its own)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             const std::string a = trim(args);
+                             if (!a.empty()) env_preview(0, std::atoi(a.c_str()));
+                             env_dump();
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "ai", "ai: testing: the AI drivers seen, and where they are (platform.log)",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             ai_request_status();
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "gamerace", "gamerace [off]: experiment: the loaded layout's route written as stock race 201's (its start at 5920 -5942)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             if (trim(args) == "status") return reply_text(reply, size, gamerace_status());
+                             if (trim(args) == "tracker") return reply_text(reply, size, gamerace_tracker());
+                             if (int id = 0; std::sscanf(args, "id %d", &id) == 1) {
+                                 gamerace_use_route(id);
+                                 return reply_text(reply, size, "the next full race is served as route " + std::to_string(id));
+                             }
+                             if (trim(args) == "go") {   // testing: start it, as MY EVENTS does after arming
+                                 gamerace_start_when_driving();
+                                 return reply_text(reply, size, "the race starts once driving");
+                             }
+                             const bool off = trim(args) == "off";
+                             gamerace_request(!off);
+                             reply_text(reply, size, off ? "race 201's own route back" : "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "pic", "pic <layouts|prefabs> <name>: a picture of the view for that layout or prefab (as saving takes one)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             char kind[16] = {}, name[128] = {};
+                             if (std::sscanf(args, "%15s %127s", kind, name) < 2 || (std::strcmp(kind, "layouts") && std::strcmp(kind, "prefabs")))
+                                 return reply_text(reply, size, "pic <layouts|prefabs> <name>");
+                             pictures_take(kind, name);
+                             reply_text(reply, size, "taking it (see platform.log)");
+                         }, nullptr);
+        api->add_command(g_mod, "photo", "photo <layout>: testing: the Blueprint Builder's PHOTO camera for that layout's picture",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             if (!args || !*args) return reply_text(reply, size, "photo <layout>");
+                             editor_take_photo(args);
+                             reply_text(reply, size, "PHOTO for " + std::string(args));
+                         }, nullptr);
+        api->add_command(g_mod, "kb", "kb: research: the Xbox keyboard (Azimuth's box); what's typed goes to platform.log",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             const bool ok = keyboard_open("PREFAB NAME", "Enter text to search for in prefab names.", "", nullptr);
+                             reply_text(reply, size, ok ? "the keyboard's open" : "the keyboard's open already");
+                         }, nullptr);
+        api->add_command(g_mod, "wm", "wm scan | near [metres]: research: the world's placed models",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             const std::string out = worldmodels_command(trim(args));
+                             logf("wm: %s", out.c_str());
+                             reply_text(reply, size, out);
+                         }, nullptr);
+        api->add_command(g_mod, "goto", "goto <x> <z> [y]: the car to the road nearest there (the game's fast travel)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             float at[3] = {0, 0, 0};
+                             if (std::sscanf(args, "%f %f %f", &at[0], &at[2], &at[1]) < 2) return reply_text(reply, size, "goto <x> <z>");
+                             world_teleport(at);
+                             reply_text(reply, size, "on the way");
+                         }, nullptr);
+        api->add_command(g_mod, "padprobe", "padprobe: logs the controller's buttons as the platform reads them, for 3 s",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             route_pad_probe();
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "checkmodels", "checkmodels [skip] [count]: testing: loads library objects' models in turn, to the log",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             int skip = 0, count = 0;
+                             std::sscanf(args ? args : "", "%d %d", &skip, &count);
+                             world_check_models(skip, count);
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "survey", "survey: logs how the world's object slots are used",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             world_survey();
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+    }
 
     if (HANDLE t = CreateThread(nullptr, 0, game_thread, nullptr, 0, nullptr)) CloseHandle(t);
     return 0;

@@ -18,6 +18,10 @@ std::vector<Category> library_categories(const std::vector<std::string>& props, 
 // Whether a prop placed from the library is knockable (Gameplay, Roads & Racing and Natural, as in FH5 where those
 // smash), or solid (the rest).
 bool library_knockable(const std::string& prop);
+// Prefabs for the map the player's on: those whose every piece this map has (its props, by name, not left out of its
+// library; world models of this map's), so a mainland prefab isn't offered on Storm Island and the other way round.
+// All of them before the world has run (the map's props aren't known yet).
+std::vector<std::string> library_prefabs_here(const std::vector<std::string>& prefabs);
 // A prop's name for people, in the game's language: "Traffic Cone (Medium)" (l10n/objects).
 std::string library_name(const std::string& item);
 // Its English name as made from the model's ("Traffic Cone Medium"): what it's looked up by, and what snapping goes

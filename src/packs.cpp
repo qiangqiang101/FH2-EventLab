@@ -181,7 +181,7 @@ void packs_install_files() {
             std::fclose(fp);
         }
         const bool ok = !data.empty() && g_api->set_file(g_mod, media.c_str(), data.data(), data.size());
-        logf("packs: %s %s (%zu bytes, from %s)", media.c_str(), ok ? "put in" : "NOT put in", data.size(), it->second.c_str());
+        tracef("packs: %s %s (%zu bytes, from %s)", media.c_str(), ok ? "put in" : "NOT put in", data.size(), it->second.c_str());
     }
 }
 

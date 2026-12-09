@@ -8,108 +8,126 @@ msgstr ""
 "Plural-Forms: nplurals=1; plural=0;\n"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:162
 #, max-length:26
 msgctxt "help.PlaceObject"
 msgid "Place Object"
 msgstr "放置物體"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:164
 #, max-length:26
 msgctxt "help.PlaceStartLine"
 msgid "Place Start Line"
 msgstr "放置起點線"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:166
 #, max-length:26
 msgctxt "help.Back"
 msgid "Back"
 msgstr "返回"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:168
 #, max-length:26
 msgctxt "help.BlueprintBuilderLibrary"
 msgid "Blueprint Builder Library"
 msgstr "藍圖建造器物體庫"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:170
 #, max-length:26
 msgctxt "help.MoreOptions"
 msgid "More Options"
 msgstr "更多選項"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:172
 #, max-length:26
 msgctxt "help.SelectionMode"
 msgid "Selection Mode"
 msgstr "選取模式"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:174
 #, max-length:26
 msgctxt "help.CreationMode"
 msgid "Creation Mode"
 msgstr "建立模式"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:176
 #, max-length:26
 msgctxt "help.ExitBlueprintBuilder"
 msgid "Exit Blueprint Builder"
 msgstr "離開藍圖建造器"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:178
 #, max-length:26
 msgctxt "help.EditObject"
 msgid "Edit Object"
 msgstr "編輯物體"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:180
 #, max-length:26
 msgctxt "help.DeleteObject"
 msgid "Delete Object"
 msgstr "刪除物體"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:182
 #, max-length:26
 msgctxt "help.CloneObject"
 msgid "Clone Object"
 msgstr "複製物體"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:184
 #, max-length:26
 msgctxt "help.AddToSelection"
 msgid "Add to Selection"
 msgstr "加入選取"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:186
 #, max-length:26
 msgctxt "help.HoldForSphereSelection"
 msgid "Hold for Sphere Selection"
 msgstr "按住以球形選取"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:188
 #, max-length:26
 msgctxt "help.RemoveFromSelection"
 msgid "Remove from Selection"
 msgstr "從選取中移除"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:190
 #, max-length:26
 msgctxt "help.SaveAsPrefab"
 msgid "Save as Prefab"
 msgstr "儲存為預製件"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:192
 #, max-length:26
 msgctxt "help.Height"
 msgid "Height"
 msgstr "高度"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:194
 #, max-length:26
 msgctxt "help.Rotate"
 msgid "Rotate"
 msgstr "旋轉"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:196
 #, max-length:26
 msgctxt "help.Pitch"
 msgid "Pitch"
@@ -117,348 +135,586 @@ msgstr "傾角"
 
 #. a button's words in the help bar along the bottom of the editor's screens
 #. photo mode's help bar: the d-pad leans the camera to the side
+#: src/canvas.cpp:198 src/canvas.cpp:691
 #, max-length:26
 msgctxt "help.Roll"
 msgid "Roll"
 msgstr "轉動角"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:200
 #, max-length:26
 msgctxt "help.ResetObject"
 msgid "Reset Object"
 msgstr "重設物體"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:202
 #, max-length:26
 msgctxt "help.Select"
 msgid "Select"
 msgstr "選取"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:204
 #, max-length:26
 msgctxt "help.Confirm"
 msgid "Confirm"
 msgstr "確認"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:206
 #, max-length:26
 msgctxt "help.Cancel"
 msgid "Cancel"
 msgstr "取消"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:208
 #, max-length:26
 msgctxt "help.PlaceCheckpoint"
 msgid "Place Checkpoint"
 msgstr "放置檢查點"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:210
 #, max-length:26
 msgctxt "help.Rewind"
 msgid "Rewind"
 msgstr "倒轉"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:212
 #, max-length:26
 msgctxt "help.BlueprintBuilder"
 msgid "Blueprint Builder"
 msgstr "藍圖建造器"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:214
 #, max-length:26
 msgctxt "help.RouteOptions"
 msgid "Route Options"
 msgstr "路線選項"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:216
 #, max-length:26
 msgctxt "help.MoveCheckpoint"
 msgid "Move Checkpoint"
 msgstr "移動檢查點"
 
 #. a button's words in the help bar along the bottom of the editor's screens
+#: src/canvas.cpp:218
 #, max-length:26
 msgctxt "help.NarrowWiden"
 msgid "Narrow / Widen"
 msgstr "變窄 / 變寬"
 
 #. the Blueprint Builder's HUD, top right: over the bar of how much of the object budget is used
+#: src/canvas.cpp:250
 #, max-length:20
 msgctxt "hud.Objects"
 msgid "OBJECTS"
 msgstr "物體"
 
 #. the Blueprint Builder's HUD, top right: followed by the number of objects selected
+#: src/canvas.cpp:258
 #, max-length:20
 msgctxt "hud.PropsSelected"
 msgid "Props Selected:"
 msgstr "已選取物體："
 
 #. the Blueprint Builder's HUD, bottom left: beside the L3 button and the orbit camera's on/off switch
+#: src/canvas.cpp:276
 #, max-length:20
 msgctxt "hud.CameraMode"
 msgid "CAMERA MODE"
 msgstr "視角模式"
 
 #. a prompt in the middle of the Blueprint Builder's screen; {button} is the Menu button's picture
+#: src/canvas.cpp:383
 #, max-length:50
 msgctxt "hud.TipLibrary"
 msgid "Press {button} to open Blueprint Builder Library"
 msgstr "按下 {button} 開啟藍圖建造器物體庫"
 
 #. a prompt in the middle of the Blueprint Builder's screen; {button} is the Y button's picture
+#: src/canvas.cpp:385
 #, max-length:50
 msgctxt "hud.TipClone"
 msgid "Press {button} to clone highlighted object"
 msgstr "按下 {button} 複製反白的物體"
 
 #. the route creator's HUD, top right: over the bar of the route's length
+#: src/canvas.cpp:523
 #, max-length:20
 msgctxt "hud.RouteLength"
 msgid "ROUTE LENGTH"
 msgstr "路線長度"
 
 #. the route creator's HUD, top right: followed by the number of checkpoints
+#: src/canvas.cpp:531
 #, max-length:20
 msgctxt "hud.Checkpoints"
 msgid "Checkpoints:"
 msgstr "檢查點："
 
 #. the heading of the screen that shows the finished route's outline big, before it's saved
+#: src/canvas.cpp:565
 #, max-length:24
 msgctxt "hud.SaveRoute"
 msgid "SAVE ROUTE"
 msgstr "儲存路線"
 
 #. the event page, over the small outline of the event's route
+#: src/canvas.cpp:600
 #, max-length:24
 msgctxt "hud.RoutePreview"
 msgid "ROUTE PREVIEW"
 msgstr "路線預覽"
 
 #. photo mode's camera panel, top left: the camera's height above the ground (shrunk to fit)
+#: src/canvas.cpp:658
 #, max-length:14
 msgctxt "hud.photo.Altitude"
 msgid "ALTITUDE"
 msgstr "高度"
 
 #. photo mode's camera panel: the camera's zoom (shrunk to fit)
+#: src/canvas.cpp:660
 #, max-length:14
 msgctxt "hud.photo.Zoom"
 msgid "ZOOM"
 msgstr "變焦"
 
 #. photo mode's camera panel: the camera's tilt up and down (beside its value; shrunk to fit)
+#: src/canvas.cpp:662
 #, max-length:8
 msgctxt "hud.photo.Pitch"
 msgid "Pitch"
 msgstr "傾角"
 
 #. photo mode's camera panel: the camera's turn left and right (beside its value; shrunk to fit)
+#: src/canvas.cpp:664
 #, max-length:8
 msgctxt "hud.photo.Yaw"
 msgid "Yaw"
 msgstr "偏角"
 
 #. photo mode's camera panel: the camera's lean to the side (beside its value; shrunk to fit)
+#: src/canvas.cpp:666
 #, max-length:8
 msgctxt "hud.photo.Roll"
 msgid "Roll"
 msgstr "轉動角"
 
 #. photo mode's help bar: A takes the photo
+#: src/canvas.cpp:685
 #, max-length:26
 msgctxt "help.TakePhoto"
 msgid "Take photo"
 msgstr "拍照"
 
 #. photo mode's help bar: B leaves photo mode
+#: src/canvas.cpp:687
 #, max-length:26
 msgctxt "help.Exit"
 msgid "Exit"
 msgstr "離開"
 
 #. photo mode's help bar: LB and RB zoom the camera
+#: src/canvas.cpp:689
 #, max-length:26
 msgctxt "help.Zoom"
 msgid "Zoom"
 msgstr "變焦"
 
 #. photo mode's help bar: View hides the panel, help bar and reticle
+#: src/canvas.cpp:693
 #, max-length:26
 msgctxt "help.HideUI"
 msgid "Hide UI"
 msgstr "隱藏介面"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:61
 #, max-length:18
 msgctxt "cat.RampsPlatforms"
 msgid "RAMPS & PLATFORMS"
 msgstr "坡道與平台"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:63
 #, max-length:18
 msgctxt "cat.Shapes"
 msgid "SHAPES"
 msgstr "形狀"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:65
 #, max-length:18
 msgctxt "cat.RoadsRacing"
 msgid "ROADS & RACING"
 msgstr "道路與賽車"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:67
 #, max-length:18
 msgctxt "cat.WallsFences"
 msgid "WALLS & FENCES"
 msgstr "牆壁與柵欄"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:69
 #, max-length:18
 msgctxt "cat.SignsFlags"
 msgid "SIGNS & FLAGS"
 msgstr "標誌與旗幟"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:71
 #, max-length:18
 msgctxt "cat.Gameplay"
 msgid "GAMEPLAY"
 msgstr "遊戲玩法"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:73
 #, max-length:18
 msgctxt "cat.Decoration"
 msgid "DECORATION"
 msgstr "裝飾"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:75
 #, max-length:18
 msgctxt "cat.Lighting"
 msgid "LIGHTING"
 msgstr "照明"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:77
 #, max-length:18
 msgctxt "cat.CarPark"
 msgid "CAR PARK"
 msgstr "停車場"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:79
 #, max-length:18
 msgctxt "cat.Vehicles"
 msgid "VEHICLES"
 msgstr "車輛"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:81
 #, max-length:18
 msgctxt "cat.Industrial"
 msgid "INDUSTRIAL"
 msgstr "工業"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:83
 #, max-length:18
 msgctxt "cat.Urban"
 msgid "URBAN"
 msgstr "城市"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:85
 #, max-length:18
 msgctxt "cat.Rural"
 msgid "RURAL"
 msgstr "鄉村"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:87
 #, max-length:18
 msgctxt "cat.Natural"
 msgid "NATURAL"
 msgstr "自然"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:89
 #, max-length:18
 msgctxt "cat.Festival"
 msgid "FESTIVAL"
 msgstr "嘉年華"
 
 #. a tab of the Blueprint Builder's object library (shown in capitals)
+#: src/categories.cpp:91
 #, max-length:18
 msgctxt "cat.HotWheels"
 msgid "HOT WHEELS"
 msgstr "HOT WHEELS"
 
 #. a tab of the Blueprint Builder's object library: the player's own saved prefabs (shown in capitals)
+#: src/categories.cpp:172
 #, max-length:18
 msgctxt "cat.MyPrefabs"
 msgid "MY PREFABS"
 msgstr "我的預製件"
 
 #. a tab of the Blueprint Builder's object library: objects copied from the game's world (shown in capitals)
+#: src/categories.cpp:180
 #, max-length:18
 msgctxt "cat.WorldObjects"
 msgid "WORLD OBJECTS"
 msgstr "世界物體"
 
 #. the name of an object copied from the game's world that has no name of its own; {number} is its number
+#: src/categories.cpp:233
 #, max-length:24
 msgctxt "cat.WorldObjectNumbered"
 msgid "World object {number}"
 msgstr "世界物體 {number}"
 
+#. a note when the community server didn't answer
+#: src/community.cpp:469
+#, max-length:90
+msgctxt "community.note.noanswer"
+msgid "The community server didn't answer. Try again later."
+msgstr "社群伺服器沒有回應。請稍後再試。"
+
+#. a note when the player has shared as much as the server allows today
+#: src/community.cpp:472
+#, max-length:90
+msgctxt "community.note.limit"
+msgid "You've shared as much as you can today. Try again tomorrow."
+msgstr "你今天的分享次數已達上限。請明天再試。"
+
+#. a note when the community server refused the player's account
+#: src/community.cpp:475
+#, max-length:90
+msgctxt "community.note.refused"
+msgid "The community server refused your account."
+msgstr "社群伺服器拒絕了你的帳戶。"
+
+#. a note when the community server refused something; {reason} is the server's reason (English)
+#: src/community.cpp:479
+#, max-length:120
+msgctxt "community.note.error"
+msgid "The community server refused it: {reason}"
+msgstr "社群伺服器拒絕了：{reason}"
+
+#. a note when the community server answered with an error; {code} is its number
+#: src/community.cpp:481
+#, max-length:90
+msgctxt "community.note.http"
+msgid "The community server had a problem ({code})."
+msgstr "社群伺服器發生問題 ({code})。"
+
+#. an event's type on its tile in COMMUNITY (capitals)
+#: src/community.cpp:490
+#, max-length:12
+msgctxt "community.info.circuit"
+msgid "CIRCUIT"
+msgstr "環道賽"
+
+#. an event's type on its tile in COMMUNITY (capitals)
+#: src/community.cpp:492
+#, max-length:12
+msgctxt "community.info.sprint"
+msgid "SPRINT"
+msgstr "衝刺賽"
+
+#. an event's details on its tile in COMMUNITY; {type} is CIRCUIT or SPRINT, {km} its length, {n} its objects
+#: src/community.cpp:494
+#, max-length:40
+msgctxt "community.info.event"
+msgid "{type}, {km} KM, {n} OBJECTS"
+msgstr "{type}，{km} KM，{n} 個物體"
+
+#. a prefab's details on its tile in COMMUNITY; {n} is how many objects it has
+#: src/community.cpp:498
+#, max-length:40
+msgctxt "community.info.prefab"
+msgid "{n} OBJECTS"
+msgstr "{n} 個物體"
+
+#. an event's map, in capitals: the game's main map (France and Italy)
+#: src/community.cpp:713
+#, max-length:24
+msgctxt "community.map.mainland"
+msgid "MAINLAND"
+msgstr "本土大陸"
+
+#. an event's map, in capitals: the Storm Island expansion
+#: src/community.cpp:715
+#, max-length:24
+msgctxt "community.map.stormisland"
+msgid "STORM ISLAND"
+msgstr "STORM ISLAND"
+
+#. an event's map when it's one EventLab doesn't know by name (an add-on's); {id} is its number
+#: src/community.cpp:719
+#, max-length:24
+msgctxt "community.map.other"
+msgid "MAP {id}"
+msgstr "地圖 {id}"
+
+#. when a player without the CommunityGarage mod tries to share, report or remove; CommunityGarage is a mod's name
+#: src/community.cpp:726
+#, max-length:200
+msgctxt "community.needcg"
+msgid "Sharing, reporting and removing need the CommunityGarage mod (its account). Without it you can still find and race shared events."
+msgstr "分享、回報與移除需要 CommunityGarage 模組 (其帳戶)。沒有它，你仍可尋找並比賽已分享的賽事。"
+
+#. shown in COMMUNITY (and on SHARE) when the CommunityGarage mod's server isn't set up; CommunityGarage is a mod's name
+#: src/community.cpp:734
+#, max-length:160
+msgctxt "community.unavailable"
+msgid "Sharing needs the CommunityGarage mod, with its community server set up."
+msgstr "分享需要 CommunityGarage 模組，並設定好其社群伺服器。"
+
+#. a note when SHARE couldn't read the event's or prefab's own file
+#: src/community.cpp:844
+#, max-length:90
+msgctxt "community.note.nofile"
+msgid "Its file couldn't be read."
+msgstr "無法讀取它的檔案。"
+
+#. a note when SHARE found no picture to send (events and prefabs get one as they're saved)
+#: src/community.cpp:849
+#, max-length:90
+msgctxt "community.note.nopicture"
+msgid "It has no picture yet: save it again to take one."
+msgstr "它還沒有圖片：再儲存一次即可拍攝。"
+
+#. a note when an event or prefab was shared; {name} is its title
+#: src/community.cpp:868
+#, max-length:90
+msgctxt "community.note.shared"
+msgid "{name} is shared: it's in COMMUNITY for everyone."
+msgstr "已分享 {name}：所有人都能在「社群」中看到。"
+
+#. a note when an event or prefab was shared; {name} is its title, {code} its share code (9 digits: 482 913 057)
+#: src/community.cpp:870
+#, max-length:120
+msgctxt "community.note.sharedcode"
+msgid "{name} is shared. Its share code is {code}: anyone can find it by searching for that."
+msgstr "已分享 {name}。它的分享代碼是 {code}：任何人都能用此代碼搜尋到它。"
+
+#. a note when the player downloads an event they have already; {name} is its name in MY EVENTS
+#: src/community.cpp:912
+#, max-length:90
+msgctxt "community.note.have.event"
+msgid "{name} is in MY EVENTS already."
+msgstr "{name} 已在「我的賽事」中。"
+
+#. a note when the player downloads a prefab they have already; {name} is its name in MY PREFABS
+#: src/community.cpp:914
+#, max-length:90
+msgctxt "community.note.have.prefab"
+msgid "{name} is in MY PREFABS already."
+msgstr "{name} 已在「我的預製件」中。"
+
+#. a downloaded event or prefab failed EventLab's own checks
+#: src/community.cpp:918 src/community.cpp:959
+#, max-length:90
+msgctxt "community.note.badfile"
+msgid "It isn't a file EventLab can use, so it wasn't saved."
+msgstr "這不是 EventLab 可用的檔案，因此未儲存。"
+
+#. a note when a downloaded event or prefab couldn't be saved
+#: src/community.cpp:928
+#, max-length:90
+msgctxt "community.note.nosave"
+msgid "It couldn't be saved."
+msgstr "無法儲存。"
+
+#. a note when an event was downloaded; {name} is its name in MY EVENTS
+#: src/community.cpp:937
+#, max-length:90
+msgctxt "community.note.downloaded.event"
+msgid "{name} is in MY EVENTS now."
+msgstr "{name} 已加入「我的賽事」。"
+
+#: src/community.cpp:940
+msgctxt "community.note.downloaded.prefab2"
+msgid "{name} is in MY PREFABS now (it shows there the next time you open PREFABS)."
+msgstr "{name} 已加入「我的預製件」(下次開啟「預製件」時會顯示)。"
+
+#. a note after the player reported something in COMMUNITY
+#: src/community.cpp:981
+#, max-length:90
+msgctxt "community.note.reported"
+msgid "Reported. Thank you: the moderators will look at it."
+msgstr "已回報。謝謝你：管理者會進行審查。"
+
+#. a note after the player removed one of their own shared events or prefabs from the server
+#: src/community.cpp:996
+#, max-length:90
+msgctxt "community.note.removed"
+msgid "Removed from COMMUNITY."
+msgstr "已從「社群」移除。"
+
 #. a note at the bottom of the screen once the Blueprint Builder's photo (of a saved blueprint or prefab) is taken
+#: src/editor.cpp:411
 #, max-length:90
 msgctxt "editor.photo.taken"
 msgid "Photo taken"
 msgstr "已拍照"
 
 #. a note at the bottom of the screen when B skips the photo of a saved blueprint or prefab; its picture in the hub is then the view as it was saved
+#: src/editor.cpp:422
 #, max-length:90
 msgctxt "editor.photo.skipped"
 msgid "No photo: the picture is the view as it was saved"
 msgstr "未拍照：圖片為儲存時的畫面"
 
 #. on the held object's card, in capitals: a part of the world (road, ramp, building) cars can't smash
+#: src/editor.cpp:514
 #, max-length:24
 msgctxt "editor.card.smash.never"
 msgid "CAN'T BE SMASHED"
 msgstr "無法撞毀"
 
 #. on the held object's card, in capitals: some of the held objects can be smashed by cars, some not; (X) is the button that changes it
+#: src/editor.cpp:516
 #, max-length:24
 msgctxt "editor.card.smash.some"
 msgid "SMASHABLE: SOME  (X)"
 msgstr "可撞毀：部分  (X)"
 
 #. on the held object's card, in capitals: cars can smash the held object; (X) is the button that changes it
+#: src/editor.cpp:518
 #, max-length:24
 msgctxt "editor.card.smash.on"
 msgid "SMASHABLE: ON  (X)"
 msgstr "可撞毀：開啟  (X)"
 
 #. on the held object's card, in capitals: cars can't smash the held object; (X) is the button that changes it
+#: src/editor.cpp:520
 #, max-length:24
 msgctxt "editor.card.smash.off"
 msgid "SMASHABLE: OFF  (X)"
 msgstr "可撞毀：關閉  (X)"
 
 #. a note at the bottom of the screen when X is pressed holding a part of the world (road, ramp, building)
+#: src/editor.cpp:528
 #, max-length:90
 msgctxt "editor.toast.smash_world"
 msgid "This object is part of the world: it can't be smashed"
 msgstr "此物體是世界的一部分：無法撞毀"
 
 #. a note at the bottom of the screen: X made the held object smashable by cars
+#: src/editor.cpp:532
 #, max-length:90
 msgctxt "editor.toast.smash_on"
 msgid "Smashable: On"
 msgstr "可撞毀：開啟"
 
 #. a note at the bottom of the screen: X made the held object no longer smashable by cars
+#: src/editor.cpp:534
 #, max-length:90
 msgctxt "editor.toast.smash_off"
 msgid "Smashable: Off"
 msgstr "可撞毀：關閉"
 
 #. on the held object's card when several objects (a selection) are held; {n} is how many
+#: src/editor.cpp:541
 #, max-length:40
 msgctxt "editor.card.objects"
 msgid "{n} object"
@@ -466,527 +722,594 @@ msgid_plural "{n} objects"
 msgstr[0] "{n} 個物體"
 
 #. a note at the bottom of the screen when a prefab picked in the library can't be read from its file
+#: src/editor.cpp:558
 #, max-length:90
 msgctxt "editor.toast.prefab_load_failed"
 msgid "That prefab couldn't be loaded"
 msgstr "無法載入該預製件"
 
 #. on the held object's card while a prefab is held; {name} is the prefab's name, as the player typed it
+#: src/editor.cpp:570
 #, max-length:40
 msgctxt "editor.card.prefab"
 msgid "Prefab: {name}"
 msgstr "預製件：{name}"
 
 #. a note at the bottom of the screen when A is pressed to place the held object with the crosshair on nothing
+#: src/editor.cpp:1300
 #, max-length:90
 msgctxt "editor.toast.place_no_ground"
 msgid "Point the crosshair at the ground to place it"
 msgstr "將準星對準地面才能放置"
 
 #. a note at the bottom of the screen when the blueprint's object budget is full
+#: src/editor.cpp:1303
 #, max-length:90
 msgctxt "editor.toast.budget_full"
 msgid "The blueprint has as many objects as it can take"
 msgstr "此藍圖的物體數量已達上限"
 
 #. a note at the bottom of the screen when saving the selection as a prefab fails
+#: src/editor.cpp:1343
 #, max-length:90
 msgctxt "editor.toast.prefab_save_failed"
 msgid "The prefab couldn't be saved"
 msgstr "無法儲存預製件"
 
 #. the on-screen keyboard's title, in capitals, after a selection is saved as a prefab
+#: src/editor.cpp:1361
 #, max-length:28
 msgctxt "editor.prefab_name.title"
 msgid "NAME YOUR PREFAB"
 msgstr "為預製件命名"
 
 #. under the on-screen keyboard's title; PREFABS is the hub's list of prefabs (keep it as the hub's tile says it)
+#: src/editor.cpp:1363
 #, max-length:90
 msgctxt "editor.prefab_name.description"
 msgid "PREFABS in the hub lists it by this name."
 msgstr "主頁的「預製件」會以此名稱列出。"
 
 #. a note at the bottom of the screen when the typed prefab name is taken; {name} is the name it keeps (prefab-<date>-<time>)
+#: src/editor.cpp:1392
 #, max-length:90
 msgctxt "editor.toast.prefab_name_taken"
 msgid "A prefab already has that name; it keeps {name}"
 msgstr "已有預製件使用該名稱；將保留 {name}"
 
 #. a note at the bottom of the screen once a prefab is named; {name} is the name typed
+#: src/editor.cpp:1399
 #, max-length:90
 msgctxt "editor.toast.prefab_saved"
 msgid "Prefab saved: {name}"
 msgstr "已儲存預製件：{name}"
 
 #. a note at the bottom of the screen when saving the blueprint (the layout of objects) fails
+#: src/editor.cpp:1423
 #, max-length:90
 msgctxt "editor.toast.blueprint_save_failed"
 msgid "The blueprint couldn't be saved"
 msgstr "無法儲存藍圖"
 
 #. the heading of the dialog B opens in the Blueprint Builder, in capitals
+#: src/editor.cpp:1530 src/editor.cpp:1570
 #, max-length:28
 msgctxt "editor.exit.title"
 msgid "EXIT BLUEPRINT BUILDER"
 msgstr "離開藍圖建造器"
 
 #. the dialog's message when the Blueprint Builder was opened from an Event's page (EDIT BLUEPRINT); "it" is that Event
+#: src/editor.cpp:1532
 #, max-length:200
 msgctxt "editor.exit_event.message"
 msgid "Do you want to save your Event's objects before you go back to it?"
 msgstr "返回賽事前，要儲存賽事的物體嗎？"
 
 #. a button of the exit dialog, in capitals
+#: src/editor.cpp:1534 src/editor.cpp:1574
 #, max-length:24
 msgctxt "editor.exit.save"
 msgid "SAVE AND EXIT"
 msgstr "儲存並離開"
 
 #. a button of the exit dialog, in capitals
+#: src/editor.cpp:1536 src/editor.cpp:1576
 #, max-length:24
 msgctxt "editor.exit.discard"
 msgid "EXIT WITHOUT SAVING"
 msgstr "離開但不儲存"
 
 #. a note at the bottom of the screen when saving an Event's objects (SAVE AND EXIT) fails
+#: src/editor.cpp:1546
 #, max-length:90
 msgctxt "editor.toast.event_save_failed"
 msgid "The Event's objects couldn't be saved"
 msgstr "無法儲存賽事的物體"
 
 #. the heading of the dialog B opens in the Blueprint Builder while a route is being made, in capitals
+#: src/editor.cpp:1557
 #, max-length:28
 msgctxt "editor.resume_route.title"
 msgid "RESUME ROUTE"
 msgstr "繼續路線"
 
 #. the message of the RESUME ROUTE dialog: YES goes back to driving the route being made
+#: src/editor.cpp:1559
 #, max-length:200
 msgctxt "editor.resume_route.message"
 msgid "Are you ready to continue creating your custom route?"
 msgstr "準備好繼續建立自訂路線了嗎？"
 
 #. a button of the RESUME ROUTE dialog, in capitals
+#: src/editor.cpp:1561
 #, max-length:24
 msgctxt "editor.resume_route.yes"
 msgid "YES"
 msgstr "是"
 
 #. a button of the RESUME ROUTE dialog, in capitals
+#: src/editor.cpp:1563
 #, max-length:24
 msgctxt "editor.resume_route.no"
 msgid "NO"
 msgstr "否"
 
 #. the exit dialog's message; MY EVENTS is the hub's list of saved blueprints (keep it as the hub's tile says it)
+#: src/editor.cpp:1572
 #, max-length:200
 msgctxt "editor.exit.message"
 msgid "Do you want to save your blueprint before you leave? MY EVENTS in the hub lists it."
 msgstr "離開前要儲存藍圖嗎？主頁的「我的賽事」會列出它。"
 
 #. MORE OPTIONS' description of STEP ROTATION, under the list
+#: src/editor.cpp:1591
 #, max-length:300
 msgctxt "opt.StepRotation.description"
 msgid "Step Rotation allows objects to be rotated in fixed increments, such as 45° or 90°, depending on the value you choose as the Step Amount."
 msgstr "分段旋轉可讓物體依固定角度旋轉，例如 45° 或 90°，視你選擇的分段角度而定。"
 
 #. MORE OPTIONS' description of STEP AMOUNT (DEGREES), under the list
+#: src/editor.cpp:1595
 #, max-length:300
 msgctxt "opt.StepAmount.description"
 msgid "The angle Step Rotation turns an object by with each press."
 msgstr "每按一次時，分段旋轉轉動物體的角度。"
 
 #. MORE OPTIONS' description of CAMERA MODE, under the list
+#: src/editor.cpp:1597
 #, max-length:300
 msgctxt "opt.CameraMode.description"
 msgid "Choose how to control the camera in Blueprint Builder. In Orbit Cam mode you can move the anchor-point around which the camera rotates, whereas in Free Cam mode you control the camera directly in first-person."
 msgstr "選擇在藍圖建造器中控制視角的方式。環繞視角模式下，你可以移動視角旋轉所圍繞的中心點；自由視角模式下，你以第一人稱直接控制視角。"
 
 #. MORE OPTIONS' description of CAMERA SPEED, under the list; Slow, Fast and Turbo are its choices
+#: src/editor.cpp:1601
 #, max-length:300
 msgctxt "opt.CameraSpeed.description"
 msgid "Choose how fast the camera moves and rotates in Blueprint Builder. This also affects how quickly objects rotate. Try using Slow speed for greater precision when placing objects, and Fast speed for travelling over large distances. Turbo flies much faster still, for big builds, with objects rotating as at Fast."
 msgstr "選擇藍圖建造器中視角移動與旋轉的速度，這也會影響物體旋轉的快慢。放置物體時可用慢速以求精確，長距離移動時則用快速。極速的飛行速度更快，適合大型建造，物體旋轉速度與快速相同。"
 
 #. MORE OPTIONS' description of ATTACHMENT NODES, under the list; Off is its choice
+#: src/editor.cpp:1606
 #, max-length:300
 msgctxt "opt.AttachmentNodes.description"
 msgid "Some objects have attachment nodes which automatically snap together when moved close to one another. Turn this Off if you want to disable the automatic snapping behaviour."
 msgstr "部分物體有連接點，互相靠近時會自動接合。若要停用自動接合，請將此項關閉。"
 
 #. MORE OPTIONS' description of TIME OF DAY, under the list
+#: src/editor.cpp:1610
 #, max-length:300
 msgctxt "opt.TimeOfDay.description"
 msgid "Select a time of day to preview within the Blueprint Builder."
 msgstr "選擇在藍圖建造器中預覽的時間。"
 
 #. MORE OPTIONS' description of WEATHER, under the list
+#: src/editor.cpp:1612
 #, max-length:300
 msgctxt "opt.Weather.description"
 msgid "Select a weather to preview within the Blueprint Builder."
 msgstr "選擇在藍圖建造器中預覽的天氣。"
 
 #. MORE OPTIONS' description of SMASHABLE OBJECTS, under the list; X is the pad's button
+#: src/editor.cpp:1614
 #, max-length:300
 msgctxt "opt.SmashableObjects.description"
 msgid "Choose whether the objects you add from the Blueprint Builder Library can be knocked over and smashed by cars. Press X while holding an object to change it for that object. Parts of the world (roads, ramps, buildings) can't be smashed."
 msgstr "選擇從藍圖建造器物體庫加入的物體是否可被車輛撞倒及撞毀。拿著物體時按下 X 可變更該物體的設定。世界的一部分 (道路、坡道、建築物) 無法撞毀。"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1624
 #, max-length:30
 msgctxt "opt.StepRotation.label"
 msgid "STEP ROTATION"
 msgstr "分段旋轉"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals: the angle STEP ROTATION turns by
+#: src/editor.cpp:1626
 #, max-length:30
 msgctxt "opt.StepAmount.label"
 msgid "STEP AMOUNT (DEGREES)"
 msgstr "分段角度 (度)"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1628
 #, max-length:30
 msgctxt "opt.CameraMode.label"
 msgid "CAMERA MODE"
 msgstr "視角模式"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1630
 #, max-length:30
 msgctxt "opt.CameraSpeed.label"
 msgid "CAMERA SPEED"
 msgstr "視角速度"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals: objects' snapping points
+#: src/editor.cpp:1632
 #, max-length:30
 msgctxt "opt.AttachmentNodes.label"
 msgid "ATTACHMENT NODES"
 msgstr "連接點"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1634
 #, max-length:30
 msgctxt "opt.TimeOfDay.label"
 msgid "TIME OF DAY"
 msgstr "時間"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals
+#: src/editor.cpp:1636
 #, max-length:30
 msgctxt "opt.Weather.label"
 msgid "WEATHER"
 msgstr "天氣"
 
 #. a row of the Blueprint Builder's MORE OPTIONS, in capitals: whether new objects can be smashed by cars
+#: src/editor.cpp:1638
 #, max-length:30
 msgctxt "opt.SmashableObjects.label"
 msgid "SMASHABLE OBJECTS"
 msgstr "可撞毀物體"
 
 #. CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera turns round a point
+#: src/editor.cpp:1645
 #, max-length:12
 msgctxt "opt.CameraMode.choice.OrbitCam"
 msgid "ORBIT CAM"
 msgstr "環繞視角"
 
 #. CAMERA MODE's value in MORE OPTIONS and the camera's name top left, in capitals: the camera flies freely
+#: src/editor.cpp:1647
 #, max-length:12
 msgctxt "opt.CameraMode.choice.FreeCam"
 msgid "FREE CAM"
 msgstr "自由視角"
 
 #. STEP ROTATION's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1653
 #, max-length:12
 msgctxt "opt.StepRotation.choice.On"
 msgid "ON"
 msgstr "開啟"
 
 #. STEP ROTATION's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1655
 #, max-length:12
 msgctxt "opt.StepRotation.choice.Off"
 msgid "OFF"
 msgstr "關閉"
 
 #. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1661
 #, max-length:12
 msgctxt "opt.CameraSpeed.choice.Slow"
 msgid "SLOW"
 msgstr "慢速"
 
 #. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1663
 #, max-length:12
 msgctxt "opt.CameraSpeed.choice.Medium"
 msgid "MEDIUM"
 msgstr "普通"
 
 #. CAMERA SPEED's value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1665
 #, max-length:12
 msgctxt "opt.CameraSpeed.choice.Fast"
 msgid "FAST"
 msgstr "快速"
 
 #. CAMERA SPEED's value in MORE OPTIONS, in capitals: faster than FAST
+#: src/editor.cpp:1667
 #, max-length:12
 msgctxt "opt.CameraSpeed.choice.Turbo"
 msgid "TURBO"
 msgstr "極速"
 
 #. ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1670
 #, max-length:12
 msgctxt "opt.AttachmentNodes.choice.On"
 msgid "ON"
 msgstr "開啟"
 
 #. ATTACHMENT NODES' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1672
 #, max-length:12
 msgctxt "opt.AttachmentNodes.choice.Off"
 msgid "OFF"
 msgstr "關閉"
 
 #. SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1682
 #, max-length:12
 msgctxt "opt.SmashableObjects.choice.On"
 msgid "ON"
 msgstr "開啟"
 
 #. SMASHABLE OBJECTS' value in MORE OPTIONS, in capitals
+#: src/editor.cpp:1684
 #, max-length:12
 msgctxt "opt.SmashableObjects.choice.Off"
 msgid "OFF"
 msgstr "關閉"
 
 #. the heading of the Blueprint Builder's options (View), in capitals
+#: src/editor.cpp:1726
 #, max-length:28
 msgctxt "editor.options.title"
 msgid "MORE OPTIONS"
 msgstr "更多選項"
 
 #. a note at the bottom of the screen when the library (Menu) has no objects for this map
+#: src/editor.cpp:1738
 #, max-length:90
 msgctxt "lib.toast.empty"
 msgid "Nothing to place on this map yet"
 msgstr "此地圖目前沒有可放置的物體"
 
 #. a note at the bottom of the screen when the selection is full and A tries to add another object
+#: src/editor.cpp:1955
 #, max-length:90
 msgctxt "editor.toast.selection_full"
 msgid "That's the most props a selection can have"
 msgstr "選取的物體數量已達上限"
 
 #. the Blueprint Builder's mode, top left in large capitals: picking objects to group (R3 changes it)
+#: src/editor.cpp:2096
 #, max-length:20
 msgctxt "editor.mode.selection"
 msgid "SELECTION MODE"
 msgstr "選取模式"
 
 #. the Blueprint Builder's mode, top left in large capitals: placing and editing objects (R3 changes it)
+#: src/editor.cpp:2098
 #, max-length:20
 msgctxt "editor.mode.creation"
 msgid "CREATION MODE"
 msgstr "建立模式"
 
-#. the name of the pad shortcut (LB + RB + D-pad up) that opens and closes the Blueprint Builder, in the platform's controls list
-#, max-length:45
-msgctxt "editor.hotkey.label"
-msgid "EventLab Blueprint Builder on / off"
-msgstr "EventLab 藍圖建造器 開啟 / 關閉"
-
 #. the Blueprint Builder's Time of Day option, in capitals: the game's own time, not changed
+#: src/env.cpp:164
 #, max-length:16
 msgctxt "misc.tod.unchanged"
 msgid "UNCHANGED"
 msgstr "不變"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:166
 #, max-length:16
 msgctxt "misc.tod.sunrise"
 msgid "SUNRISE"
 msgstr "黎明"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:168
 #, max-length:16
 msgctxt "misc.tod.morning"
 msgid "MORNING"
 msgstr "早晨"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:170
 #, max-length:16
 msgctxt "misc.tod.midday"
 msgid "MIDDAY"
 msgstr "正午"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:172
 #, max-length:16
 msgctxt "misc.tod.early_afternoon"
 msgid "EARLY AFTERNOON"
 msgstr "下午 1 點"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:174
 #, max-length:16
 msgctxt "misc.tod.late_afternoon"
 msgid "LATE AFTERNOON"
 msgstr "下午 5 點"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:176
 #, max-length:16
 msgctxt "misc.tod.sunset"
 msgid "SUNSET"
 msgstr "日落"
 
 #. the Blueprint Builder's Time of Day option, in capitals
+#: src/env.cpp:178
 #, max-length:16
 msgctxt "misc.tod.night"
 msgid "NIGHT"
 msgstr "夜晚"
 
 #. the Blueprint Builder's Weather option, in capitals: the game's own weather, not changed
+#: src/env.cpp:185
 #, max-length:16
 msgctxt "misc.weather.unchanged"
 msgid "UNCHANGED"
 msgstr "不變"
 
 #. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:187
 #, max-length:16
 msgctxt "misc.weather.clear"
 msgid "CLEAR"
 msgstr "晴朗"
 
 #. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:189
 #, max-length:16
 msgctxt "misc.weather.cloudy"
 msgid "CLOUDY"
 msgstr "多雲"
 
 #. the Blueprint Builder's Weather option, in capitals: dark clouds, a storm coming
+#: src/env.cpp:191
 #, max-length:16
 msgctxt "misc.weather.threatening"
 msgid "THREATENING"
 msgstr "風雨欲來"
 
 #. the Blueprint Builder's Weather option, in capitals
+#: src/env.cpp:193
 #, max-length:16
 msgctxt "misc.weather.storm"
 msgid "STORM"
 msgstr "暴風雨"
 
+#: src/eventlab.cpp:277
 #, max-length:450
 msgctxt "mod.description"
 msgid "Build your own events: place props, design race routes and race them against Drivatars."
 msgstr "建立你自己的賽事：放置物體、設計比賽路線，並與 Drivatar 一較高下。"
 
-#. the race intro's title panel, under EVENTLAB (the mod's name): a sprint race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+#. the race intro's title panel, under the event's creator's gamertag ("<GAMERTAG> PRESENTS"), in capitals. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:1091
 #, max-length:24
-msgctxt "race.intro.sprint"
-msgid "SPRINT"
-msgstr "衝刺賽"
-
-#. the race intro's title panel, under EVENTLAB (the mod's name): a circuit race, in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-#, max-length:24
-msgctxt "race.intro.circuit"
-msgid "CIRCUIT"
-msgstr "環道賽"
+msgctxt "race.intro.presents"
+msgid "PRESENTS"
+msgstr "呈獻"
 
 #. a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:1469
 #, max-length:24
 msgctxt "race.title.circuit"
 msgid "EVENTLAB CIRCUIT"
 msgstr "EVENTLAB 環道賽"
 
 #. a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
+#: src/gamerace.cpp:1471
 #, max-length:24
 msgctxt "race.title.sprint"
 msgid "EVENTLAB SPRINT"
 msgstr "EVENTLAB 衝刺賽"
 
-#. an event blueprint's name (a message box's title)
-#, max-length:28
-msgctxt "hub.blueprint.freeroam.title"
-msgid "FREE ROAM"
-msgstr "漫遊模式"
+#. the hub's big tile heading, opening the events page (community events, the player's own, favorites, history); Blueprint as in Blueprint Builder (EventLab's editor)
+#: src/hub.cpp:306
+#, max-length:22
+msgctxt "hub.tile.blueprintevents"
+msgid "BLUEPRINT EVENTS"
+msgstr "藍圖賽事"
 
-#. an event blueprint's name (a message box's title)
-#, max-length:28
-msgctxt "hub.blueprint.timetrial.title"
-msgid "TIME TRIAL"
-msgstr "計時賽"
-
-#. an event blueprint's name (a message box's title)
-#, max-length:28
-msgctxt "hub.blueprint.circuit.title"
-msgid "CIRCUIT"
-msgstr "環道賽"
-
-#. an event blueprint's name (a message box's title)
-#, max-length:28
-msgctxt "hub.blueprint.sprint.title"
-msgid "SPRINT"
-msgstr "衝刺賽"
-
-#. what the FREE ROAM blueprint is, in a message box
-#, max-length:120
-msgctxt "hub.blueprint.freeroam.description"
-msgid "Props anywhere in the world, placed with the editor"
-msgstr "用編輯器在世界任何地方放置物體"
-
-#. what the TIME TRIAL blueprint is, in a message box
-#, max-length:120
-msgctxt "hub.blueprint.timetrial.description"
-msgid "Your own checkpoints, against the clock"
-msgstr "你自己的檢查點，與時間賽跑"
-
-#. what the CIRCUIT blueprint is, in a message box
-#, max-length:120
-msgctxt "hub.blueprint.circuit.description"
-msgid "Laps of your own route, against Drivatars"
-msgstr "在你自己的路線上跑圈，與 Drivatar 比賽"
-
-#. what the SPRINT blueprint is, in a message box
-#, max-length:120
-msgctxt "hub.blueprint.sprint.description"
-msgid "From A to B on your own route, against Drivatars"
-msgstr "在你自己的路線上從 A 到 B，與 Drivatar 比賽"
-
-#. a tile heading on the EVENTLAB hub page (not shown at present)
+#. a tile heading on the hub page: the events page (not shown at present)
+#: src/hub.cpp:308
 #, max-length:18
-msgctxt "hub.tile.blueprints"
-msgid "EVENT BLUEPRINTS"
-msgstr "賽事藍圖"
-
-#. the hub's big tile heading, opening the player's saved events
-#, max-length:18
-msgctxt "hub.tile.myevents"
-msgid "MY EVENTS"
-msgstr "我的賽事"
+msgctxt "hub.tile.events"
+msgid "EVENTS"
+msgstr "賽事"
 
 #. a tile heading on the hub page (the prefabs grid)
+#: src/hub.cpp:310
 #, max-length:18
 msgctxt "hub.tile.prefabs"
 msgid "PREFABS"
 msgstr "預製件"
 
-#. a tile heading on the hub page: starts driving a new race route
+#. a tile heading on the hub page: starts a new event (its route is driven first, then its objects placed)
+#: src/hub.cpp:312
 #, max-length:18
-msgctxt "hub.tile.createroute"
-msgid "CREATE ROUTE"
-msgstr "建立路線"
+msgctxt "hub.tile.createevent"
+msgid "CREATE EVENT"
+msgstr "建立賽事"
 
 #. a tile heading on the hub page (not shown at present)
+#: src/hub.cpp:314
 #, max-length:18
 msgctxt "hub.tile.findprefabs"
 msgid "FIND PREFABS"
 msgstr "尋找預製件"
 
 #. the small heading over the hub page's title EVENTLAB: the pause menu tab it's under
+#: src/hub.cpp:560
 #, max-length:22
 msgctxt "hub.title.community"
 msgid "COMMUNITY"
 msgstr "社群"
 
+#. the events page's tab of events other players shared on the community server
+#: src/hub.cpp:585
+#, max-length:24
+msgctxt "community.tab.events"
+msgid "COMMUNITY EVENTS"
+msgstr "社群賽事"
+
+#. the events page's tab of the player's own events
+#: src/hub.cpp:587
+#, max-length:24
+msgctxt "community.tab.myevents"
+msgid "MY EVENTS"
+msgstr "我的賽事"
+
+#. the prefabs page's tab of prefabs other players shared on the community server
+#: src/hub.cpp:589
+#, max-length:24
+msgctxt "community.tab.prefabs"
+msgid "COMMUNITY PREFABS"
+msgstr "社群預製件"
+
+#. the prefabs page's tab of the player's own prefabs
+#: src/hub.cpp:591
+#, max-length:24
+msgctxt "community.tab.myprefabs"
+msgid "MY PREFABS"
+msgstr "我的預製件"
+
+#. the events page's title (both tabs)
+#: src/hub.cpp:593
+#, max-length:22
+msgctxt "community.title.events"
+msgid "EVENTS"
+msgstr "賽事"
+
+#. the events page's tab of community events the player marked as favorites (Y)
+#: src/hub.cpp:595
+#, max-length:24
+msgctxt "community.tab.favorites"
+msgid "FAVORITES"
+msgstr "我的最愛"
+
+#. the events page's tab of community events the player has raced
+#: src/hub.cpp:597
+#, max-length:24
+msgctxt "community.tab.history"
+msgid "HISTORY"
+msgstr "歷史記錄"
+
 #. a prefab's size in metres; {metres} is the number
+#: src/hub.cpp:613
 #, max-length:12
 msgctxt "hub.prefabs.metres"
 msgid "{metres} m"
 msgstr "{metres} m"
 
 #. MY EVENTS' description panel for the chosen layout; {n} is how many props it has
+#: src/hub.cpp:617
 #, max-length:250
 msgctxt "hub.myevents.description"
 msgid "A layout of {n} prop. Press A to put it in the world; it replaces the props there now. Press X to delete it."
@@ -994,6 +1317,7 @@ msgid_plural "A layout of {n} props. Press A to put it in the world; it replaces
 msgstr[0] "含 {n} 個物體的配置。按下 A 將它放到世界中，會取代目前在那裡的物體。按下 X 刪除。"
 
 #. PREFABS' description panel for the chosen prefab; {n} is how many props it has, {size} its size ("12 m")
+#: src/hub.cpp:623
 #, max-length:250
 msgctxt "hub.prefabs.description"
 msgid "A prefab of {n} prop, {size} across. Press A to put it down with the editor's A."
@@ -1001,36 +1325,42 @@ msgid_plural "A prefab of {n} props, {size} across. Press A to put it down with 
 msgstr[0] "含 {n} 個物體的預製件，寬 {size}。按下 A 後，在編輯器中按 A 放置。"
 
 #. a stat label in MY EVENTS / PREFABS' stats panel: how many props the layout has
+#: src/hub.cpp:640
 #, max-length:16
 msgctxt "hub.stat.props"
 msgid "PROPS"
 msgstr "物體"
 
 #. a stat label in the stats panel: how many different props the layout uses
+#: src/hub.cpp:642
 #, max-length:16
 msgctxt "hub.stat.kinds"
 msgid "KINDS OF PROP"
 msgstr "物體種類"
 
 #. a stat label in the stats panel: the prop the layout has most of (its name stays English)
+#: src/hub.cpp:644
 #, max-length:16
 msgctxt "hub.stat.mostused"
 msgid "MOST USED"
 msgstr "最常使用"
 
 #. the heading of MY EVENTS' stats panel
+#: src/hub.cpp:667
 #, max-length:22
 msgctxt "hub.myevents.stats"
 msgid "LAYOUT STATS"
 msgstr "配置統計"
 
 #. the heading of PREFABS' stats panel
+#: src/hub.cpp:669
 #, max-length:22
 msgctxt "hub.prefabs.stats"
 msgid "PREFAB STATS"
 msgstr "預製件統計"
 
 #. the second line on a prefab's tile in the PREFABS grid; {n} is how many props it has
+#: src/hub.cpp:699
 #, max-length:20
 msgctxt "hub.find.tile.props"
 msgid "{n} PROP"
@@ -1038,638 +1368,839 @@ msgid_plural "{n} PROPS"
 msgstr[0] "{n} 個物體"
 
 #. a prefab's size in the PREFABS info panel; {metres} is the number
+#: src/hub.cpp:701
 #, max-length:30
 msgctxt "hub.find.size"
 msgid "{metres} m across"
 msgstr "寬 {metres} m"
 
 #. a label in the PREFABS info panel, over the prefab's file name
+#: src/hub.cpp:710
 #, max-length:16
 msgctxt "hub.find.row.filename"
 msgid "FILENAME"
 msgstr "檔名"
 
 #. a label in the PREFABS info panel, over the name of who made the prefab
+#: src/hub.cpp:712
 #, max-length:16
 msgctxt "hub.find.row.creator"
 msgid "CREATOR"
 msgstr "建立者"
 
 #. a label in the PREFABS info panel, over how many props the prefab has
+#: src/hub.cpp:714
 #, max-length:16
 msgctxt "hub.find.row.props"
 msgid "PROPS"
 msgstr "物體"
 
 #. a label in the PREFABS info panel, over the prefab's size
+#: src/hub.cpp:716
 #, max-length:16
 msgctxt "hub.find.row.size"
 msgid "SIZE"
 msgstr "大小"
 
 #. a label in the PREFABS info panel, over the prop it has most of (its name stays English)
+#: src/hub.cpp:718
 #, max-length:16
 msgctxt "hub.find.row.mostused"
 msgid "MOST USED"
 msgstr "最常使用"
 
 #. PREFABS with no prefabs yet, in the middle of the page; SAVE PREFAB is the editor menu's item; {folder} is a folder name
+#: src/hub.cpp:732
 #, max-length:250
 msgctxt "hub.find.empty"
 msgid "Your prefabs show here. In the editor, select props with X, then save them with SAVE PREFAB in its menu. Prefabs others have shared go in {folder}."
 msgstr "你的預製件會顯示在這裡。在編輯器中按 X 選取物體，再用選單中的「SAVE PREFAB」儲存。他人分享的預製件請放在 {folder}。"
 
 #. under the PREFABS info panel; {folder} is a folder name
+#: src/hub.cpp:741
 #, max-length:120
-msgctxt "hub.find.shared"
-msgid "Shared prefabs are .json files: put them in {folder}."
-msgstr "分享的預製件是 .json 檔案：請放在 {folder}。"
+msgctxt "hub.find.shared2"
+msgid "Press X to share one in COMMUNITY PREFABS. They're .json files in {folder}."
+msgstr "按下 X 即可分享到「社群預製件」。預製件是 {folder} 中的 .json 檔案。"
 
 #. the PREFABS grid page's title
+#: src/hub.cpp:750 src/hub.cpp:948 src/hub.cpp:1547
 #, max-length:22
 msgctxt "hub.prefabs.title"
 msgid "PREFABS"
 msgstr "預製件"
 
-#. the MY EVENTS page's title
-#, max-length:22
-msgctxt "hub.myevents.title"
-msgid "MY EVENTS"
-msgstr "我的賽事"
+#. on the chosen community event or prefab: its share code; {code} is 9 digits in threes (482 913 057)
+#: src/hub.cpp:819
+#, max-length:40
+msgctxt "community.panel.code"
+msgid "SHARE CODE {code}"
+msgstr "分享代碼 {code}"
 
-#. MY EVENTS with no events yet, in the middle of the page; CREATE ROUTE is the hub's tile, Blueprint Builder EventLab's editor
+#. on the chosen community event or prefab: the player shared it
+#: src/hub.cpp:824
+#, max-length:40
+msgctxt "community.panel.mine"
+msgid "SHARED BY YOU"
+msgstr "由你分享"
+
+#. on the chosen community event: it's one of the player's favorites
+#: src/hub.cpp:827
+#, max-length:40
+msgctxt "community.panel.favorite"
+msgid "IN YOUR FAVORITES"
+msgstr "在你的最愛中"
+
+#. on the community tabs while a list is coming
+#: src/hub.cpp:860
+#, max-length:60
+msgctxt "community.status.loading"
+msgid "Loading..."
+msgstr "載入中..."
+
+#. COMMUNITY PREFABS with none
+#: src/hub.cpp:867
+#, max-length:120
+msgctxt "community.status.noprefabs"
+msgid "No shared prefabs here yet."
+msgstr "這裡還沒有分享的預製件。"
+
+#. FAVORITES with none
+#: src/hub.cpp:870
+#, max-length:160
+msgctxt "community.status.nofavorites"
+msgid "No favorites yet. Press Y on a community event to add it here."
+msgstr "還沒有最愛項目。在社群賽事上按 Y 即可加入這裡。"
+
+#. HISTORY with none
+#: src/hub.cpp:873
+#, max-length:160
+msgctxt "community.status.nohistory"
+msgid "The community events you race show here."
+msgstr "你比賽過的社群賽事會顯示在這裡。"
+
+#. COMMUNITY EVENTS with none
+#: src/hub.cpp:876
+#, max-length:120
+msgctxt "community.status.noevents"
+msgid "No shared events here yet."
+msgstr "這裡還沒有分享的賽事。"
+
+#. a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
+#: src/hub.cpp:999
+#, max-length:16
+msgctxt "community.stat.popularity"
+msgid "POPULARITY"
+msgstr "熱門度"
+
+#. the heading of the stats panel on the community events tabs
+#: src/hub.cpp:1023
+#, max-length:22
+msgctxt "community.stats"
+msgid "EVENT STATS"
+msgstr "賽事統計"
+
+#. a stat label on the community events tabs: who shared the event
+#: src/hub.cpp:1028
+#, max-length:16
+msgctxt "community.stat.creator"
+msgid "CREATOR"
+msgstr "建立者"
+
+#. a stat label on the community events tabs: how many times it was downloaded
+#: src/hub.cpp:1030
+#, max-length:16
+msgctxt "community.stat.downloads"
+msgid "DOWNLOADS"
+msgstr "下載次數"
+
+#. a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
+#: src/hub.cpp:1032
+#, max-length:16
+msgctxt "community.stat.location"
+msgid "LOCATION"
+msgstr "地點"
+
+#. MY EVENTS with no events yet, in the middle of the page; CREATE EVENT is the hub's tile, Blueprint Builder EventLab's editor, EDIT BLUEPRINT a row of the event's page
+#: src/hub.cpp:1055
 #, max-length:250
-msgctxt "hub.myevents.empty"
-msgid "Your events show here. Drive a route of your own with CREATE ROUTE, or build in the Blueprint Builder (F9, or LB + RB + D-pad up) and save it as you leave."
-msgstr "你的賽事會顯示在這裡。用「建立路線」駕駛自己的路線，或在藍圖建造器 (F9，或 LB + RB + 方向鍵上) 中建造，並在離開時儲存。"
+msgctxt "hub.myevents.empty3"
+msgid "Your events show here. Make one with CREATE EVENT: drive its route, then put its objects in with the Blueprint Builder (EDIT BLUEPRINT on the event's page)."
+msgstr "你的賽事會顯示在這裡。用「建立賽事」駕駛路線來建立賽事，再到藍圖建造器 (賽事頁面的「編輯藍圖」) 中擺放物體。"
 
 #. the help bar's Y prompt on MY EVENTS and PREFABS: rename the chosen layout or prefab
+#: src/hub.cpp:1078 src/hub.cpp:1536
 #, max-length:20
 msgctxt "hub.prompt.rename"
 msgid "Rename"
 msgstr "重新命名"
 
+#. the community events tabs' help bar: A races the chosen event
+#: src/hub.cpp:1085
+#, max-length:20
+msgctxt "community.prompt.race"
+msgid "Race"
+msgstr "賽車"
+
+#. COMMUNITY's help bar: X reports the chosen one to the moderators
+#: src/hub.cpp:1086 src/hub.cpp:1097
+#, max-length:20
+msgctxt "community.prompt.report"
+msgid "Report"
+msgstr "報告"
+
+#. the community events tabs' help bar: Y adds the chosen event to FAVORITES or takes it out
+#: src/hub.cpp:1088
+#, max-length:24
+msgctxt "community.prompt.favorite"
+msgid "Favorite"
+msgstr "最愛"
+
+#. the community events tabs' help bar: the Menu button picks the list's order
+#: src/hub.cpp:1091
+#, max-length:20
+msgctxt "community.prompt.sort"
+msgid "Sort"
+msgstr "排序"
+
+#. COMMUNITY's help bar: A downloads the chosen event or prefab
+#: src/hub.cpp:1095
+#, max-length:20
+msgctxt "community.prompt.download"
+msgid "Download"
+msgstr "下載"
+
+#. COMMUNITY's help bar: Y removes one the player shared from the server
+#: src/hub.cpp:1099
+#, max-length:24
+msgctxt "community.prompt.remove"
+msgid "Remove Mine"
+msgstr "移除我的分享"
+
 #. the help bar's X prompt on MY EVENTS: delete the chosen layout
+#: src/hub.cpp:1104
 #, max-length:20
 msgctxt "hub.prompt.delete"
 msgid "Delete"
 msgstr "刪除"
 
+#. PREFABS' help bar: X shares the chosen prefab on the community server
+#: src/hub.cpp:1111 src/hub.cpp:1533
+#, max-length:20
+msgctxt "community.prompt.share"
+msgid "Share"
+msgstr "分享"
+
 #. a message box when EventLab's screens didn't load; platform.log is a file name
+#: src/hub.cpp:1128
 #, max-length:200
 msgctxt "hub.box.screensoff"
 msgid "EventLab's screens didn't load this session (the mod platform's HUD layer isn't in the game's HUD; platform.log says why). Restart the game to create or edit events."
 msgstr "EventLab 的畫面在此次遊戲中未載入 (模組平台的 HUD 層不在遊戲的 HUD 中；原因請見 platform.log)。請重新開始遊戲以建立或編輯賽事。"
 
-#. a message box's title, after the hub's CREATE ROUTE tile
+#. a message box's title, after the hub's CREATE EVENT tile
+#: src/hub.cpp:1135
 #, max-length:28
-msgctxt "hub.box.createroute.title"
-msgid "CREATE ROUTE"
-msgstr "建立路線"
+msgctxt "hub.box.createevent.title"
+msgid "CREATE EVENT"
+msgstr "建立賽事"
 
 #. a message box's title, over an event chosen in MY EVENTS
+#: src/hub.cpp:1139
 #, max-length:28
 msgctxt "hub.box.myevents.title"
 msgid "MY EVENTS"
 msgstr "我的賽事"
 
 #. an event's name with its file's name after it ({title} the event's, {file} the file's)
+#: src/hub.cpp:1145
 #, max-length:60
 msgctxt "hub.box.eventandfile"
 msgid "{title} ({file})"
 msgstr "{title} ({file})"
 
 #. a choice in the box over an event: race it (the box's message names it too)
+#: src/hub.cpp:1149
 #, max-length:20
 msgctxt "hub.box.enterevent"
 msgid "Enter Event"
 msgstr "進入賽事"
 
 #. a choice in the box over an event: open its event page (the box's message names it too)
+#: src/hub.cpp:1153
 #, max-length:20
 msgctxt "hub.box.editevent"
 msgid "Edit Event"
 msgstr "編輯賽事"
 
 #. a message box over an event when EventLab's screens didn't load; Enter Event and Edit Event are the box's choices (hub.box.enterevent, hub.box.editevent)
+#: src/hub.cpp:1157
 #, max-length:200
 msgctxt "hub.box.editoff"
 msgid "Enter Event: the game's own race on this route. Edit Event comes back after a restart: EventLab's screens didn't load this session."
 msgstr "進入賽事：在此路線上進行遊戲本身的比賽。編輯賽事需重新開始遊戲後才能使用：EventLab 的畫面在此次遊戲中未載入。"
 
 #. a message box's only button
+#: src/hub.cpp:1198 src/hub.cpp:1303
 #, max-length:20
 msgctxt "hub.box.ok"
 msgid "OK"
 msgstr "確定"
 
 #. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:1291
 #, max-length:200
 msgctxt "hub.box.deletefailed.gone"
 msgid "Couldn't delete {name}: its file isn't there any more (it was deleted or moved)."
 msgstr "無法刪除 {name}：它的檔案已不存在 (已被刪除或移動)。"
 
 #. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:1294
 #, max-length:200
 msgctxt "hub.box.deletefailed.readonly"
 msgid "Couldn't delete {name}: its file is read-only, or Windows won't let it be changed."
 msgstr "無法刪除 {name}：它的檔案為唯讀，或 Windows 不允許變更。"
 
 #. a message box when a layout can't be deleted; {name} is its file's name
+#: src/hub.cpp:1297
 #, max-length:200
 msgctxt "hub.box.deletefailed.inuse"
 msgid "Couldn't delete {name}: another program has its file open."
 msgstr "無法刪除 {name}：另一個程式正在使用它的檔案。"
 
 #. a message box when a layout can't be deleted; {name} is its file's name, {code} a Windows error number
+#: src/hub.cpp:1299
 #, max-length:200
 msgctxt "hub.box.deletefailed.error"
 msgid "Couldn't delete {name}: Windows error {code}."
 msgstr "無法刪除 {name}：Windows 錯誤 {code}。"
 
 #. the title of the box asking to delete a layout, or saying it couldn't be
+#: src/hub.cpp:1309 src/hub.cpp:1330
 #, max-length:28
 msgctxt "hub.box.delete.title"
 msgid "DELETE LAYOUT"
 msgstr "刪除配置"
 
 #. the box asking to delete a layout; {name} is the event's or file's name
+#: src/hub.cpp:1320
 #, max-length:200
 msgctxt "hub.box.delete.message"
 msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
 msgstr "確定要刪除 {name} 嗎？它的檔案與圖片將永久刪除。"
 
 #. a choice in the box asking to delete a layout
+#: src/hub.cpp:1324 src/hub.cpp:1980
 #, max-length:20
 msgctxt "hub.box.delete.yes"
 msgid "YES"
 msgstr "是"
 
 #. a choice in the box asking to delete a layout
+#: src/hub.cpp:1326 src/hub.cpp:1981
 #, max-length:20
 msgctxt "hub.box.delete.no"
 msgid "NO"
 msgstr "否"
 
 #. the on-screen keyboard's title, renaming an event
+#: src/hub.cpp:1447
 #, max-length:28
 msgctxt "hub.keyboard.renameevent.title"
 msgid "RENAME EVENT"
 msgstr "重新命名賽事"
 
 #. the line under the keyboard's title, renaming an event
+#: src/hub.cpp:1449
 #, max-length:90
 msgctxt "hub.keyboard.renameevent.description"
 msgid "Your event's name: the game's race shows it."
 msgstr "你的賽事名稱：遊戲的比賽會顯示它。"
 
 #. the on-screen keyboard's title, renaming a layout's file
+#: src/hub.cpp:1454
 #, max-length:28
 msgctxt "hub.keyboard.renamelayout.title"
 msgid "RENAME LAYOUT"
 msgstr "重新命名配置"
 
 #. the on-screen keyboard's title, renaming a prefab's file
+#: src/hub.cpp:1456
 #, max-length:28
 msgctxt "hub.keyboard.renameprefab.title"
 msgid "RENAME PREFAB"
 msgstr "重新命名預製件"
 
 #. the line under the keyboard's title, renaming a file: only these characters are kept (- and _ are the characters themselves)
+#: src/hub.cpp:1458
 #, max-length:90
 msgctxt "hub.keyboard.rename.description"
 msgid "Its file's new name: letters, digits, spaces, - and _."
 msgstr "檔案的新名稱：字母、數字、空格、- 與 _。"
 
-#. the on-screen keyboard's title, searching the PREFABS grid
-#, max-length:28
-msgctxt "hub.keyboard.search.title"
-msgid "SEARCH PREFABS"
-msgstr "搜尋預製件"
-
-#. the line under the keyboard's title, searching the PREFABS grid
-#, max-length:90
-msgctxt "hub.keyboard.search.description"
-msgid "Enter text to search for in prefab names and creators (nothing shows them all)."
-msgstr "輸入要在預製件名稱與建立者中搜尋的文字 (留空則全部顯示)。"
-
-#. in the PREFABS info panel when a search finds nothing; {text} is what the player typed (in lower case)
+#. in the PREFABS info panel when a search (name, creator, share code) finds nothing
+#: src/hub.cpp:1512
 #, max-length:120
-msgctxt "hub.find.nothingfound"
-msgid "No prefab's name or creator has \"{text}\" in it."
-msgstr "沒有預製件的名稱或建立者包含「{text}」。"
+msgctxt "hub.find.nothingfound2"
+msgid "No prefab has all of what you searched for."
+msgstr "沒有符合所有搜尋條件的預製件。"
 
-#. a message box after CREATE ROUTE when the menus can't be closed for the player
+#. a choice in a prefab's menu (A on one in MY PREFABS): delete its file
+#: src/hub.cpp:1535
+#, max-length:20
+msgctxt "hub.prefab.delete"
+msgid "Delete"
+msgstr "刪除"
+
+#. a YES / NO box's yes on the community tabs
+#: src/hub.cpp:1558
+#, max-length:20
+msgctxt "community.box.yes"
+msgid "YES"
+msgstr "是"
+
+#. the title of the boxes on the community tabs
+#: src/hub.cpp:1567 src/hub.cpp:1826 src/hub.cpp:1831 src/hub.cpp:1863 src/hub.cpp:1944
+#, max-length:28
+msgctxt "community.title"
+msgid "COMMUNITY"
+msgstr "社群"
+
+#. the community list's order: most popular first
+#: src/hub.cpp:1590
+#, max-length:24
+msgctxt "community.sort.popularity"
+msgid "POPULARITY"
+msgstr "熱門度"
+
+#. the community list's order: most downloaded first
+#: src/hub.cpp:1593
+#, max-length:24
+msgctxt "community.sort.downloads"
+msgid "DOWNLOADS"
+msgstr "下載次數"
+
+#. the community list's order: newest first (the default)
+#: src/hub.cpp:1595
+#, max-length:24
+msgctxt "community.sort.latest"
+msgid "LATEST"
+msgstr "最新"
+
+#. an empty search field: type a name here
+#: src/hub.cpp:1603
+#, max-length:20
+msgctxt "community.search.entertext"
+msgid "Enter text"
+msgstr "輸入文字"
+
+#. an empty search field: type a gamertag here
+#: src/hub.cpp:1604
+#, max-length:20
+msgctxt "community.search.entergamertag"
+msgid "Enter Gamertag"
+msgstr "輸入玩家代號"
+
+#. an empty search field: type a share code here
+#: src/hub.cpp:1605
+#, max-length:20
+msgctxt "community.search.entercode"
+msgid "Enter Code"
+msgstr "輸入代碼"
+
+#. the title of the list picking the community list's order
+#: src/hub.cpp:1645
+#, max-length:28
+msgctxt "community.sort.title"
+msgid "SORT SELECTION"
+msgstr "排序"
+
+#. the search menu's row on COMMUNITY PREFABS: the prefab's name
+#: src/hub.cpp:1654 src/hub.cpp:1669 src/hub.cpp:1775
+#, max-length:24
+msgctxt "community.search.prefabname"
+msgid "PREFAB NAME"
+msgstr "預製件名稱"
+
+#. the search menu's row on COMMUNITY EVENTS: the event's name
+#: src/hub.cpp:1657 src/hub.cpp:1671 src/hub.cpp:1776
+#, max-length:24
+msgctxt "community.search.eventname"
+msgid "EVENT NAME"
+msgstr "賽事名稱"
+
+#: src/hub.cpp:1674
+msgctxt "community.search.title"
+msgid "SEARCH"
+msgstr "搜尋"
+
+#. the search menu's row: the creator's gamertag
+#: src/hub.cpp:1680 src/hub.cpp:1777
+#, max-length:24
+msgctxt "community.search.creator"
+msgid "CREATOR"
+msgstr "建立者"
+
+#. the search menu's row: a share code (9 digits)
+#: src/hub.cpp:1682 src/hub.cpp:1777
+#, max-length:24
+msgctxt "community.search.sharecode"
+msgid "SHARE CODE"
+msgstr "分享代碼"
+
+#. the search menu's last row: run the search
+#: src/hub.cpp:1684
+#, max-length:24
+msgctxt "community.search.run"
+msgid "SEARCH"
+msgstr "搜尋"
+
+#. why a community event couldn't be raced: it didn't download
+#: src/hub.cpp:1708
+#, max-length:90
+msgctxt "community.note.notfetched"
+msgid "It didn't download from the community server."
+msgstr "未能從社群伺服器下載。"
+
+#. under the keyboard's title, the search menu's name row
+#: src/hub.cpp:1780
+#, max-length:90
+msgctxt "community.keyboard.name"
+msgid "Enter part of a name (nothing for any)."
+msgstr "輸入名稱的一部分 (留空表示全部)。"
+
+#. under the keyboard's title, the search menu's creator row
+#: src/hub.cpp:1782
+#, max-length:90
+msgctxt "community.keyboard.gamertag"
+msgid "Enter part of a gamertag (nothing for any)."
+msgstr "輸入玩家代號的一部分 (留空表示全部)。"
+
+#. under the keyboard's title, the search menu's share code row
+#: src/hub.cpp:1784
+#, max-length:90
+msgctxt "community.keyboard.code"
+msgid "Enter the 9-digit share code (nothing for any)."
+msgstr "輸入 9 位數的分享代碼 (留空表示全部)。"
+
+#. on COMMUNITY PREFABS while the chosen one downloads
+#: src/hub.cpp:1846
+#, max-length:60
+msgctxt "community.status.downloading"
+msgid "Downloading..."
+msgstr "下載中..."
+
+#. a choice in the box over one of the player's own community events: take it off the server
+#: src/hub.cpp:1857
+#, max-length:24
+msgctxt "community.box.removemine"
+msgid "Remove from Community"
+msgstr "從社群移除"
+
+#. X (Report) on one of the player's own shared events or prefabs
+#: src/hub.cpp:1881
+#, max-length:90
+msgctxt "community.note.ownprefab"
+msgid "That's yours: Y takes it off COMMUNITY."
+msgstr "這是你分享的：按 Y 可從「社群」移除。"
+
+#. X (Report) on one of the player's own shared events
+#: src/hub.cpp:1883
+#, max-length:90
+msgctxt "community.note.ownevent"
+msgid "That's yours: A, then Remove from Community, takes it off."
+msgstr "這是你分享的：按 A，再選「從社群移除」即可移除。"
+
+#. the box over Report on the community tabs; {name} is the event's or prefab's title
+#: src/hub.cpp:1890
+#, max-length:200
+msgctxt "community.box.report"
+msgid "Report {name} to the moderators as offensive or broken?"
+msgstr "是否要將 {name} 以不當內容或損壞為由回報給管理者？"
+
+#. after Y on a community event: it's in FAVORITES now; {name} is its title
+#: src/hub.cpp:1900
+#, max-length:90
+msgctxt "community.note.favorited"
+msgid "{name} is in your FAVORITES."
+msgstr "{name} 已加入「我的最愛」。"
+
+#. after Y on a community event that was a favorite; {name} is its title
+#: src/hub.cpp:1902
+#, max-length:90
+msgctxt "community.note.unfavorited"
+msgid "{name} is out of your FAVORITES."
+msgstr "{name} 已從「我的最愛」移除。"
+
+#. the box over Remove Mine on COMMUNITY PREFABS; {name} is the title of the player's own shared prefab
+#: src/hub.cpp:1910
+#, max-length:200
+msgctxt "community.box.remove"
+msgid "Remove {name} from COMMUNITY? Your own copy stays."
+msgstr "要從「社群」移除 {name} 嗎？你自己的副本會保留。"
+
+#. the box over SHARE on a prefab in PREFABS; {name} is the prefab's name
+#: src/hub.cpp:1949
+#, max-length:200
+msgctxt "community.box.sharefab"
+msgid "Share {name}? Everyone on the community server can download it."
+msgstr "要分享 {name} 嗎？社群伺服器上的所有人都能下載它。"
+
+#. the box asking to delete a prefab; {name} is its file's name
+#: src/hub.cpp:1977
+#, max-length:200
+msgctxt "hub.box.deleteprefab.message"
+msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
+msgstr "確定要刪除 {name} 嗎？它的檔案與圖片將永久刪除。"
+
+#. the title of the box asking to delete a prefab
+#: src/hub.cpp:1986
+#, max-length:28
+msgctxt "hub.box.deleteprefab.title"
+msgid "DELETE PREFAB"
+msgstr "刪除預製件"
+
+#. in the PREFABS info panel when a prefab's file couldn't be deleted; {name} is its name
+#: src/hub.cpp:2003
+#, max-length:120
+msgctxt "hub.find.deletefailed"
+msgid "Couldn't delete {name}: its file is read-only or in use."
+msgstr "無法刪除 {name}：它的檔案為唯讀或正在使用中。"
+
+#. a message box after CREATE EVENT when the menus can't be closed for the player
+#: src/hub.cpp:2092
 #, max-length:200
 msgctxt "hub.box.createroute.pressb"
 msgid "Press B twice to go back to the road and drive your route."
 msgstr "按兩次 B 返回道路，駕駛你的路線。"
 
-#. a message box for an event blueprint not made yet; {blueprint} is what it is (hub.blueprint.*.description)
-#, max-length:200
-msgctxt "hub.box.comingsoon"
-msgid "{blueprint}: coming in a later EventLab build."
-msgstr "{blueprint}：將在之後的 EventLab 版本推出。"
-
-#. the choice in the FREE ROAM LAYOUT box
-#, max-length:20
-msgctxt "hub.box.newlayout.start"
-msgid "Start a new layout"
-msgstr "開始新的配置"
-
-#. the title of the box starting a new free roam layout
-#, max-length:28
-msgctxt "hub.box.newlayout.title"
-msgid "FREE ROAM LAYOUT"
-msgstr "漫遊配置"
-
-#. the box starting a new free roam layout; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
-#, max-length:200
-msgctxt "hub.box.newlayout.message"
-msgid "Takes the props in the world away for a new, empty layout (save the one you have first in the editor's menu). Then open the editor with F9, or LB + RB + D-pad up, while driving."
-msgstr "移除世界中的物體，開始新的空白配置 (請先在編輯器的選單中儲存目前的配置)。之後在駕駛時按 F9，或 LB + RB + 方向鍵上開啟編輯器。"
+#. the box over one of the player's events made on another map; {event} is its name, {map} where it is (STORM ISLAND, MAINLAND)
+#: src/hub.cpp:2132
+#, max-length:160
+msgctxt "hub.box.othermap"
+msgid "{event} is on {map}: you'll travel there first."
+msgstr "{event} 位於 {map}：你會先前往該處。"
 
 #. a message box when a layout can't be loaded; {name} is its file's name, {error} why
+#: src/hub.cpp:2173
 #, max-length:200
 msgctxt "hub.box.loadfailed"
 msgid "Couldn't load {name}: {error}"
 msgstr "無法載入 {name}：{error}"
 
 #. a message box after loading a layout with no route; {name} is its file's name
+#: src/hub.cpp:2187
 #, max-length:200
 msgctxt "hub.box.inworld"
 msgid "{name} is in the world now."
 msgstr "{name} 已放到世界中。"
 
 #. a choice in the box over an event with no route: leave its objects in the world
+#: src/hub.cpp:2193
 #, max-length:20
 msgctxt "hub.box.keepinworld"
 msgid "Keep in the World"
 msgstr "留在世界中"
 
 #. {event} is the event's name; Edit Event and Keep in the World are the box's choices (hub.box.editevent, hub.box.keepinworld); CREATE/CHOOSE ROUTE is a button on the event page
+#: src/hub.cpp:2197
 #, max-length:200
 msgctxt "hub.box.noroute"
 msgid "{event}: its objects, no route yet. Edit Event: the event page; CREATE/CHOOSE ROUTE there draws its route. Keep in the World: the objects stay where they are, to drive around."
 msgstr "{event}：有物體，但還沒有路線。編輯賽事：開啟賽事頁面，在那裡用「建立/選擇路線」設定路線。留在世界中：物體留在原處，可在其中駕駛。"
 
 #. the start of the box over an event; {event} is its name
+#: src/hub.cpp:2253
 #, max-length:60
 msgctxt "hub.box.race.circuit"
 msgid "{event}: a circuit."
 msgstr "{event}：環道賽。"
 
 #. the start of the box over an event; {event} is its name
+#: src/hub.cpp:2255
 #, max-length:60
 msgctxt "hub.box.race.sprint"
 msgid "{event}: a sprint."
 msgstr "{event}：衝刺賽。"
 
 #. a sentence in the box over an event; Enter Event is the box's choice (hub.box.enterevent)
+#: src/hub.cpp:2259
 #, max-length:150
-msgctxt "hub.box.race.enter"
-msgid "Enter Event: the game's own solo race on this route (event options, your car, Drivatars, results; no championship); it starts straight away."
-msgstr "進入賽事：在此路線上進行遊戲本身的單人比賽 (賽事選項、你的車輛、Drivatar、成績；非錦標賽)，會立即開始。"
+msgctxt "hub.box.race.enter2"
+msgid "Enter Event: the game's own solo race on this route, with Drivatars."
+msgstr "進入賽事：在此路線上進行遊戲本身的單人比賽，與 Drivatar 競賽。"
 
 #. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#: src/hub.cpp:2261
 #, max-length:150
 msgctxt "hub.box.race.needsextra"
 msgid "The full race needs Extra Options with its Show All Events switched on."
 msgstr "完整的比賽需要 Extra Options，並開啟其 Show All Events。"
 
-#. a sentence in the box over an old event; CREATE ROUTE is the hub's tile
-#, max-length:150
-msgctxt "hub.box.race.oldroute"
-msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again in CREATE ROUTE for a full race off the road."
-msgstr "此路線建立於 EventLab 記錄行駛路線之前：它的 Drivatar 只會沿道路行駛，請在「建立路線」中重新駕駛一次，以進行完整的越野比賽。"
+#. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
+#: src/hub.cpp:2265
+#, max-length:170
+msgctxt "hub.box.race.oldroute2"
+msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
+msgstr "此路線建立於 EventLab 記錄行駛路線之前：它的 Drivatar 只會沿道路行駛，請在賽事頁面的「建立/選擇路線」中重新駕駛一次，以進行完整的越野比賽。"
+
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
+#: src/hub.cpp:2271
 #, max-length:120
-msgctxt "hub.box.race.edit"
-msgid "Edit Event: the event page, with its name, description, settings, flyer, test drive and publishing."
-msgstr "編輯賽事：賽事頁面，含名稱、說明、設定、海報、試駕與發佈。"
-
-#. a message box's title, after choosing a prefab
-#, max-length:28
-msgctxt "hub.box.prefabs.title"
-msgid "PREFABS"
-msgstr "預製件"
-
-#. a message box after choosing a prefab; {name} is its file's name; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
-#, max-length:200
-msgctxt "hub.box.prefabchosen"
-msgid "{name} is what the editor puts down next: open it with F9, or LB + RB + D-pad up, and press A."
-msgstr "編輯器接下來會放置 {name}：按 F9，或 LB + RB + 方向鍵上開啟編輯器，再按 A。"
+msgctxt "hub.box.race.edit2"
+msgid "Edit Event: its event page."
+msgstr "編輯賽事：開啟它的賽事頁面。"
 
 #. a hint on MY EVENTS when deleting a layout's file failed
+#: src/hub.cpp:2323
 #, max-length:60
 msgctxt "hub.hint.deletefailed"
 msgid "Couldn't delete that layout's file"
 msgstr "無法刪除該配置的檔案"
 
 #. the hub page's description on EventLab's page under MODS
+#: src/hub.cpp:2364
 #, max-length:120
 msgctxt "hub.page.description"
 msgid "Your events, layouts and prefabs."
 msgstr "你的賽事、配置與預製件。"
 
 #. why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
+#: src/layout.cpp:266 src/layout.cpp:321
 #, max-length:90
 msgctxt "misc.layout.bad_name"
 msgid "a name is letters, digits, spaces, - and _ (up to 64)"
 msgstr "名稱只能用字母、數字、空格、- 與 _ (最多 64 個)"
 
 #. why a prefab couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the prefab's name
+#: src/layout.cpp:327
 #, max-length:90
 msgctxt "misc.layout.no_prefab"
 msgid "no prefab called {name}"
 msgstr "沒有名為 {name} 的預製件"
 
 #. why an event couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the event's file name
+#: src/layout.cpp:329
 #, max-length:90
 msgctxt "misc.layout.no_layout"
 msgid "no layout called {name}"
 msgstr "沒有名為 {name} 的配置"
 
-#. a place in the race (11th, 12th, 13th, 4th...): {n} is the number
-#, max-length:8
-msgctxt "race.place.th"
-msgid "{n}th"
-msgstr "第 {n} 名"
-
-#. a place in the race ending in 1 (1st, 21st...): {n} is the number
-#, max-length:8
-msgctxt "race.place.st"
-msgid "{n}st"
-msgstr "第 {n} 名"
-
-#. a place in the race ending in 2 (2nd, 22nd...): {n} is the number
-#, max-length:8
-msgctxt "race.place.nd"
-msgid "{n}nd"
-msgstr "第 {n} 名"
-
-#. a place in the race ending in 3 (3rd, 23rd...): {n} is the number
-#, max-length:8
-msgctxt "race.place.rd"
-msgid "{n}rd"
-msgstr "第 {n} 名"
-
-#. the race HUD's tip at the start line, before the clock starts
-#, max-length:48
-msgctxt "race.tip.cross_start"
-msgid "Drive across the start line to start the clock"
-msgstr "駛過起點線開始計時"
-
-#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
-#, max-length:60
-msgctxt "race.tip.start_ahead"
-msgid "Start line {distance} m ahead: follow the red smoke"
-msgstr "起點線在前方 {distance} m：跟著紅色煙霧"
-
-#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
-#, max-length:60
-msgctxt "race.tip.start_behind"
-msgid "Start line {distance} m behind you: follow the red smoke"
-msgstr "起點線在後方 {distance} m：跟著紅色煙霧"
-
-#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
-#, max-length:60
-msgctxt "race.tip.start_right"
-msgid "Start line {distance} m to the right: follow the red smoke"
-msgstr "起點線在右方 {distance} m：跟著紅色煙霧"
-
-#. the race HUD's tip on the way to the start line: {distance} is metres to it (a number)
-#, max-length:60
-msgctxt "race.tip.start_left"
-msgid "Start line {distance} m to the left: follow the red smoke"
-msgstr "起點線在左方 {distance} m：跟著紅色煙霧"
-
-#. the race HUD's second line: the player's place {pos} of {field} cars ("POS 3/6")
-#, max-length:12
-msgctxt "race.hud.position"
-msgid "POS {pos}/{field}"
-msgstr "名次 {pos}/{field}"
-
-#. the race HUD's second line: checkpoints passed {done} of {total}
-#, max-length:20
-msgctxt "race.hud.checkpoints"
-msgid "Checkpoint {done}/{total}"
-msgstr "檢查點 {done}/{total}"
-
-#. the race HUD's second line: the lap {lap} of {laps}
-#, max-length:12
-msgctxt "race.hud.lap"
-msgid "Lap {lap}/{laps}"
-msgstr "圈數 {lap}/{laps}"
-
-#. the race HUD's second line: this route's fastest lap ever, {time} as 01:23.456
-#, max-length:20
-msgctxt "race.hud.best_lap"
-msgid "Best lap {time}"
-msgstr "最佳單圈 {time}"
-
-#. the race HUD's second line: this route's best time ever, {time} as 01:23.456
-#, max-length:20
-msgctxt "race.hud.best_time"
-msgid "Best {time}"
-msgstr "最佳 {time}"
-
-#. the race HUD's tip: where to drive next
-#, max-length:48
-msgctxt "race.tip.next_finish"
-msgid "Next: the finish line"
-msgstr "下一個：終點線"
-
-#. the race HUD's tip: where to drive next; {lap} is the lap it starts
-#, max-length:48
-msgctxt "race.tip.next_start_lap"
-msgid "Next: the start line, lap {lap}"
-msgstr "下一個：起點線，第 {lap} 圈"
-
-#. the race HUD's tip: where to drive next; {n} is the checkpoint's number
-#, max-length:48
-msgctxt "race.tip.next_checkpoint"
-msgid "Next: checkpoint {n}"
-msgstr "下一個：檢查點 {n}"
-
-#. the race HUD's button prompt: leave the race
-#, max-length:12
-msgctxt "race.prompt.quit"
-msgid "Quit"
-msgstr "退出"
-
-#. the race HUD's button prompt: start the race again
-#, max-length:12
-msgctxt "race.prompt.restart"
-msgid "Restart"
-msgstr "重新開始"
-
-#. the race HUD's tip at the finish, before the time: the player's place ({place}: 1st, 2nd...) of {field} cars
-#, max-length:20
-msgctxt "race.note.place"
-msgid "{place} of {field}"
-msgstr "{place} (共 {field})"
-
-#. the race HUD's tip at a circuit's finish: {time} the race's time, {lap} its fastest lap (01:23.456), a record for this route
-#, max-length:60
-msgctxt "race.note.finished_circuit_new_best"
-msgid "Finished: {time}    New best lap! {lap}"
-msgstr "完成：{time}    新的最佳單圈！{lap}"
-
-#. the race HUD's tip at a circuit's finish: {time} the race's time, {lap} its fastest lap (01:23.456)
-#, max-length:60
-msgctxt "race.note.finished_circuit"
-msgid "Finished: {time}    Best lap {lap}"
-msgstr "完成：{time}    最佳單圈 {lap}"
-
-#. the race HUD's tip at a sprint's finish: {time} the race's time (01:23.456), a record for this route
-#, max-length:40
-msgctxt "race.note.new_best_time"
-msgid "New best time! {time}"
-msgstr "新的最佳時間！{time}"
-
-#. the race HUD's tip at a sprint's finish: {time} the race's time (01:23.456)
-#, max-length:40
-msgctxt "race.note.finished"
-msgid "Finished: {time}"
-msgstr "完成：{time}"
-
-#. the race HUD's tip as the clock starts: {n} Drivatars (the game's AI drivers) race the player
-#, max-length:48
-msgctxt "race.note.go_rivals"
-msgid "Go! {n} Drivatar is racing you"
-msgid_plural "Go! {n} Drivatars are racing you"
-msgstr[0] "開始！{n} 位 Drivatar 正與你比賽"
-
-#. the race HUD's tip as the clock starts, with no other cars
-#, max-length:48
-msgctxt "race.note.go"
-msgid "Go!"
-msgstr "開始！"
-
-#. the race HUD's tip as a lap starts: lap {lap} of {laps}; {time} the lap just driven (01:23.456)
-#, max-length:48
-msgctxt "race.note.lap"
-msgid "Lap {lap} of {laps}    last lap {time}"
-msgstr "第 {lap}/{laps} 圈    上一圈 {time}"
-
-#. the race HUD's tip at a checkpoint: {n} its number, {time} the time since the last one (01:23.456)
-#, max-length:48
-msgctxt "race.note.checkpoint"
-msgid "Checkpoint {n}    +{time}"
-msgstr "檢查點 {n}    +{time}"
-
-#. the race HUD's tip before the start: {n} Drivatars (the game's AI drivers) drive to the start line
-#, max-length:48
-msgctxt "race.note.gathering"
-msgid "{n} Drivatar is heading to the start line"
-msgid_plural "{n} Drivatars are heading to the start line"
-msgstr[0] "{n} 位 Drivatar 正前往起點線"
-
-#. the race HUD's tip after the player restarts the race
-#, max-length:48
-msgctxt "race.note.restarted"
-msgid "Restarted: drive back across the start line"
-msgstr "已重新開始：請駛回起點線"
-
 #. a route's length in kilometres, in capitals (the event page and the route's save screen); {km} is the number, one decimal
+#: src/route.cpp:162
 #, max-length:12
 msgctxt "route.length.km"
 msgid "{km} KM"
 msgstr "{km} KM"
 
 #. a message at the bottom of the screen in route mode
+#: src/route.cpp:219
 #, max-length:90
 msgctxt "route.toast.saveFailed"
 msgid "The route couldn't be saved"
 msgstr "無法儲存路線"
 
 #. a message at the bottom of the screen as route mode starts; X is the pad's X button
+#: src/route.cpp:384
 #, max-length:90
 msgctxt "route.toast.driveToStart"
 msgid "Drive to where your route starts and press X to place the start line"
 msgstr "駛到路線的起點，按下 X 放置起點線"
 
 #. a message at the bottom of the screen; X is the pad's X button
+#: src/route.cpp:391
 #, max-length:90
 msgctxt "route.toast.startFirst"
 msgid "Place the start line first (X)"
 msgstr "請先放置起點線 (X)"
 
 #. a message at the bottom of the screen, when the finish line is asked for too soon
+#: src/route.cpp:394
 #, max-length:90
 msgctxt "route.toast.tooShort"
 msgid "Place a checkpoint or drive on a little first"
 msgstr "請先放置檢查點或再往前開一點"
 
 #. a dialog's title, in capitals
+#: src/route.cpp:396
 #, max-length:28
 msgctxt "route.finish.title"
 msgid "FINISH ROUTE"
 msgstr "完成路線"
 
 #. the FINISH ROUTE dialog's message; Blueprint Builder is EventLab's object editor
+#: src/route.cpp:398
 #, max-length:200
 msgctxt "route.finish.message"
 msgid "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added in Blueprint Builder."
 msgstr "確定要放置終點線並繼續嗎？之後你仍可編輯路線，包括在藍圖建造器中加入的物體。"
 
 #. a dialog's choice, in capitals
-#, max-length:24
+#: src/route.cpp:402 src/route.cpp:528 src/route.cpp:542 src/route.cpp:651 src/route.cpp:717 src/route.cpp:729
+#, max-length:12, max-length:24
 msgctxt "route.choice.yes"
 msgid "YES"
 msgstr "是"
 
 #. a dialog's choice, in capitals
-#, max-length:24
+#: src/route.cpp:404 src/route.cpp:530 src/route.cpp:544 src/route.cpp:651 src/route.cpp:719 src/route.cpp:731
+#, max-length:12, max-length:24
 msgctxt "route.choice.no"
 msgid "NO"
 msgstr "否"
 
 #. a message at the bottom of the screen (REDRAW ROUTE with no start line); X is the pad's X button
+#: src/route.cpp:444
 #, max-length:90
 msgctxt "route.toast.noStartLine"
 msgid "There's no start line yet: drive there and press X"
 msgstr "還沒有起點線：請駛到那裡並按下 X"
 
 #. a message at the bottom of the screen (QUIT, SAVE AND QUIT)
+#: src/route.cpp:481
 #, max-length:90
 msgctxt "route.toast.objectsSaveFailed"
 msgid "The objects couldn't be saved"
 msgstr "無法儲存物體"
 
 #. the route mode menu's title (Start button), in capitals
+#: src/route.cpp:502
 #, max-length:28
 msgctxt "route.options.title"
 msgid "ROUTE OPTIONS"
 msgstr "路線選項"
 
 #. a choice in ROUTE OPTIONS, in capitals
+#: src/route.cpp:504
 #, max-length:24
 msgctxt "route.options.finish"
 msgid "PLACE FINISH LINE"
 msgstr "放置終點線"
 
 #. a choice in ROUTE OPTIONS (opens the game's map), in capitals
+#: src/route.cpp:506
 #, max-length:24
 msgctxt "route.options.map"
 msgid "VIEW MAP"
 msgstr "檢視地圖"
 
 #. a choice in ROUTE OPTIONS (EventLab's object editor), in capitals
+#: src/route.cpp:508
 #, max-length:24
 msgctxt "route.options.builder"
 msgid "BLUEPRINT BUILDER"
 msgstr "藍圖建造器"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
+#: src/route.cpp:510 src/route.cpp:523
 #, max-length:24
 msgctxt "route.options.deleteAll"
 msgid "DELETE ALL OBJECTS"
 msgstr "刪除所有物體"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
+#: src/route.cpp:512 src/route.cpp:537
 #, max-length:24
 msgctxt "route.options.redraw"
 msgid "REDRAW ROUTE"
@@ -1677,264 +2208,344 @@ msgstr "重新繪製路線"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
 #. a choice in ROUTE CREATION COMPLETE, in capitals
+#: src/route.cpp:514 src/route.cpp:550 src/route.cpp:579
 #, max-length:24
 msgctxt "route.options.quit"
 msgid "QUIT"
 msgstr "退出"
 
 #. the DELETE ALL OBJECTS dialog's message
+#: src/route.cpp:525
 #, max-length:200
 msgctxt "route.deleteAll.message"
 msgid "Are you sure you want to delete all of the objects placed in Blueprint Builder?"
 msgstr "確定要刪除在藍圖建造器中放置的所有物體嗎？"
 
 #. a message at the bottom of the screen
+#: src/route.cpp:533
 #, max-length:90
 msgctxt "route.toast.allDeleted"
 msgid "All objects deleted"
 msgstr "已刪除所有物體"
 
 #. the REDRAW ROUTE dialog's message
+#: src/route.cpp:539
 #, max-length:200
 msgctxt "route.redraw.message"
 msgid "Are you sure you want to redraw your route? You'll go back to the start line."
 msgstr "確定要重新繪製路線嗎？你將回到起點線。"
 
 #. the QUIT dialog's message; MY EVENTS and Edit Event are EventLab's menu and its choice
+#: src/route.cpp:552
 #, max-length:200
 msgctxt "route.quit.message"
 msgid "Do you want to save your objects before you quit? A route that isn't finished isn't saved: MY EVENTS keeps the objects, and Edit Event there draws the route later."
 msgstr "退出前要儲存物體嗎？未完成的路線不會儲存：「我的賽事」會保留物體，之後可在那裡用「編輯賽事」繪製路線。"
 
 #. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:556
 #, max-length:24
 msgctxt "route.quit.save"
 msgid "SAVE AND QUIT"
 msgstr "儲存並退出"
 
 #. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:558
 #, max-length:24
 msgctxt "route.quit.discard"
 msgid "QUIT WITHOUT SAVING"
 msgstr "退出但不儲存"
 
 #. a choice in the QUIT dialog, in capitals
+#: src/route.cpp:560
 #, max-length:24
 msgctxt "route.quit.cancel"
 msgid "CANCEL"
 msgstr "取消"
 
 #. a dialog's title once the finish line's placed and the route named, in capitals
+#: src/route.cpp:571
 #, max-length:28
 msgctxt "route.complete.title"
 msgid "ROUTE CREATION COMPLETE"
 msgstr "路線建立完成"
 
 #. the ROUTE CREATION COMPLETE dialog's message
+#: src/route.cpp:573
 #, max-length:200
 msgctxt "route.complete.message"
 msgid "What would you like to do next?"
 msgstr "接下來要做什麼？"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals (opens the event page); keep it as short as you can
+#: src/route.cpp:575
 #, max-length:32
 msgctxt "route.complete.createEvent"
 msgid "CREATE EVENT WITH THIS ROUTE"
 msgstr "用此路線建立賽事"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals
+#: src/route.cpp:577
 #, max-length:24
 msgctxt "route.complete.edit"
 msgid "EDIT ROUTE"
 msgstr "編輯路線"
 
 #. the event page's row (renames the event), in capitals; also the name keyboard's title
+#: src/route.cpp:593
 #, max-length:24
 msgctxt "event.Name.label"
 msgid "EDIT NAME"
 msgstr "編輯名稱"
 
 #. the event page's row, in capitals; also the description keyboard's title
+#: src/route.cpp:595
 #, max-length:24
 msgctxt "event.Description.label"
 msgid "DESCRIPTION"
 msgstr "說明"
 
 #. the event page's row (draws the event's route), in capitals; also its dialog's title
+#: src/route.cpp:597
 #, max-length:24
 msgctxt "event.Route.label"
 msgid "CREATE/CHOOSE ROUTE"
 msgstr "建立/選擇路線"
 
 #. the event page's row (the event's objects in Blueprint Builder), in capitals
+#: src/route.cpp:599
 #, max-length:24
 msgctxt "event.Blueprint.label"
 msgid "EDIT BLUEPRINT"
 msgstr "編輯藍圖"
 
 #. the event page's row (takes the event's flyer photo), in capitals
+#: src/route.cpp:601
 #, max-length:24
 msgctxt "event.Flyer.label"
 msgid "CUSTOM FLYER"
 msgstr "自訂海報"
 
 #. the event page's row (drives the event as a race), in capitals; also its dialog's title
+#: src/route.cpp:603
 #, max-length:24
 msgctxt "event.TestDrive.label"
 msgid "TEST DRIVE"
 msgstr "試駕"
 
 #. the event page's row, in capitals; also its dialog's title
+#. a dialog's choice, in capitals
+#: src/route.cpp:605 src/route.cpp:797
 #, max-length:24
 msgctxt "event.Publish.label"
 msgid "PUBLISH"
 msgstr "發佈"
 
 #. the EDIT NAME row's description on the event page
+#: src/route.cpp:613
 #, max-length:300
 msgctxt "event.Name.description"
 msgid "Change the name of your Event."
 msgstr "變更賽事的名稱。"
 
 #. the DESCRIPTION row's description on the event page
+#: src/route.cpp:615
 #, max-length:300
 msgctxt "event.Description.description"
 msgid "Add a description of your Event."
 msgstr "為賽事加入說明。"
 
 #. the CREATE/CHOOSE ROUTE row's description on the event page
+#: src/route.cpp:617
 #, max-length:300
 msgctxt "event.Route.description"
 msgid "Drive your route again."
 msgstr "重新駕駛你的路線。"
 
 #. the EDIT BLUEPRINT row's description on the event page
+#: src/route.cpp:620
 #, max-length:300
 msgctxt "event.Blueprint.description"
 msgid "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it."
 msgstr "在藍圖建造器中加入、移動或移除賽事的物體。離開後會回到這裡。"
 
 #. the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
+#: src/route.cpp:623
 #, max-length:300
 msgctxt "event.Flyer.description"
 msgid "Take a photo for your Event's flyer: MY EVENTS shows it."
 msgstr "為賽事海報拍照：「我的賽事」會顯示它。"
 
 #. the TEST DRIVE row's description on the event page
+#: src/route.cpp:626
 #, max-length:300
 msgctxt "event.TestDrive.description"
 msgid "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish."
 msgstr "駕駛你的賽事，確認可以完成。必須完成一次試駕才能發佈。"
 
 #. the PUBLISH row's description on the event page; keep the folder name as it is
+#: src/route.cpp:629
 #, max-length:300
 msgctxt "event.Publish.description"
 msgid "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share."
 msgstr "發佈你的賽事：它會放在 fh2-mods\\EventLab\\published，可供分享。"
 
+#. the PUBLISH dialog's choice that uploads the event to the community server, in capitals
+#: src/route.cpp:642 src/route.cpp:647 src/route.cpp:648 src/route.cpp:799
+#, max-length:24, max-length:30
+msgctxt "event.Share.label"
+msgid "SHARE"
+msgstr "分享"
+
+#. the SHARE dialog's message before a test drive's been completed
+#: src/route.cpp:644
+#, max-length:200
+msgctxt "event.Share.untested"
+msgid "Complete a test drive of your Event before you share it."
+msgstr "分享前請先完成賽事的試駕。"
+
+#. a dialog's only choice, in capitals
+#: src/route.cpp:645 src/route.cpp:647 src/route.cpp:686 src/route.cpp:693 src/route.cpp:769 src/route.cpp:776 src/route.cpp:790
+#, max-length:12, max-length:24
+msgctxt "route.choice.ok"
+msgid "OK"
+msgstr "確定"
+
+#. the SHARE dialog's message
+#: src/route.cpp:650
+#, max-length:200
+msgctxt "event.Share.confirm"
+msgid "Share your Event? Everyone on the community server can download and drive it."
+msgstr "要分享你的賽事嗎？社群伺服器上的所有人都能下載並駕駛它。"
+
+#. a note at the bottom of the screen while SHARE uploads the event
+#: src/route.cpp:662
+#, max-length:90
+msgctxt "event.Share.sending"
+msgid "Sharing your Event..."
+msgstr "正在分享你的賽事..."
+
 #. a dialog's title after PUBLISH, in capitals
+#: src/route.cpp:681
 #, max-length:28
 msgctxt "event.published.title"
 msgid "EVENT PUBLISHED"
 msgstr "賽事已發佈"
 
 #. the EVENT PUBLISHED dialog's message; keep the folder and file names (.json, .swatchbin, layouts) as they are
+#: src/route.cpp:683
 #, max-length:200
 msgctxt "event.published.message"
 msgid "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder."
 msgstr "你的賽事在 fh2-mods\\EventLab\\published。分享它的 .json 與 .swatchbin 檔案；其他人將它們放在自己的 layouts 資料夾。"
 
-#. a dialog's only choice, in capitals
-#, max-length:24
-msgctxt "route.choice.ok"
-msgid "OK"
-msgstr "確定"
-
 #. a dialog's title when PUBLISH fails, in capitals
+#: src/route.cpp:689
 #, max-length:28
 msgctxt "event.publishFailed.title"
 msgid "COULDN'T PUBLISH"
 msgstr "無法發佈"
 
 #. the COULDN'T PUBLISH dialog's message; keep the folder name as it is
+#: src/route.cpp:691
 #, max-length:200
 msgctxt "event.publishFailed.message"
 msgid "The Event's file couldn't be copied to fh2-mods\\EventLab\\published."
 msgstr "無法將賽事的檔案複製到 fh2-mods\\EventLab\\published。"
 
 #. the on-screen keyboard's description when renaming the event (EDIT NAME)
+#: src/route.cpp:706
 #, max-length:200
 msgctxt "event.Name.keyboard"
 msgid "The game's race shows this name."
 msgstr "遊戲的比賽會顯示這個名稱。"
 
 #. the on-screen keyboard's description when typing the event's description
+#: src/route.cpp:710
 #, max-length:200
 msgctxt "event.Description.keyboard"
 msgid "What your Event is about."
 msgstr "你的賽事內容。"
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with no route yet
+#: src/route.cpp:715
 #, max-length:200
 msgctxt "event.Route.create"
 msgid "Create your route? Drive to where it starts and place its start line."
 msgstr "要建立路線嗎？駛到起點並放置起點線。"
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with a route; X is the pad's X button
+#: src/route.cpp:725
 #, max-length:200
 msgctxt "event.Route.recreate"
 msgid "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it started: place the new start line with X."
 msgstr "要重新建立路線嗎？它的起點/終點線與檢查點會被移除，你會被帶到原本的起點：按 X 放置新的起點線。"
 
 #. the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
+#: src/route.cpp:767
 #, max-length:200
 msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "你的賽事還沒有路線：請先建立 (建立/選擇路線)。"
 
 #. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#: src/route.cpp:773
 #, max-length:200
 msgctxt "event.TestDrive.needsExtraOptions"
 msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
 msgstr "試駕使用遊戲本身的比賽，需要 Extra Options 並開啟其 Show All Events。"
 
 #. the PUBLISH dialog's message before a test drive's been completed
+#: src/route.cpp:788
 #, max-length:200
 msgctxt "event.Publish.untested"
 msgid "Complete a test drive of your Event before you publish it."
 msgstr "發佈前請先完成賽事的試駕。"
 
-#. the PUBLISH dialog's message
+#. the PUBLISH dialog's message; PUBLISH and SHARE are its choices, CommunityGarage a mod's name
+#: src/route.cpp:795
 #, max-length:200
-msgctxt "event.Publish.confirm"
-msgid "Are you sure you want to publish your Event?"
-msgstr "確定要發佈你的賽事嗎？"
+msgctxt "event.Publish.choose2"
+msgid "PUBLISH puts your Event in fh2-mods\\EventLab\\published. SHARE puts it in COMMUNITY EVENTS for every EventLab player (sharing needs the CommunityGarage mod)."
+msgstr "「發佈」會將你的賽事放在 fh2-mods\\EventLab\\published。「分享」會將它放到「社群賽事」，供所有 EventLab 玩家使用 (分享需要 CommunityGarage 模組)。"
+
+#. a dialog's choice, in capitals
+#: src/route.cpp:801
+#, max-length:24
+msgctxt "route.choice.cancel"
+msgid "CANCEL"
+msgstr "取消"
 
 #. the DESCRIPTION row's value on the event page when there's none
+#: src/route.cpp:831
 #, max-length:30
 msgctxt "event.Description.value.none"
 msgid "No description"
 msgstr "沒有說明"
 
 #. the CREATE/CHOOSE ROUTE row's value on the event page when the event has no route
+#: src/route.cpp:834
 #, max-length:30
 msgctxt "event.Route.value.none"
 msgid "No route yet"
 msgstr "還沒有路線"
 
 #. the CREATE/CHOOSE ROUTE row's value for a circuit (laps); {length} is its length, as 1.2 KM
+#: src/route.cpp:837
 #, max-length:30
 msgctxt "event.Route.value.circuit"
 msgid "Circuit, {length}"
 msgstr "環道賽，{length}"
 
 #. the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
+#: src/route.cpp:839
 #, max-length:30
 msgctxt "event.Route.value.sprint"
 msgid "Sprint, {length}"
 msgstr "衝刺賽，{length}"
 
 #. the EDIT BLUEPRINT row's value on the event page: how many objects the event has
+#: src/route.cpp:841
 #, max-length:30
 msgctxt "event.Blueprint.value"
 msgid "{n} object"
@@ -1942,114 +2553,133 @@ msgid_plural "{n} objects"
 msgstr[0] "{n} 個物體"
 
 #. the CUSTOM FLYER row's value on the event page
+#: src/route.cpp:843
 #, max-length:30
 msgctxt "event.Flyer.value"
 msgid "Photo"
 msgstr "相片"
 
 #. the TEST DRIVE row's value: a test drive's been completed / not yet
+#: src/route.cpp:845
 #, max-length:30
 msgctxt "event.TestDrive.value.done"
 msgid "Completed"
 msgstr "已完成"
 
 #. the TEST DRIVE row's value: no test drive completed yet
+#: src/route.cpp:847
 #, max-length:30
 msgctxt "event.TestDrive.value.notYet"
 msgid "Not driven yet"
 msgstr "尚未駕駛"
 
 #. the PUBLISH row's value once published
+#: src/route.cpp:849
 #, max-length:30
 msgctxt "event.Publish.value.published"
 msgid "Published"
 msgstr "已發佈"
 
 #. the PUBLISH row's value: test driven, can be published
+#: src/route.cpp:851
 #, max-length:30
 msgctxt "event.Publish.value.ready"
 msgid "Ready"
 msgstr "就緒"
 
 #. the PUBLISH row's value: can't be published before a test drive
+#: src/route.cpp:853
 #, max-length:30
 msgctxt "event.Publish.value.locked"
 msgid "Locked"
 msgstr "已鎖定"
 
 #. the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
+#: src/route.cpp:862
 #, max-length:40
 msgctxt "event.flyer.presents"
 msgid "{name} PRESENTS"
 msgstr "{name} 呈獻"
 
 #. the event page's flyer when the event has no route, in capitals
+#: src/route.cpp:866
 #, max-length:30
 msgctxt "event.flyer.noRoute"
 msgid "NO ROUTE YET"
 msgstr "還沒有路線"
 
 #. the event page's flyer for a circuit, in capitals; {length} is its length, as 1.2 KM
+#: src/route.cpp:869
 #, max-length:30
 msgctxt "event.flyer.circuit"
 msgid "CIRCUIT  {length}"
 msgstr "環道賽  {length}"
 
 #. the event page's flyer for a sprint, in capitals; {length} is its length, as 1.2 KM
+#: src/route.cpp:871
 #, max-length:30
 msgctxt "event.flyer.sprint"
 msgid "SPRINT  {length}"
 msgstr "衝刺賽  {length}"
 
 #. the route's save screen (after the finish line), its name before it has one, in capitals
+#: src/route.cpp:921
 #, max-length:30
 msgctxt "route.save.newFile"
 msgid "NEW FILE"
 msgstr "新檔案"
 
 #. the route's save screen, in capitals; {length} is the route's length, as 1.2 KM
+#: src/route.cpp:923
 #, max-length:30
 msgctxt "route.save.length"
 msgid "ROUTE LENGTH  {length}"
 msgstr "路線長度  {length}"
 
 #. route mode's HUD, the route's length so far out of the most it can be; {km} and {max} are kilometres, one decimal
+#: src/route.cpp:936
 #, max-length:20
 msgctxt "route.hud.length"
 msgid "{km}/{max} km"
 msgstr "{km}/{max} km"
 
 #. the on-screen keyboard's title for MY EVENTS' Rename race, in capitals
+#: src/route.cpp:1000
 #, max-length:28
 msgctxt "route.rename.title"
 msgid "NAME YOUR RACE"
 msgstr "為比賽命名"
 
 #. the on-screen keyboard's description for Rename race; Enter and Esc are keyboard keys
+#: src/route.cpp:1002
 #, max-length:200
 msgctxt "route.rename.description"
 msgid "The game's race shows this name. Enter saves it; Esc keeps the one it had."
 msgstr "遊戲的比賽會顯示這個名稱。按 Enter 儲存；按 Esc 保留原名稱。"
 
 #. a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
+#: src/route.cpp:1096
 #, max-length:90
 msgctxt "route.toast.circuitNeedsCheckpoint"
 msgid "Place a checkpoint (X) before you come back to the start line: a circuit needs one"
 msgstr "回到起點線前請先放置檢查點 (X)：環道賽至少需要一個"
 
 #. a message at the bottom of the screen when there's no room for another checkpoint
+#: src/route.cpp:1110
 #, max-length:90
 msgctxt "route.toast.maxCheckpoints"
 msgid "That's the most checkpoints a route can have"
 msgstr "路線的檢查點數量已達上限"
 
 #. the on-screen keyboard's title after the finish line, in capitals
+#: src/route.cpp:1176
 #, max-length:28
 msgctxt "route.name.title"
 msgid "NAME YOUR ROUTE"
 msgstr "為路線命名"
 
 #. the on-screen keyboard's description after the finish line
+#: src/route.cpp:1178
 #, max-length:200
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."

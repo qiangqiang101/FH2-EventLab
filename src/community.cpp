@@ -4,8 +4,9 @@
 // The server and the player's key are the CommunityGarage mod's: <azimuth>\communitygarage\server.ini ([server] host,
 // port, scheme) and communitygarage\account.ini ([account] key; older versions kept it in server.ini). Sent as every
 // CommunityGarage request sends them (X-CT-Key, X-CT-Name), so the server's accounts, limits and bans apply.
-// Pictures go up as PNG (the event's or prefab's 512 x 256 photo, from its .swatchbin) and come down as PNG, made the
-// game's texture again (pictures.cpp).
+// Pictures go up as JPEG (the event's or prefab's 512 x 256 photo, from its .swatchbin: a fifth of a PNG's size) and
+// come down as JPEG or PNG (shared before JPEG), made the game's texture again (pictures.cpp); each one shown is kept in
+// community\pictures\<id>.img, so FAVORITES and HISTORY show them with the server away.
 #include "community.hpp"
 
 #include "eventlab.hpp"
@@ -269,6 +270,40 @@ bool parse(const std::string& text, Json* out) {
 // An event's or prefab's file from the server, within what EventLab's own editor makes: its format, at most 400 objects
 // (the editor's budget) with names of the catalog's kind ([A-Za-z0-9_:. -]) and finite numbers, a route of at most 100
 // gates and 60000 line numbers. Anything else isn't written or loaded.
+// A shared file's share code, kept in the file itself: "share_code": "482913057" first in it (MY PREFABS' search reads
+// it; EventLab's readers skip keys they don't know). It isn't sent with the file when it's shared.
+std::string code_digits(const std::string& s) {
+    std::string d;
+    for (const char c : s)
+        if (c >= '0' && c <= '9') d += c;
+    return d;
+}
+std::string without_share_code(std::string data) {
+    const size_t k = data.find("\"share_code\"");
+    if (k == std::string::npos) return data;
+    const size_t q1 = data.find('"', k + 12), q2 = q1 == std::string::npos ? q1 : data.find('"', q1 + 1);
+    if (q2 == std::string::npos) return data;
+    size_t end = q2 + 1;
+    while (end < data.size() && data[end] && std::strchr(" \r\n\t", data[end])) ++end;
+    if (end < data.size() && data[end] == ',') ++end;
+    data.erase(k, end - k);
+    return data;
+}
+bool read_all(const std::string& path, std::string* out);
+void keep_share_code(const std::string& path, const std::string& code) {
+    const std::string d = code_digits(code);
+    std::string data;
+    if (d.empty() || !read_all(path, &data)) return;
+    data            = without_share_code(data);
+    const size_t at = data.find('{');
+    if (at == std::string::npos) return;
+    data.insert(at + 1, "\"share_code\":\"" + d + "\",");
+    if (FILE* f = std::fopen(path.c_str(), "wb")) {
+        std::fwrite(data.data(), 1, data.size(), f);
+        std::fclose(f);
+    }
+}
+
 bool checked_file(const Json& j, const char* format) {
     if (j.type != Json::Obj || j.s("format") != format) return false;
     auto finite = [](const Json& v) { return v.type == Json::Num && std::isfinite(v.num) && std::fabs(v.num) < 1e6; };
@@ -332,22 +367,33 @@ struct Com {
 
 template <class T> void release(T*& p) { if (p) p->Release(), p = nullptr; }
 
-bool png_encode(const uint8_t* rgba, int w, int h, std::vector<uint8_t>* out) {
+bool jpeg_encode(const uint8_t* rgba, int w, int h, std::vector<uint8_t>* out) {
     IWICImagingFactory* f = nullptr;
     IStream* st           = nullptr;
     IWICBitmapEncoder* e  = nullptr;
     IWICBitmapFrameEncode* fr = nullptr;
     bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
-              SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, &st)) && SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatPng, nullptr, &e)) &&
-              SUCCEEDED(e->Initialize(st, WICBitmapEncoderNoCache)) && SUCCEEDED(e->CreateNewFrame(&fr, nullptr)) && SUCCEEDED(fr->Initialize(nullptr)) &&
+              SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, &st)) && SUCCEEDED(f->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &e)) &&
+              SUCCEEDED(e->Initialize(st, WICBitmapEncoderNoCache));
+    IPropertyBag2* bag = nullptr;
+    ok = ok && SUCCEEDED(e->CreateNewFrame(&fr, &bag));
+    if (ok && bag) {   // quality 0.85 (a photo of a route or a prefab: no difference to see, a fifth of the PNG)
+        PROPBAG2 opt{};
+        opt.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
+        VARIANT v;
+        VariantInit(&v);
+        v.vt     = VT_R4;
+        v.fltVal = 0.85f;
+        bag->Write(1, &opt, &v);
+    }
+    ok = ok && SUCCEEDED(fr->Initialize(bag)) &&
               SUCCEEDED(fr->SetSize(static_cast<UINT>(w), static_cast<UINT>(h)));
-    // the PNG encoder takes B G R A (asked for R G B A it answers BGRA), so the pixels go over swapped; no alpha kept
-    // (a photo: opaque)
-    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
-    ok = ok && SUCCEEDED(fr->SetPixelFormat(&fmt)) && fmt == GUID_WICPixelFormat32bppBGRA;
-    std::vector<uint8_t> bgra(rgba, rgba + static_cast<size_t>(w) * h * 4);
-    for (size_t i = 0; i < bgra.size(); i += 4) std::swap(bgra[i], bgra[i + 2]), bgra[i + 3] = 255;
-    ok = ok && SUCCEEDED(fr->WritePixels(static_cast<UINT>(h), static_cast<UINT>(w * 4), static_cast<UINT>(bgra.size()), bgra.data())) &&
+    // the JPEG encoder takes B G R (a photo: no alpha)
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
+    ok = ok && SUCCEEDED(fr->SetPixelFormat(&fmt)) && fmt == GUID_WICPixelFormat24bppBGR;
+    std::vector<uint8_t> bgr(static_cast<size_t>(w) * h * 3);
+    for (size_t i = 0, k = 0; k < bgr.size(); i += 4, k += 3) bgr[k] = rgba[i + 2], bgr[k + 1] = rgba[i + 1], bgr[k + 2] = rgba[i];
+    ok = ok && SUCCEEDED(fr->WritePixels(static_cast<UINT>(h), static_cast<UINT>(w * 3), static_cast<UINT>(bgr.size()), bgr.data())) &&
          SUCCEEDED(fr->Commit()) && SUCCEEDED(e->Commit());
     if (ok) {
         HGLOBAL g = nullptr;
@@ -360,11 +406,12 @@ bool png_encode(const uint8_t* rgba, int w, int h, std::vector<uint8_t>* out) {
             GlobalUnlock(g);
         }
     }
+    if (bag) bag->Release();
     release(fr), release(e), release(st), release(f);
     return ok;
 }
 
-bool png_decode(const std::string& png, std::vector<uint8_t>* rgba) {   // scaled to 512 x 256
+bool image_decode(const std::string& png, std::vector<uint8_t>* rgba) {   // scaled to 512 x 256
     IWICImagingFactory* f      = nullptr;
     IWICStream* st             = nullptr;
     IWICBitmapDecoder* d       = nullptr;
@@ -373,7 +420,7 @@ bool png_decode(const std::string& png, std::vector<uint8_t>* rgba) {   // scale
     IWICFormatConverter* conv  = nullptr;
     bool ok = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) && SUCCEEDED(f->CreateStream(&st)) &&
               SUCCEEDED(st->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<char*>(png.data())), static_cast<DWORD>(png.size()))) &&
-              SUCCEEDED(f->CreateDecoderFromStream(st, &GUID_ContainerFormatPng, WICDecodeMetadataCacheOnDemand, &d)) && SUCCEEDED(d->GetFrame(0, &fr)) &&
+              SUCCEEDED(f->CreateDecoderFromStream(st, nullptr, WICDecodeMetadataCacheOnDemand, &d)) && SUCCEEDED(d->GetFrame(0, &fr)) &&
               SUCCEEDED(f->CreateBitmapScaler(&sc)) && SUCCEEDED(sc->Initialize(fr, kPictureW, kPictureH, WICBitmapInterpolationModeFant)) &&
               SUCCEEDED(f->CreateFormatConverter(&conv)) &&
               SUCCEEDED(conv->Initialize(sc, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom));
@@ -474,6 +521,11 @@ void run(void (*fn)(void*), void* arg) {   // on a thread of its own; counted wh
     }).detach();
 }
 
+std::string picture_cache(int id) {
+    const std::string dir = eventlab_folder("community") + "\\pictures";
+    CreateDirectoryA(dir.c_str(), nullptr);
+    return dir + "\\" + std::to_string(id) + ".img";
+}
 // The list's pictures, one by one into their slots (while it's still the list asked for)
 void fetch_pictures(const Server& sv, uint32_t ask) {
     for (int i = 0;; ++i) {
@@ -485,33 +537,42 @@ void fetch_pictures(const Server& sv, uint32_t ask) {
         }
         const Answer pic = request(sv, L"GET", "/eventlab/picture/" + std::to_string(id) + ".png");
         std::vector<uint8_t> rgba;
-        const bool ok = pic.status == 200 && pic.body.size() <= kMaxPicture && png_decode(pic.body, &rgba);
-        logf("community: picture %d: %d, %zu bytes%s", id, pic.status, pic.body.size(), ok ? "" : " (not shown)");
+        bool ok = pic.status == 200 && pic.body.size() <= kMaxPicture && image_decode(pic.body, &rgba);
+        const std::string cache = picture_cache(id);
+        if (ok) {   // kept for when the server's away
+            if (FILE* f = std::fopen(cache.c_str(), "wb")) std::fwrite(pic.body.data(), 1, pic.body.size(), f), std::fclose(f);
+        } else if (std::string kept; read_all(cache, &kept) && kept.size() <= kMaxPicture) {
+            ok = image_decode(kept, &rgba);
+        }
+        tracef("community: picture %d: %d, %zu bytes%s", id, pic.status, pic.body.size(), ok ? "" : " (not shown)");
         {
             std::scoped_lock lk{g_mu};
             if (g_list_ask.load() != ask) return;
             pictures_community_put(static_cast<int>(ask % 3), i, ok ? rgba.data() : nullptr);
             g_list.items[static_cast<size_t>(i)].picture = ok;
+            g_list.items[static_cast<size_t>(i)].tried   = true;
             ++g_list.serial;
         }
         changed();
     }
 }
 
-// FAVORITES and HISTORY: community events kept on this PC (fh2-mods\EventLab\community\favorites.txt, history.txt),
-// a line each: id, title, creator, its tile's line, description (tabs and line breaks taken out), newest first
+// FAVORITES and HISTORY: community events kept on this PC, newest first: fh2-mods\EventLab\community\favorites.json,
+// history.json, an array of {id, title, creator, info, description, track, code}. (The tab-separated .txt files of
+// before are read once and written again as JSON.)
 std::mutex g_local_mu;
-std::string local_path(const char* which) { return eventlab_folder("community") + "\\" + which + ".txt"; }
+std::string local_path(const char* which, const char* ext = ".json") { return eventlab_folder("community") + "\\" + which + ext; }
 std::string clean(const std::string& s) {
     std::string o = s;
     for (char& c : o)
         if (c == '\t' || c == '\n' || c == '\r') c = ' ';
     return o;
 }
-std::vector<CommunityItem> local_read(const char* which) {
+void local_write(const char* which, const std::vector<CommunityItem>& items);
+std::vector<CommunityItem> local_read_txt(const char* which) {   // the old tab-separated lines
     std::vector<CommunityItem> out;
     std::string text;
-    if (!read_all(local_path(which), &text)) return out;
+    if (!read_all(local_path(which, ".txt"), &text)) return out;
     size_t at = 0;
     while (at < text.size()) {
         size_t nl = text.find('\n', at);
@@ -520,7 +581,7 @@ std::vector<CommunityItem> local_read(const char* which) {
         for (size_t b = at; b <= nl;) {
             size_t t = text.find('\t', b);
             if (t == std::string::npos || t > nl) t = nl;
-            f.push_back(text.substr(b, t - b));
+            f.push_back(clean(text.substr(b, t - b)));
             b = t + 1;
         }
         at = nl + 1;
@@ -528,18 +589,47 @@ std::vector<CommunityItem> local_read(const char* which) {
         CommunityItem it;
         it.id = std::atoi(f[0].c_str()), it.kind = "event", it.title = f[1], it.creator = f[2], it.info = f[3], it.description = f[4];
         if (f.size() > 5 && std::atoi(f[5].c_str()) > 0) it.track = std::atoi(f[5].c_str());
-        if (f.size() > 6) it.code = clean(f[6]);   // (lines from before share codes have none)
-        while (!it.code.empty() && (it.code.back() == '\r' || it.code.back() == ' ')) it.code.pop_back();
-        if (!it.description.empty() && it.description.back() == '\r') it.description.pop_back();
+        if (f.size() > 6) it.code = f[6];
+        while (!it.code.empty() && it.code.back() == ' ') it.code.pop_back();
+        while (!it.description.empty() && it.description.back() == ' ') it.description.pop_back();
+        out.push_back(std::move(it));
+    }
+    return out;
+}
+std::vector<CommunityItem> local_read(const char* which) {
+    std::vector<CommunityItem> out;
+    std::string text;
+    Json j;
+    if (!read_all(local_path(which), &text)) {
+        out = local_read_txt(which);
+        if (!out.empty()) {
+            local_write(which, out);
+            MoveFileExA(local_path(which, ".txt").c_str(), local_path(which, ".txt.old").c_str(), MOVEFILE_REPLACE_EXISTING);
+        }
+        return out;
+    }
+    if (!parse(text, &j) || j.type != Json::Arr) return out;
+    for (const Json& e : j.arr) {
+        CommunityItem it;
+        it.id = static_cast<int>(e.n("id"));
+        if (it.id <= 0) continue;
+        it.kind = "event", it.title = e.s("title"), it.creator = e.s("creator"), it.info = e.s("info"), it.description = e.s("description");
+        it.code = e.s("code");
+        if (e.n("track") > 0) it.track = static_cast<int>(e.n("track"));
+        it.popularity = static_cast<int>(e.n("popularity"));
         out.push_back(std::move(it));
     }
     return out;
 }
 void local_write(const char* which, const std::vector<CommunityItem>& items) {
-    std::string text;
-    for (const CommunityItem& it : items)
-        text += std::to_string(it.id) + "\t" + clean(it.title) + "\t" + clean(it.creator) + "\t" + clean(it.info) + "\t" + clean(it.description) + "\t" +
-                std::to_string(it.track) + "\t" + clean(it.code) + "\n";
+    std::string text = "[\n";
+    for (size_t i = 0; i < items.size(); ++i) {
+        const CommunityItem& it = items[i];
+        text += "  {\"id\": " + std::to_string(it.id) + ", \"title\": " + quote(it.title) + ", \"creator\": " + quote(it.creator) + ", \"info\": " +
+                quote(it.info) + ", \"description\": " + quote(it.description) + ", \"track\": " + std::to_string(it.track) + ", \"code\": " + quote(it.code) + ", \"popularity\": " + std::to_string(it.popularity) +
+                "}" + (i + 1 < items.size() ? ",\n" : "\n");
+    }
+    text += "]\n";
     const std::string path = local_path(which), part = path + ".part";
     if (FILE* f = std::fopen(part.c_str(), "wb")) {
         std::fwrite(text.data(), 1, text.size(), f);
@@ -568,6 +658,20 @@ bool community_toggle_favorite(const CommunityItem& it) {
     if (now) fav.insert(fav.begin(), it);
     else fav.erase(was);
     local_write("favorites", fav);
+    // counted on the server too (its POPULARITY: how many players have it in their FAVORITES), with an account
+    struct Fav {
+        int id;
+        bool on;
+    };
+    run(
+        [](void* p) {
+            std::unique_ptr<Fav> f(static_cast<Fav*>(p));
+            Server sv;
+            if (!server(&sv) || sv.key.empty()) return;
+            const Answer ans = request(sv, L"POST", "/eventlab/favorite/" + std::to_string(f->id), f->on ? "{\"on\":true}" : "{\"on\":false}");
+            tracef("community: favourite %d %s: %d %s", f->id, f->on ? "on" : "off", ans.status, ans.body.substr(0, 80).c_str());
+        },
+        new Fav{it.id, now});
     return now;
 }
 std::vector<CommunityItem> community_history() {
@@ -630,6 +734,25 @@ std::string community_unavailable() {
     return FH2_TR(g_api, g_mod, "community.unavailable", "Sharing needs the CommunityGarage mod, with its community server set up.");
 }
 
+std::string url_encode(const std::string& in) {
+    std::string q;
+    for (const unsigned char c : in) {
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.') q += static_cast<char>(c);
+        else {
+            char b[4];
+            std::snprintf(b, sizeof b, "%%%02X", c);
+            q += b;
+        }
+    }
+    return q;
+}
+std::string g_find;   // the search menu's fields, encoded, for community_list (the UI thread's)
+void community_find(const std::string& kind, const std::string& name, const std::string& creator, const std::string& code, const std::string& sort) {
+    g_find = (name.empty() ? "" : "&name=" + url_encode(name)) + (creator.empty() ? "" : "&creator=" + url_encode(creator)) +
+             (code.empty() ? "" : "&code=" + url_encode(code)) + (sort == "popularity" || sort == "downloads" ? "&sort=" + sort : std::string());
+    community_list(kind, "", false);
+    g_find.clear();
+}
 void community_list(const std::string& kind, const std::string& query, bool mine, const std::string& by) {
     const uint32_t ask = ++g_list_ask;
     {
@@ -655,7 +778,7 @@ void community_list(const std::string& kind, const std::string& query, bool mine
         }
     }
     auto* args = new Args{ask, "/eventlab/list?kind=" + kind + "&q=" + q + "&page=0" + (mine ? "&mine=1" : "") +
-                           (by == "name" || by == "creator" || by == "code" ? "&by=" + by : std::string())};
+                           (by == "name" || by == "creator" || by == "code" ? "&by=" + by : std::string()) + g_find};
     run(
         [](void* p) {
             std::unique_ptr<Args> a(static_cast<Args*>(p));
@@ -675,6 +798,7 @@ void community_list(const std::string& kind, const std::string& query, bool mine
                     c.creator     = it.s("creator");
                     c.date        = it.s("date");
                     c.downloads   = static_cast<int>(it.n("downloads"));
+                    c.popularity  = static_cast<int>(it.n("popularity"));
                     c.code        = it.s("code");
                     c.mine        = it.t("mine");
                     c.hidden      = it.t("hidden");
@@ -714,12 +838,13 @@ void community_share(const std::string& kind, const std::string& name) {
             const std::string base = eventlab_folder(folder) + "\\" + a->name;
             std::string data, pic;
             Json j;
-            if (!read_all(base + ".json", &data) || !parse(data, &j))
+            if (read_all(base + ".json", &data)) data = without_share_code(data);   // (its own, from an earlier share or download)
+            if (data.empty() || !parse(data, &j))
                 // L10N(max=90): a note when SHARE couldn't read the event's or prefab's own file
                 return note(FH2_TR(g_api, g_mod, "community.note.nofile", "Its file couldn't be read."));
             std::vector<uint8_t> rgba, png;
             if (!read_all(base + ".swatchbin", &pic) || !swatchbin_to_rgba(std::vector<uint8_t>(pic.begin(), pic.end()), &rgba) ||
-                !png_encode(rgba.data(), kPictureW, kPictureH, &png))
+                !jpeg_encode(rgba.data(), kPictureW, kPictureH, &png))
                 // L10N(max=90): a note when SHARE found no picture to send (events and prefabs get one as they're saved)
                 return note(FH2_TR(g_api, g_mod, "community.note.nopicture", "It has no picture yet: save it again to take one."));
             std::string title = a->name, description;
@@ -737,6 +862,7 @@ void community_share(const std::string& kind, const std::string& name) {
             if (ans.status != 200) return note(no_answer(ans));
             Json got;
             const std::string code = parse(ans.body, &got) ? community_code_text(got.s("code")) : std::string();
+            keep_share_code(base + ".json", got.s("code"));
             if (code.empty())
                 // L10N(max=90): a note when an event or prefab was shared; {name} is its title
                 return note(fh2_fill(FH2_TR(g_api, g_mod, "community.note.shared", "{name} is shared: it's in COMMUNITY for everyone."), {{"name", title}}));
@@ -802,7 +928,8 @@ void community_download(const CommunityItem& it) {
                 return note(FH2_TR(g_api, g_mod, "community.note.nosave", "It couldn't be saved."));
             const Answer pic = request(sv, L"GET", "/eventlab/picture/" + std::to_string(it->id) + ".png");
             std::vector<uint8_t> rgba;
-            if (pic.status == 200 && pic.body.size() <= kMaxPicture && png_decode(pic.body, &rgba)) pictures_put(folder, name, rgba.data());
+            if (pic.status == 200 && pic.body.size() <= kMaxPicture && image_decode(pic.body, &rgba)) pictures_put(folder, name, rgba.data());
+            keep_share_code(path, it->code);
             note_download(it->id, it->kind, name);
             logf("community: downloaded %s %d as %s", it->kind.c_str(), it->id, name.c_str());
             note(event

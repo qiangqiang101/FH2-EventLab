@@ -2,8 +2,8 @@
 //
 // One page of the platform's (add_page on the "ForzaHub" tile, of our own design: set_page_xaml), in FH2's own look,
 // with five views, switched by slot 1 (the platform gives a mod one page per tile):
-//   0  the hub: EVENT BLUEPRINTS 2x2, then MY EVENTS over CREATE ROUTE, then PREFABS over FIND PREFABS, all 1x1 (the
-//      pause menu's tiles); CREATE ROUTE starts the editor once the player's back on the road (as F9 does)
+//   0  the hub: BLUEPRINT EVENTS 2x2, then CREATE EVENT over PREFABS, 1x1 (the pause menu's tiles); CREATE EVENT
+//      starts route mode once the player's back on the road
 //   1  EVENT BLUEPRINTS, laid out as the game's Bucket Lists (A_BucketListSelect.xaml): big picture tiles in a row
 //   2  MY EVENTS, as the Rivals Showcases (A_DetailedRivalsMenu.xaml, Shared_Rivals.xaml): a description panel, a
 //      big picture with the name, a stats panel, and the layouts as tiles along the bottom; A loads one
@@ -45,13 +45,17 @@ namespace el {
 namespace {
 
 constexpr const char* kPage = "Hub";
-enum { kViewHub, kViewBlueprints, kViewMyEvents, kViewPrefabs, kViewFind, kViewCommunity, kViewCommEvents, kViews };
+enum { kViewHub, kViewBlueprints /* (no page: the numbers stay as the XAML has them) */, kViewMyEvents, kViewPrefabs, kViewFind, kViewCommunity, kViewCommEvents, kViews };
 // Each view's list has a slot of its own (4 + view - 1): a list told to select an item it hasn't got (one slot shared
 // by lists of different lengths) crashed the game in CommonListBox::Update.
 enum { kSlotHub = 0, kSlotView = 1, kSlotShown = 3, kSlotFirstList = 4 };
 // (COMMUNITY's list has slot 16: 8 on are the deleted layouts')
 int list_slot(int view) { return view == kViewCommunity ? 16 : view == kViewCommEvents ? 18 : kSlotFirstList + view - 1; }
 constexpr size_t kMaxItems = 48;   // per view (each item adds its own panels)
+// the community tabs' search menu: its chosen row, open or not; the events tabs switched to (no slide in); the chosen
+// community event's popularity (0..5 stars)
+constexpr int kSlotSearchRow = 19, kSlotTabSwitch = 20, kSlotStars = 21, kSlotSearchOpen = 22, kSlotSortRow = 23;
+// kSlotSearchOpen: 0 closed, 1 the search menu, 2 its SORT SELECTION
 
 // Text for a XAML attribute: escaped, and letters beyond ASCII (UTF-8: translations, names) as the hex character
 // references the game decodes (it reads a page a byte a character); a text starting with { (a translation's) isn't
@@ -105,44 +109,6 @@ std::string own_picture(int view, const std::string& name, size_t i) {
 }
 
 // ---- what the views show ------------------------------------------------------------------------------------
-struct Blueprint {
-    const char* picture;
-    bool ready;
-};
-const Blueprint kBlueprints[] = {
-    {"PauseMenuTileBackgrounds/OnlineFreeroam", true},
-    {"PauseMenuTileBackgrounds/StartRaceEvent", false},
-    {"PauseMenuTileBackgrounds/Showcases", false},
-    {"PauseMenuTileBackgrounds/OnlineRoadtrip", false},
-};
-constexpr size_t kBlueprintCount = sizeof kBlueprints / sizeof kBlueprints[0];
-// their text, in the game's language (looked up as it's shown: g_api isn't there as the table is made)
-const char* blueprint_title(size_t i) {
-    switch (i) {
-        // L10N(max=28): an event blueprint's name (a message box's title)
-        case 0: return FH2_TR(g_api, g_mod, "hub.blueprint.freeroam.title", "FREE ROAM");
-        // L10N(max=28): an event blueprint's name (a message box's title)
-        case 1: return FH2_TR(g_api, g_mod, "hub.blueprint.timetrial.title", "TIME TRIAL");
-        // L10N(max=28): an event blueprint's name (a message box's title)
-        case 2: return FH2_TR(g_api, g_mod, "hub.blueprint.circuit.title", "CIRCUIT");
-        default: break;
-    }
-    // L10N(max=28): an event blueprint's name (a message box's title)
-    return FH2_TR(g_api, g_mod, "hub.blueprint.sprint.title", "SPRINT");
-}
-const char* blueprint_description(size_t i) {
-    switch (i) {
-        // L10N(max=120): what the FREE ROAM blueprint is, in a message box
-        case 0: return FH2_TR(g_api, g_mod, "hub.blueprint.freeroam.description", "Props anywhere in the world, placed with the editor");
-        // L10N(max=120): what the TIME TRIAL blueprint is, in a message box
-        case 1: return FH2_TR(g_api, g_mod, "hub.blueprint.timetrial.description", "Your own checkpoints, against the clock");
-        // L10N(max=120): what the CIRCUIT blueprint is, in a message box
-        case 2: return FH2_TR(g_api, g_mod, "hub.blueprint.circuit.description", "Laps of your own route, against Drivatars");
-        default: break;
-    }
-    // L10N(max=120): what the SPRINT blueprint is, in a message box
-    return FH2_TR(g_api, g_mod, "hub.blueprint.sprint.description", "From A to B on your own route, against Drivatars");
-}
 
 // A saved layout or prefab, with what the panels say about it.
 struct Item {
@@ -152,6 +118,7 @@ struct Item {
     float size = 0;     // metres across (prefabs)
     std::string creator;   // its file's "creator", if it has one (prefabs)
     std::string title;     // an event's name (its route's title: the game's race shows it); "" for none
+    std::string code;      // its share code, once shared or downloaded (community.cpp keeps it in the file); "" none
     std::string shown() const { return title.empty() ? name : title; }   // what the page calls it
 };
 std::vector<Item> g_events, g_prefabs;   // as shown (the UI thread's)
@@ -175,19 +142,21 @@ Item describe(const std::string& name, const std::vector<Prop>& props) {
     return it;
 }
 
-// a file's "creator": "..." (the layout reader skips keys it doesn't know)
-std::string file_creator(const std::string& path) {
+// a file's "creator": "..." or "share_code": "..." (near its start; the layout reader skips keys it doesn't know)
+std::string file_key(const std::string& path, const char* key) {
     FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) return "";
     char buf[4096];
     const size_t n = std::fread(buf, 1, sizeof buf - 1, f);
     std::fclose(f);
-    buf[n]          = 0;
-    const char* k   = std::strstr(buf, "\"creator\"");
-    const char* q   = k ? std::strchr(k + 9, '"') : nullptr;
+    buf[n]                = 0;
+    const std::string want = std::string("\"") + key + "\"";
+    const char* k   = std::strstr(buf, want.c_str());
+    const char* q   = k ? std::strchr(k + want.size(), '"') : nullptr;
     const char* end = q ? std::strchr(q + 1, '"') : nullptr;
     return q && end ? std::string(q + 1, end) : std::string();
 }
+std::string file_creator(const std::string& path) { return file_key(path, "creator"); }
 
 // The names on the page are page texts (API 11): a tile's (its Button's Tag), the big title (in capitals) and
 // FILENAME, one text per place, so a rename changes them where they are (page_text_changed) without the page being
@@ -229,7 +198,7 @@ void read_items() {
         g_events.push_back(it);
     }
     g_prefabs.clear();
-    names = prefab_files();
+    names = library_prefabs_here(prefab_files());   // the ones for the map the player's on
     std::sort(names.begin(), names.end());
     for (const std::string& n : names) {
         if (g_prefabs.size() >= kMaxItems) break;
@@ -237,6 +206,7 @@ void read_items() {
         prefab_load(n, &props);
         Item it = describe(n, props);
         it.creator = file_creator(prefabs_dir() + "\\" + n + ".json");
+        it.code    = file_key(prefabs_dir() + "\\" + n + ".json", "share_code");
         g_prefabs.push_back(it);
     }
     names_from_items();
@@ -295,6 +265,17 @@ const char* const kResources = R"XAML(
                     </Setter.Value>
                 </Setter>
             </Style>
+            <Style x:Key="EL_TabButton" TargetType="{x:Type Button}">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="IsTabStop" Value="False"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <ContentPresenter/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <ControlTemplate x:Key="EL_Wrap" TargetType="{x:Type local:CommonListBox}">
                 <Grid HorizontalAlignment="Left" VerticalAlignment="Top">
                     <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
@@ -321,34 +302,31 @@ std::string tile_items() {
         return std::string("            <local:TileMenuDataItem x:Key=\"") + key + "\" Heading=\"" + xml(heading) + "\"" +
                (alternate ? " UseAlternateColors=\"True\"" : "") + " Icon=\"/ForzaUI;component/Textures/Anthem/" + icon + ".png\"/>\n";
     };
-    // L10N(max=18): a tile heading on the EVENTLAB hub page (not shown at present)
-    return item("EL_Item_Blueprints", FH2_TR(g_api, g_mod, "hub.tile.blueprints", "EVENT BLUEPRINTS"), true, "PauseMenuTileBackgrounds/StartRaceEvent") +
-           // L10N(max=18): the hub's big tile heading, opening the events page (community events, the player's own, favorites, history)
-           item("EL_Item_MyEventsBig", FH2_TR(g_api, g_mod, "hub.tile.events", "EVENTS"), true, "PauseMenuTileBackgrounds/StartRaceEvent") +
+    // L10N(max=22): the hub's big tile heading, opening the events page (community events, the player's own, favorites, history); Blueprint as in Blueprint Builder (EventLab's editor)
+    return item("EL_Item_MyEventsBig", FH2_TR(g_api, g_mod, "hub.tile.blueprintevents", "BLUEPRINT EVENTS"), true, "PauseMenuTileBackgrounds/StartRaceEvent") +
+           // L10N(max=18): a tile heading on the hub page: the events page (not shown at present)
            item("EL_Item_MyEvents", FH2_TR(g_api, g_mod, "hub.tile.events", "EVENTS"), false, "Icons/PauseMenu/RoadTripProgress") +
            // L10N(max=18): a tile heading on the hub page (the prefabs grid)
            item("EL_Item_Prefabs", FH2_TR(g_api, g_mod, "hub.tile.prefabs", "PREFABS"), false, "Icons/PauseMenu/VinylGroups") +
-           // L10N(max=18): a tile heading on the hub page: starts driving a new race route
-           item("EL_Item_CreateRoute", FH2_TR(g_api, g_mod, "hub.tile.createroute", "CREATE ROUTE"), true, "PauseMenuTileBackgrounds/FestivalRoutes") +
+           // L10N(max=18): a tile heading on the hub page: starts a new event (its route is driven first, then its objects placed)
+           item("EL_Item_CreateRoute", FH2_TR(g_api, g_mod, "hub.tile.createevent", "CREATE EVENT"), true, "PauseMenuTileBackgrounds/FestivalRoutes") +
            // L10N(max=18): a tile heading on the hub page (not shown at present)
            item("EL_Item_FindPrefabs", FH2_TR(g_api, g_mod, "hub.tile.findprefabs", "FIND PREFABS"), false, "Icons/PauseMenu/CommunityNews");
 }
 const char* const kResourcesTiles = R"XAML(
-            <!-- EVENT BLUEPRINTS: the Bucket Lists' tiles -->
-            <ControlTemplate x:Key="EL_Blueprint" TargetType="{x:Type Button}">
-                <Grid Width="560" Height="560" Margin="0,0,6,0" Style="{StaticResource A_Style_FrameworkElement_DefaultTransition}" local:UIPageTransitionManager.TransitionIndex="{Binding (local:UIPageTransitionManager.TransitionIndex), RelativeSource={RelativeSource TemplatedParent}}">
-                    <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileShadow}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"/>
-                    <Grid>
-                        <local:FZMaterial ImageSource="{Binding Icon}"/>
-                        <Viewbox Margin="30,20,30,0" VerticalAlignment="Top" HorizontalAlignment="Left" Stretch="Uniform" StretchDirection="DownOnly" MaxWidth="500">
-                            <StackPanel>
-                                <local:FZTextBlock Style="{StaticResource A_Style_FZTextBlock_AnthemA}" FontSize="78" Color="#FFF5F5F5" Text="{Binding Heading}"/>
-                                <local:FZTextBlock Style="{StaticResource A_Style_FZTextBlock_AnthemA}" FontSize="78" Color="#FFF5F5F5" Text="{Binding Description}" Margin="0,-20,0,0"/>
-                            </StackPanel>
-                        </Viewbox>
-                        <local:FZTextBlock Style="{StaticResource A_Style_FZTextBlock_AnthemB}" FontSize="42" LineHeight="40" LineStackingStrategy="BlockLineHeight" Color="#FFF5F5F5"
-                                           Text="{Binding (local:BindingProxy.A), RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" Width="420"
-                                           VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="30,0,30,30"/>
+            <!-- the game's A_ControlTemplate_SquareImageTile_NormalTitle, its picture covering the tile (cropped, not squashed) -->
+            <ControlTemplate x:Key="EL_CoverTile" TargetType="{x:Type Button}">
+                <Grid Style="{StaticResource A_Style_FrameworkElement_DefaultTransition}" local:UIPageTransitionManager.TransitionIndex="{Binding (local:UIPageTransitionManager.TransitionIndex), RelativeSource={RelativeSource TemplatedParent}}">
+                    <Grid Style="{StaticResource A_Style_Grid_HiddenWhenLocked}">
+                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileShadow}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource A_Style_Grid_MotionBlur}">
+                        <Grid ClipToBounds="True">
+                            <local:FZMaterial ImageSource="{Binding DataContext.Icon, RelativeSource={RelativeSource TemplatedParent}}" Stretch="UniformToFill" StretchDirection="Both" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                        </Grid>
+                        <Grid Margin="{StaticResource A_Thickness_TilePadding}">
+                            <local:FZTextBlock Name="Heading" Text="{Binding DataContext.Heading, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource A_Style_FZTextBlock_TileTitle}" TextWrapping="Wrap" HorizontalAlignment="Left" TextAlignment="Left"/>
+                        </Grid>
                         <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileSelectionBar}"/>
                     </Grid>
                 </Grid>
@@ -483,7 +461,6 @@ const char* const kResourcesTiles = R"XAML(
             <ControlTemplate x:Key="EL_GridTile" TargetType="{x:Type Button}">
                 <Grid Width="226" Height="226" Margin="0,0,6,6" Style="{StaticResource A_Style_FrameworkElement_DefaultTransition}" local:UIPageTransitionManager.TransitionIndex="{Binding (local:UIPageTransitionManager.TransitionIndex), RelativeSource={RelativeSource TemplatedParent}}">
                     <local:FZMaterial Color="{StaticResource A_Color_Tile_Background}"/>
-                    <local:FZMaterial ImageSource="{Binding Icon}" Width="140" Height="140" Opacity="0.6" Margin="0,0,-10,-10" VerticalAlignment="Bottom" HorizontalAlignment="Right"/>
                     <local:FZTextBlock Style="{StaticResource A_Style_FZTextBlock_Heading_ExtraSmall}" Color="{StaticResource A_Color_Tile_Title}" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                        TextWrapping="Wrap" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,12,0"/>
                     <local:FZTextBlock Style="{StaticResource A_Style_FZTextBlock_Body_Minimum}" Color="{StaticResource A_Color_Tile_Title}" Text="{Binding Description}"
@@ -505,16 +482,22 @@ std::string anim_index(int index) { return " local:UIPageTransitionManager.Trans
 // Switching views (the hub, MY EVENTS, PREFABS) happens in one page, so the page's own transition (as it opens) doesn't
 // play: each view's panel plays the game's element transition (Global_Transitions' A_Style_FrameworkElement_DefaultTransition
 // transition_in: opacity 0 to 1, ZPanel.ZOffset 300 to 0, 0.3 s, quartic ease out) as its view comes up.
+// (EVENTS' tabs, MY EVENTS and the community ones, and PREFABS' two are views too: switching tab (slot kSlotTabSwitch 1)
+// doesn't slide in.)
 std::string view_in(int view) {
-    return "<StackPanel.Style><Style TargetType=\"{x:Type StackPanel}\"><Style.Triggers><DataTrigger Binding=\"{Binding FH2Mod_Slot_1_Is_" +
-           std::to_string(view) +
-           "}\" Value=\"True\"><DataTrigger.EnterActions><BeginStoryboard><Storyboard>"
+    const bool tabs = view == kViewMyEvents || view == kViewCommEvents || view == kViewFind || view == kViewCommunity;
+    const std::string on = tabs ? "<MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding=\"{Binding FH2Mod_Slot_1_Is_" + std::to_string(view) +
+                                      "}\" Value=\"True\"/><Condition Binding=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotTabSwitch) +
+                                      "_Is_0}\" Value=\"True\"/></MultiDataTrigger.Conditions><MultiDataTrigger.EnterActions>"
+                                : "<DataTrigger Binding=\"{Binding FH2Mod_Slot_1_Is_" + std::to_string(view) + "}\" Value=\"True\"><DataTrigger.EnterActions>";
+    const std::string off = tabs ? "</MultiDataTrigger.EnterActions></MultiDataTrigger>" : "</DataTrigger.EnterActions></DataTrigger>";
+    return "<StackPanel.Style><Style TargetType=\"{x:Type StackPanel}\"><Style.Triggers>" + on + "<BeginStoryboard><Storyboard>"
            "<DoubleAnimationUsingKeyFrames Storyboard.TargetProperty=\"Opacity\"><DiscreteDoubleKeyFrame KeyTime=\"0\" Value=\"0\"/>"
            "<EasingDoubleKeyFrame KeyTime=\"0:0:0.3\" Value=\"1\"/></DoubleAnimationUsingKeyFrames>"
            "<DoubleAnimationUsingKeyFrames Storyboard.TargetProperty=\"(local:ZPanel.ZOffset)\"><DiscreteDoubleKeyFrame KeyTime=\"0\" Value=\"300\"/>"
            "<EasingDoubleKeyFrame KeyTime=\"0:0:0.3\" Value=\"0\"><EasingDoubleKeyFrame.EasingFunction><QuarticEase EasingMode=\"EaseOut\"/>"
            "</EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame></DoubleAnimationUsingKeyFrames>"
-           "</Storyboard></BeginStoryboard></DataTrigger.EnterActions></DataTrigger></Style.Triggers></Style></StackPanel.Style>";
+           "</Storyboard></BeginStoryboard>" + off + "</Style.Triggers></Style></StackPanel.Style>";
 }
 std::string shown(int view) { return "{Binding FH2Mod_Slot_1_Is_" + std::to_string(view) + ", Converter={StaticResource FH2Mod_ShowIf}}"; }
 // MY EVENTS' X deletes a layout: its tile goes at once (the page's XAML is only read again as it opens) through slot
@@ -559,12 +542,12 @@ std::string data_item(const std::string& key, const std::string& heading, const 
 }
 
 std::string hub_view() {
-    // in the list's order, the columns fill top to bottom: MY EVENTS 2x2 | CREATE ROUTE, PREFABS (the player's layout)
+    // in the list's order, the columns fill top to bottom: BLUEPRINT EVENTS 2x2 | CREATE EVENT, PREFABS (the player's layout)
     struct T {
         const char *name, *item, *size, *tmpl;
     };
     const T tiles[] = {{"FirstItem", "EL_Item_MyEventsBig", "2x2", "A_ControlTemplate_SquareImageTile_NormalTitle"},
-                       {"CreateRoute", "EL_Item_CreateRoute", "1x1", "A_ControlTemplate_SquareImageTile_NormalTitle"},
+                       {"CreateRoute", "EL_Item_CreateRoute", "1x1", "EL_CoverTile"},
                        {"Prefabs", "EL_Item_Prefabs", "1x1", "A_ControlTemplate_IconTile"}};
     std::string list;
     int k = 1;
@@ -581,17 +564,22 @@ std::string hub_view() {
 }
 
 
+// Each tab is a button that can't take the focus, its Tag what a click on it is for FH2 Mouse & Keyboard: as many LB or
+// RB presses as get there ("FH2Mouse:RB 2"; "FH2Mouse:" on the tab that's up: nothing), as GridCarMenu's tabs.
 std::string tab_bar(const std::vector<const char*>& labels, int active) {
     std::string x = "<StackPanel Orientation=\"Horizontal\" Height=\"57\" HorizontalAlignment=\"Left\" Margin=\"0,0,0,12\"" + anim(1) + ">"
-                    "<Button Style=\"{StaticResource A_Style_Button_TabTitleLB}\" Focusable=\"False\"/>";
+                    "<Button Style=\"{StaticResource A_Style_Button_TabTitleLB}\" Focusable=\"False\" IsTabStop=\"False\" Tag=\"FH2Mouse:LB 1\"/>";
     for (size_t i = 0; i < labels.size(); ++i) {
-        const bool on = static_cast<int>(i) == active;
+        const bool on   = static_cast<int>(i) == active;
+        const int steps = static_cast<int>(i) - active;
         if (i) x += "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Divider}\"/>";
+        x += "<Button Style=\"{StaticResource EL_TabButton}\" Tag=\"FH2Mouse:" +
+             (steps ? std::string(steps > 0 ? "RB " : "LB ") + std::to_string(steps > 0 ? steps : -steps) : std::string()) + "\">";
         x += std::string("<local:FZMaterial Height=\"57\" Color=\"{StaticResource ") + (on ? "A_Color_Ribbon_Selected" : "A_Color_Ribbon_Unselected") +
              "}\"><local:FZTextBlock Text=\"" + xml(labels[i]) + "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" FontSize=\"30\" Color=\"" +
-             (on ? "Black" : "{StaticResource A_Color_Tile_Background}") + "\" Margin=\"18,0\" VerticalAlignment=\"Center\"/></local:FZMaterial>";
+             (on ? "Black" : "{StaticResource A_Color_Tile_Background}") + "\" Margin=\"18,0\" VerticalAlignment=\"Center\"/></local:FZMaterial></Button>";
     }
-    return x + "<Button Style=\"{StaticResource A_Style_Button_TabTitleRB}\" Focusable=\"False\"/></StackPanel>";
+    return x + "<Button Style=\"{StaticResource A_Style_Button_TabTitleRB}\" Focusable=\"False\" IsTabStop=\"False\" Tag=\"FH2Mouse:RB 1\"/></StackPanel>";
 }
 // L10N(max=24): the events page's tab of events other players shared on the community server
 const char* tab_comm_events() { return FH2_TR(g_api, g_mod, "community.tab.events", "COMMUNITY EVENTS"); }
@@ -668,7 +656,7 @@ std::string showcase_view(int view, const std::vector<Item>& items, const char* 
                "<Grid Height=\"516\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"330\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"330\"/>"
                "</Grid.ColumnDefinitions>"
                "<local:FZMaterial Grid.Column=\"0\" Color=\"{StaticResource A_Color_Description_Background}\"" + anim(1) + "/>"
-               "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\"" + anim(2) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\"/>"
+               "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>"
                "<local:FZTextBlock Text=\"" + xml(empty) + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\""
                " TextWrapping=\"Wrap\" TextAlignment=\"Center\" Width=\"760\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Grid>"
                "<local:FZMaterial Grid.Column=\"2\" Color=\"{StaticResource A_Color_Description_Background}\"" + anim(3) + "/></Grid>"
@@ -685,7 +673,8 @@ std::string showcase_view(int view, const std::vector<Item>& items, const char* 
            "<DockPanel Grid.Column=\"0\"" + anim(1) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
            "<local:FZTextBlock Text=\"{local:Loc ScreenTitles.IDS_Description}\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
            "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><Grid Margin=\"30\">" + panels_l + "</Grid></local:FZMaterial></DockPanel>"
-           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + ">" + panels_m + "</Grid>"
+           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>" +
+               panels_m + "</Grid>"
            "<DockPanel Grid.Column=\"2\"" + anim(3) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
            "<local:FZTextBlock Text=\"" + xml(right_title) + "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
            "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><Grid>" + panels_r + "</Grid></local:FZMaterial></DockPanel></Grid>"
@@ -705,7 +694,7 @@ std::string find_view(std::string* res) {
         const std::string key = "EL_V4_" + std::to_string(i);
         const std::string photo = pictures_for("prefabs", it.name);
         const std::string props = fh2_number(g_api, static_cast<double>(it.props));
-        *res += data_item(key, it.name, photo.empty() ? tex("Icons/PauseMenu/VinylGroups") : photo,
+        *res += data_item(key, it.name, photo.empty() ? pictures_community_xaml(-1, -1) : photo,   // (no picture: the grey none; the Vinyl Groups icon's page curl hung out of the tile)
                           // L10N(max=20): the second line on a prefab's tile in the PREFABS grid; {n} is how many props it has
                           fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "hub.find.tile.props", "{n} PROP", "{n} PROPS", static_cast<int64_t>(it.props)), {{"n", props}}));
         // L10N(max=30): a prefab's size in the PREFABS info panel; {metres} is the number
@@ -779,12 +768,15 @@ std::string find_view(std::string* res) {
 std::mutex g_search_mu;
 std::string g_search_note;   // "No prefab has ..." on MY PREFABS (page text EventLab_Search; also a prefab's SHARE outcome)
 constexpr int kSlotEvTab = 17, kSlotCommItem = 80;
+// a community item's slot (0 none, 1 its picture's coming, 2 all in): 80..127, then 24.. (the page has 128; 32..79 are
+// PREFABS' search's, 19..23 the dialogs')
+int comm_slot(int i) { return i < 48 ? kSlotCommItem + i : 24 + (i - 48); }
 std::mutex g_comm_mu;
 CommunityList g_comm;          // as shown
 int g_comm_view = 0;           // kViewCommEvents or kViewCommunity while one's up, else 0
 int g_ev_tab    = 0;           // the events page's community tab: 0 COMMUNITY EVENTS, 2 FAVORITES, 3 HISTORY
-std::string g_comm_query;
-std::string g_comm_by;   // what g_comm_query is looked for in: "name", "creator" or "code" (the search box's choice)
+std::string g_search[3];   // the search menu's fields: name, creator (gamertag), share code ("" any)
+int g_sort = 0;            // the community list's order: 0 latest (newest first), 1 popularity, 2 downloads
 std::string g_comm_status;     // a line for the player: loading, an error, a note
 int g_comm_sel = 0;            // the item the panels show
 
@@ -858,10 +850,12 @@ void comm_refresh() {
         note.clear();
     }
     size_t n = 0;
+    int stars = 0;
     {
         std::scoped_lock lk{g_comm_mu};
         g_comm = now;
         n      = g_comm.items.size();
+        if (g_comm_sel >= 0 && static_cast<size_t>(g_comm_sel) < n) stars = std::clamp(g_comm.items[static_cast<size_t>(g_comm_sel)].popularity, 0, 5);
         // L10N(max=60): on the community tabs while a list is coming
         const char* loading = FH2_TR(g_api, g_mod, "community.status.loading", "Loading...");
         if (!note.empty()) g_comm_status = note;
@@ -883,8 +877,16 @@ void comm_refresh() {
         } else if (g_comm_status == loading) g_comm_status.clear();
         if (g_comm_sel >= static_cast<int>(n)) g_comm_sel = 0;
     }
+    g_api->set_page_slot(g_mod, kPage, kSlotStars, stars);   // (the chosen one's, in the list as it is now)
     if (!g_comm_view) return;
-    for (int i = 0; i < kCommunityItems; ++i) g_api->set_page_slot(g_mod, kPage, kSlotCommItem + i, static_cast<size_t>(i) < n ? 1 : 0);
+    for (int i = 0; i < kCommunityItems; ++i) {   // 0 none, 1 there but its picture's coming (a spinner on its tile), 2 all in
+        int v = 0;
+        {
+            std::scoped_lock lk{g_comm_mu};
+            if (static_cast<size_t>(i) < g_comm.items.size()) v = g_comm.items[static_cast<size_t>(i)].tried ? 2 : 1;
+        }
+        g_api->set_page_slot(g_mod, kPage, comm_slot(i), v);
+    }
     static size_t had = 0;   // the list came: its first tile focused (the view opened with none to focus)
     if (n && !had) g_api->focus_page_element(g_mod, kPage, ("V" + std::to_string(g_comm_view) + "_0").c_str());
     had = n;
@@ -904,14 +906,17 @@ void comm_load() {
     }
     if (g_comm_view == kViewCommEvents && g_ev_tab == 2) community_show(community_favorites());
     else if (g_comm_view == kViewCommEvents && g_ev_tab == 3) community_show(community_history());
-    else community_list(comm_kind(), g_comm_query, false, g_comm_by);
+    else community_find(comm_kind(), g_search[0], g_search[1], g_search[2], g_sort == 1 ? "popularity" : g_sort == 2 ? "downloads" : "latest");
     comm_refresh();
 }
 void comm_selected(int i) {
+    int stars = 0;
     {
         std::scoped_lock lk{g_comm_mu};
         g_comm_sel = i;
+        if (i >= 0 && static_cast<size_t>(i) < g_comm.items.size()) stars = std::clamp(g_comm.items[static_cast<size_t>(i)].popularity, 0, 5);
     }
+    g_api->set_page_slot(g_mod, kPage, kSlotStars, stars);
     if (g_texts)
         for (int c = 201; c <= kCommPanelLast; ++c) g_api->page_text_changed(g_mod, comm_text_name(c).c_str(), nullptr);
 }
@@ -922,10 +927,10 @@ std::string community_view(std::string* res) {
     for (int i = 0; i < kCommunityItems; ++i) {
         const std::string key = "EL_C_" + std::to_string(i);
         *res += data_item(key, "", community_picture_xaml(i));
-        tiles += "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem + i) +
-                 "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"><Button x:Name=\"V" + std::to_string(kViewCommunity) + "_" + std::to_string(i) +
+        tiles += "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) +
+                 "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\"><Button x:Name=\"V" + std::to_string(kViewCommunity) + "_" + std::to_string(i) +
                  "\" DataContext=\"{StaticResource " + key + "}\" Template=\"{StaticResource EL_CommTile}\" Tag=\"" + comm_bind(i, true) + "\" Content=\"" +
-                 comm_bind(300 + i, true) + "\"" + anim_index(2 + std::min(i, 10)) + "/></Grid>";
+                 comm_bind(300 + i, true) + "\"" + anim_index(2 + std::min(i, 10)) + "/>" + "<ProgressBar IsIndeterminate=\"True\" Style=\"{StaticResource A_Style_ProgressBar_WaitSpinnerDark}\" Height=\"56\" Margin=\"0,0,0,44\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" IsHitTestVisible=\"False\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"/>" + "</Grid>";
     }
     auto line = [](const std::string& text, const char* style, const char* color, const char* margin) {
         return std::string("<local:FZTextBlock Margin=\"") + margin + "\" Text=\"" + text + "\" TextWrapping=\"Wrap\" Style=\"{StaticResource " + style +
@@ -957,17 +962,20 @@ std::string comm_events_view(std::string* res) {
     for (int i = 0; i < kCommunityItems; ++i) {
         const std::string key = "EL_CE_" + std::to_string(i);
         *res += data_item(key, "", community_picture_xaml(i));
-        panels_m += "<Grid Visibility=\"" + item_shown(static_cast<size_t>(i)) + "\"><Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem + i) +
-                    "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"><local:FZMaterial MinWidth=\"1010\" Height=\"516\" ClipToBounds=\"True\" Stretch=\"UniformToFill\" ImageSource=\"" +
+        panels_m += "<Grid Visibility=\"" + item_shown(static_cast<size_t>(i)) + "\"><Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) +
+                    "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\"><local:FZMaterial MinWidth=\"1010\" Height=\"516\" ClipToBounds=\"True\" Stretch=\"UniformToFill\" ImageSource=\"" +
                     comm_bind(300 + i) + "\"/><local:FZTextBlock Text=\"" + comm_bind(201) +
-                    "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"90\" TextWrapping=\"Wrap\" Margin=\"30,8,30,3\"/></Grid></Grid>";
+                    "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"90\" TextWrapping=\"Wrap\" Margin=\"30,8,30,3\"/>"
+                    // the event: its kind, length and objects, on a band at the foot (as the stats column had it)
+                    "<Grid VerticalAlignment=\"Bottom\" HorizontalAlignment=\"Left\"><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" Opacity=\"0.75\"/>"
+                    "<local:FZTextBlock Text=\"" + comm_bind(203) + "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"36\" Margin=\"30,8,30,8\"/></Grid></Grid></Grid>";
         // a spot with no event shows the carousel's empty tile, in the row (so it slides with it, as MY EVENTS' deleted one)
-        const std::string has = "{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem + i) + "_Is_1, Converter={StaticResource ";
+        const std::string has = "{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_0, Converter={StaticResource ";
         tiles += "<Grid><Control Style=\"{StaticResource A_Style_Control_Carousel6EmptyItemStyle}\" Focusable=\"False\" Visibility=\"" + has +
-                 "FH2Mod_HideIf}}\"/><Grid Visibility=\"" + has + "FH2Mod_ShowIf}}\"><Button x:Name=\"V" + v +
+                 "FH2Mod_ShowIf}}\"/><Grid Visibility=\"" + has + "FH2Mod_HideIf}}\"><Button x:Name=\"V" + v +
                  "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key + "}\" Template=\"{StaticResource EL_CommShowcaseTile}\" Tag=\"" + comm_bind(i, true) +
                  "\" Content=\"" + comm_bind(300 + i, true) + "\"" +
-                 anim_index(4 + std::min(i, 6)) + "/></Grid></Grid>";
+                 anim_index(4 + std::min(i, 6)) + "/>" + "<ProgressBar IsIndeterminate=\"True\" Style=\"{StaticResource A_Style_ProgressBar_WaitSpinnerDark}\" Height=\"56\" Margin=\"0,0,0,44\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" IsHitTestVisible=\"False\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"/>" + "</Grid></Grid>";
     }
     auto stat = [](const char* label, const std::string& bound) {
         return std::string("<local:FZTextBlock Text=\"") + xml(label) + "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlockSmallInactive}\" Margin=\"30,8\"/>"
@@ -977,12 +985,28 @@ std::string comm_events_view(std::string* res) {
     auto when_tab = [](int t) {
         return "{Binding FH2Mod_Slot_" + std::to_string(kSlotEvTab) + "_Is_" + std::to_string(t) + ", Converter={StaticResource FH2Mod_ShowIf}}";
     };
+    auto stars = [] {
+        std::string rows;
+        for (int v = 0; v <= 5; ++v) {
+            rows += "<StackPanel Orientation=\"Horizontal\" Margin=\"30,2,30,10\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotStars) + "_Is_" +
+                    std::to_string(v) + ", Converter={StaticResource FH2Mod_ShowIf}}\">";
+            for (int k = 0; k < 5; ++k)
+                rows += std::string("<local:FZMaterial ImageSource=\"/ForzaUI;component/Textures/Anthem/A_Star.png\" Stretch=\"Uniform\" Width=\"30\" Height=\"30\""
+                                    " Margin=\"0,0,6,0\" Color=\"{StaticResource ") + (k < v ? "A_Color_Header_Text" : "A_Color_Background_Text") + "}\"/>";
+            rows += "</StackPanel>";
+        }
+        // L10N(max=16): a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
+        return "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stat.popularity", "POPULARITY")) +
+               "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlockSmallInactive}\" Margin=\"30,8\"/>" + rows;
+    };
     auto body_line = [](const std::string& bound, const char* margin) {
         return "<local:FZTextBlock Text=\"" + bound + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" TextWrapping=\"Wrap\" Margin=\"" +
                margin + "\"/>";
     };
+    // (the server's notes under the description while there are events; with none, in the middle)
     const std::string body = body_line(comm_bind(204), "0") + body_line(comm_bind(208), "0,16,0,0") + body_line(comm_bind(206), "0,16,0,0") +
-                             body_line(comm_bind(200), "0,16,0,0");
+                             "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem) + "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\">" +
+                             body_line(comm_bind(200), "0,16,0,0") + "</Grid>";
     return "<StackPanel Visibility=\"" + shown(kViewCommEvents) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">" + view_in(kViewCommEvents) +
            title("EVENTLAB", events_title()) + "<Grid Visibility=\"" + when_tab(0) + "\">" + events_tabs(0) + "</Grid><Grid Visibility=\"" + when_tab(2) + "\">" +
            events_tabs(2) + "</Grid><Grid Visibility=\"" + when_tab(3) + "\">" + events_tabs(3) + "</Grid>"
@@ -990,26 +1014,31 @@ std::string comm_events_view(std::string* res) {
            "<DockPanel Grid.Column=\"0\"" + anim(1) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
            "<local:FZTextBlock Text=\"{local:Loc ScreenTitles.IDS_Description}\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
            "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><StackPanel Margin=\"30\">" + body + "</StackPanel></local:FZMaterial></DockPanel>"
-           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\"/>" +
-           panels_m + "</Grid>"
+           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>" +
+           panels_m + "<local:FZTextBlock Text=\"" + comm_bind(200) + "\" Style=\"{StaticResource A_Style_FZTextBlock_BodyActive}\" FontSize=\"24\" TextWrapping=\"Wrap\""
+           " TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"100\" Visibility=\"{Binding FH2Mod_Slot_" +
+           std::to_string(kSlotCommItem) + "_Is_0, Converter={StaticResource FH2Mod_ShowIf}}\"/></Grid>"
            "<DockPanel Grid.Column=\"2\"" + anim(3) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
            // L10N(max=22): the heading of the stats panel on the community events tabs
            "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stats", "EVENT STATS")) +
            "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
-           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><StackPanel>" +
+           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><StackPanel Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem) +
+           "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\">" +
            // L10N(max=16): a stat label on the community events tabs: who shared the event
            stat(FH2_TR(g_api, g_mod, "community.stat.creator", "CREATOR"), comm_bind(202)) +
-           // L10N(max=16): a stat label on the community events tabs: the event's type, length and objects
-           stat(FH2_TR(g_api, g_mod, "community.stat.event", "EVENT"), comm_bind(203)) +
            // L10N(max=16): a stat label on the community events tabs: how many times it was downloaded
            stat(FH2_TR(g_api, g_mod, "community.stat.downloads", "DOWNLOADS"), comm_bind(205)) +
            // L10N(max=16): a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
-           stat(FH2_TR(g_api, g_mod, "community.stat.location", "LOCATION"), comm_bind(207)) + "</StackPanel></local:FZMaterial></DockPanel></Grid>"
+           stat(FH2_TR(g_api, g_mod, "community.stat.location", "LOCATION"), comm_bind(207)) + stars() + "</StackPanel></local:FZMaterial></DockPanel></Grid>"
            "<Grid Margin=\"0,-24,0,-30\" Width=\"1682\" Height=\"240\" HorizontalAlignment=\"Left\" ClipToBounds=\"True\">"
            "<local:CommonListBox x:Name=\"V" + v + "_List\" Template=\"{StaticResource EL_Row}\"" + list_attrs(kViewCommEvents) +
            " HorizontalAlignment=\"Left\" Width=\"1682\" Height=\"240\">" + tiles + "</local:CommonListBox></Grid></StackPanel>";
 }
 
+std::string sort_xaml();
+bool menu_button();   // below: Menu reaches our page
+std::string search_xaml();   // below: the community tabs' search menu
+std::string act_xaml();      // below: a prefab's menu
 void write_page() {
     read_items();
     std::string res = kResources + tile_items() + kResourcesTiles;
@@ -1022,14 +1051,16 @@ void write_page() {
     std::string content = "<Grid>" + hub_view();
     content += showcase_view(kViewMyEvents, g_events,
                              events_title(), "Icons/PauseMenu/RoadTripProgress",
-                             // L10N(max=250): MY EVENTS with no events yet, in the middle of the page; CREATE ROUTE is the hub's tile, Blueprint Builder EventLab's editor
-                             FH2_TR(g_api, g_mod, "hub.myevents.empty",
-                                    "Your events show here. Drive a route of your own with CREATE ROUTE, or build in the Blueprint Builder (F9, or LB + RB + "
-                                    "D-pad up) and save it as you leave."),
+                             // L10N(max=250): MY EVENTS with no events yet, in the middle of the page; CREATE EVENT is the hub's tile, Blueprint Builder EventLab's editor, EDIT BLUEPRINT a row of the event's page
+                             FH2_TR(g_api, g_mod, "hub.myevents.empty3",
+                                    "Your events show here. Make one with CREATE EVENT: drive its route, then put its objects in with the Blueprint Builder "
+                                    "(EDIT BLUEPRINT on the event's page)."),
                              &res);
     content += find_view(&res);
     content += community_view(&res);
     content += comm_events_view(&res);
+    content += search_xaml();
+    content += act_xaml();
     content += "</Grid>";
     // The help bar: the game's own (A_HUDOptions' DefaultHelpPanel, the bar every options page has), (A) Select and
     // (B) Back, and on MY EVENTS (X) Delete too: two of them, one shown at a time by the view (slot 1). The platform's
@@ -1055,7 +1086,9 @@ void write_page() {
                                      "\" local:ControllerButtonPanel.XDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.report", "Report")) +
                                      // L10N(max=24): the community events tabs' help bar: Y adds the chosen event to FAVORITES or takes it out
                                      "\" local:ControllerButtonPanel.YDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.favorite", "Favorite")) +
-                                     "\" local:ControllerButtonPanel.BackDescription=\"{local:Loc HelpButtons.IDS_Search}\"",
+                                     "\" local:ControllerButtonPanel.BackDescription=\"{local:Loc HelpButtons.IDS_Search}\"" +
+                                     // L10N(max=20): the community events tabs' help bar: the Menu button picks the list's order
+                                     (menu_button() ? " local:ControllerButtonPanel.StartDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.sort", "Sort")) + "\"" : std::string()),
                                  when(kViewCommEvents, "FH2Mod_ShowIf"), false) +
                              bar("",
                                  // L10N(max=20): COMMUNITY's help bar: A downloads the chosen event or prefab
@@ -1079,7 +1112,11 @@ void write_page() {
                                          " local:ControllerButtonPanel.BackDescription=\"{local:Loc HelpButtons.IDS_Search}\"",
                                  when(kViewFind, "FH2Mod_ShowIf"),
                                  !g_prefabs.empty());
-    if (!g_api->set_page_xaml(g_mod, kPage, res.c_str(), content.c_str(), help.c_str())) logf("hub: the platform refused the hub's XAML (see above)");
+    const std::string search_open_is = "{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchOpen) + "_Is_0, Converter={StaticResource ";
+    const std::string all_help = "<Grid Visibility=\"" + search_open_is + "FH2Mod_ShowIf}}\">" + help + "</Grid>" +
+                                 bar("", "", search_open_is + "FH2Mod_HideIf}}");
+    tracef("hub: the page's XAML: %zu bytes of resources, %zu of content, %zu of help", res.size(), content.size(), all_help.size());
+    if (!g_api->set_page_xaml(g_mod, kPage, res.c_str(), content.c_str(), all_help.c_str())) logf("hub: the platform refused the hub's XAML (see above)");
 }
 
 // ---- what the buttons do ------------------------------------------------------------------------------------
@@ -1094,8 +1131,8 @@ const char* screens_off() {
 }
 // message box titles
 const char* create_route_title() {
-    // L10N(max=28): a message box's title, after the hub's CREATE ROUTE tile
-    return FH2_TR(g_api, g_mod, "hub.box.createroute.title", "CREATE ROUTE");
+    // L10N(max=28): a message box's title, after the hub's CREATE EVENT tile
+    return FH2_TR(g_api, g_mod, "hub.box.createevent.title", "CREATE EVENT");
 }
 const char* my_events_title() {
     // L10N(max=28): a message box's title, over an event chosen in MY EVENTS
@@ -1122,6 +1159,8 @@ const char* edit_off() {
                   "screens didn't load this session.");
 }
 
+// The Menu button reaches a page of our own (FH2_BUTTON_MENU, the platform EventLab ships with): EVENTS' Sort.
+bool menu_button() { return true; }
 // close_menus is API 12: an older platform's FH2ModApi ends before it.
 bool can_close_menus() {
     return g_api->api_version >= 12 && g_api->size >= offsetof(FH2ModApi, close_menus) + sizeof g_api->close_menus && g_api->close_menus;
@@ -1146,7 +1185,9 @@ void refocus_box_tile() {
         g_api->set_page_slot(g_mod, kPage, list_slot(view), item);
         g_api->set_page_slot(g_mod, kPage, kSlotShown, item);
         Sleep(200);
-        g_api->focus_page_element(g_mod, kPage, element.c_str());
+        // (not if the search or sort dialog was opened meanwhile: the focus is its, and taking it back left the dialog
+        // up with the focus on the tile behind)
+        if (g_api->get_page_slot(g_mod, kPage, kSlotSearchOpen) == 0) g_api->focus_page_element(g_mod, kPage, element.c_str());
         return 0;
     }, nullptr, 0, nullptr);
 }
@@ -1167,19 +1208,8 @@ void message(const char* title_text, const std::string& text) {
     g_api->show_message_box(g_mod, &box);
 }
 
-void new_layout_chosen(void*, const char*, uint32_t choice) {
-    if (choice != 0) return;
-    std::vector<Prop> gone;
-    {
-        std::scoped_lock lk{g_layout_mu};
-        gone.swap(g_layout);
-        g_layout_name = "untitled";
-    }
-    world_retire(std::move(gone));
-    logf("hub: a new, empty layout");
-}
-
-void open_view(const char* key, int view) {
+void open_view(const char* key, int view, bool tab = false) {
+    g_api->set_page_slot(g_mod, key, kSlotTabSwitch, tab ? 1 : 0);   // (first: the view's slide in looks at it)
     g_api->set_page_slot(g_mod, key, kSlotView, view);
     g_api->set_page_slot(g_mod, key, list_slot(view), 0);
     g_api->set_page_slot(g_mod, key, kSlotShown, 0);
@@ -1443,22 +1473,25 @@ void search_note(void*, void*, char* out, size_t size) {
     std::scoped_lock lk{g_search_mu};
     std::snprintf(out, size, "%s", g_search_note.c_str());
 }
-void show_search(const std::string& want);
-void search_typed(void*, bool typed, const char* text) {
-    if (!typed) return;   // Esc: the search stays as it was
-    Sleep(300);           // Azimuth's box gone
-    show_search(lower(text ? text : ""));
+// MY PREFABS' search: the search menu's fields (g_search: part of a name, of a creator's gamertag, a share code), the
+// prefabs that have all those that aren't empty shown, the others' tiles hidden (slot kSlotFirstFound + i); nothing
+// found says so in the info panel and leaves them as they were. Deleted ones stay hidden.
+std::vector<int> g_prefabs_gone;   // this visit's deleted prefabs
+std::string digits(const std::string& s) {
+    std::string d;
+    for (char c : s)
+        if (c >= '0' && c <= '9') d += c;
+    return d;
 }
-int press_search(const char*) {
-    // L10N(max=28): the on-screen keyboard's title, searching the PREFABS grid
-    keyboard_open(FH2_TR(g_api, g_mod, "hub.keyboard.search.title", "SEARCH PREFABS"),
-                  // L10N(max=90): the line under the keyboard's title, searching the PREFABS grid
-                  FH2_TR(g_api, g_mod, "hub.keyboard.search.description", "Enter text to search for in prefab names and creators (nothing shows them all)."),
-                  "", search_typed);
-    return FH2_PAGE_HANDLED_SELECT;
+bool prefab_found(size_t i, const std::vector<std::string>& names) {
+    if (std::find(g_prefabs_gone.begin(), g_prefabs_gone.end(), static_cast<int>(i)) != g_prefabs_gone.end()) return false;
+    const std::string name = lower(g_search[0]), creator = lower(g_search[1]), code = digits(g_search[2]);
+    if (!name.empty() && (i >= names.size() || lower(names[i]).find(name) == std::string::npos)) return false;
+    if (!creator.empty() && lower(g_prefabs[i].creator).find(creator) == std::string::npos) return false;
+    if (!code.empty() && (g_prefabs[i].code.empty() || digits(g_prefabs[i].code).find(code) == std::string::npos)) return false;
+    return true;
 }
-void show_search(const std::string& want) {
-    const char* key = kPage;
+void show_search(const char* key) {
     std::vector<std::string> names;
     {
         std::scoped_lock lk{g_names_mu};
@@ -1466,28 +1499,56 @@ void show_search(const std::string& want) {
     }
     int first = -1, found = 0;
     for (size_t i = 0; i < g_prefabs.size(); ++i) {
-        const bool hit = want.empty() || (i < names.size() && lower(names[i]).find(want) != std::string::npos) ||
-                         lower(g_prefabs[i].creator).find(want) != std::string::npos;
+        const bool hit = prefab_found(i, names);
         if (hit && first < 0) first = static_cast<int>(i);
         found += hit;
     }
-    logf("hub: prefab search \"%s\": %d of %zu", want.c_str(), found, g_prefabs.size());
+    const bool any = !g_search[0].empty() || !g_search[1].empty() || !g_search[2].empty();
+    tracef("hub: prefab search \"%s\" \"%s\" \"%s\": %d of %zu", g_search[0].c_str(), g_search[1].c_str(), g_search[2].c_str(), found, g_prefabs.size());
     {
         std::scoped_lock lk{g_search_mu};
-        g_search_note = found ? std::string()
-                              // L10N(max=120): in the PREFABS info panel when a search finds nothing; {text} is what the player typed (in lower case)
-                              : fh2_fill(FH2_TR(g_api, g_mod, "hub.find.nothingfound", "No prefab's name or creator has \"{text}\" in it."), {{"text", want}});
+        g_search_note = found || !any ? std::string()
+                                      // L10N(max=120): in the PREFABS info panel when a search (name, creator, share code) finds nothing
+                                      : std::string(FH2_TR(g_api, g_mod, "hub.find.nothingfound2", "No prefab has all of what you searched for."));
     }
     if (g_texts) g_api->page_text_changed(g_mod, "EventLab_Search", nullptr);
     if (!found) return;
-    for (size_t i = 0; i < g_prefabs.size(); ++i) {
-        const bool hit = want.empty() || (i < names.size() && lower(names[i]).find(want) != std::string::npos) ||
-                         lower(g_prefabs[i].creator).find(want) != std::string::npos;
-        g_api->set_page_slot(g_mod, key, kSlotFirstFound + static_cast<int>(i), hit ? 0 : 1);
-    }
+    for (size_t i = 0; i < g_prefabs.size(); ++i) g_api->set_page_slot(g_mod, key, kSlotFirstFound + static_cast<int>(i), prefab_found(i, names) ? 0 : 1);
     g_api->set_page_slot(g_mod, key, kSlotShown, first);
     g_api->set_page_slot(g_mod, key, list_slot(kViewFind), first);
     g_api->focus_page_element(g_mod, key, ("V" + std::to_string(kViewFind) + "_" + std::to_string(first)).c_str());
+}
+
+// ---- a prefab's menu (A on one in MY PREFABS): RENAME, SHARE, DELETE ----
+// Over the page, as the search menu (kSlotSearchOpen 3), its row in slot kSlotActRow; the page's own buttons do what
+// it chose, so their boxes (SHARE's and DELETE's YES / NO, RENAME's keyboard) come from on_button.
+constexpr int kSlotActRow = 2;
+std::string g_act_name;   // the prefab it's for (page text EventLab_Act)
+int g_act_item = -1;
+void act_title(void*, void*, char* out, size_t size) {
+    std::scoped_lock lk{g_search_mu};
+    std::snprintf(out, size, "%s", upper(g_act_name).c_str());
+}
+const char* act_label(int r) {
+    if (r == 1) return FH2_TR(g_api, g_mod, "community.prompt.share", "Share");
+    // L10N(max=20): a choice in a prefab's menu (A on one in MY PREFABS): delete its file
+    if (r == 2) return FH2_TR(g_api, g_mod, "hub.prefab.delete", "Delete");
+    return FH2_TR(g_api, g_mod, "hub.prompt.rename", "Rename");
+}
+std::string act_xaml() {
+    std::string rows;
+    for (int k = 0; k < 3; ++k)
+        rows += "<ListBoxItem Style=\"{StaticResource A_Style_ListBoxItem_TextMenu_Default}\"><Button x:Name=\"Act_" + std::to_string(k) +
+                "\" FocusVisualStyle=\"{x:Null}\"><Button.Template><ControlTemplate TargetType=\"{x:Type Button}\"><ContentPresenter/></ControlTemplate></Button.Template>"
+                "<local:FZTextBlock Width=\"500\" Text=\"" + xml(upper(act_label(k))) + "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Left\"/></Button></ListBoxItem>";
+    return "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchOpen) + "_Is_3, Converter={StaticResource FH2Mod_ShowIf}}\">"
+           "<Grid Margin=\"-600,-400,-600,-400\"><local:FZMaterialGlassCapture/><local:FZMaterial Color=\"{StaticResource A_Color_ClearGlass}\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}\"/></Grid>"
+           "<StackPanel HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Width=\"540\">"
+           "<local:FZTextBlock Text=\"" + (g_texts ? std::string("{Binding FH2Mod_Text_EventLab_Act}") : xml(upper(FH2_TR(g_api, g_mod, "hub.prefabs.title", "PREFABS")))) +
+           "\" Style=\"{StaticResource A_Style_FZTextBlock_Heading_Large_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" Margin=\"10,0,0,6\""
+           " TextTrimming=\"CharacterEllipsis\"/>"
+           "<local:CommonListBox Style=\"{StaticResource A_Style_ListBox_TextMenu}\" SelectedIndex=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotActRow) +
+           ", Mode=TwoWay}\" KeyboardNavigation.DirectionalNavigation=\"Contained\">" + rows + "</local:CommonListBox></StackPanel></Grid>";
 }
 
 // The community tabs' buttons (on_button)
@@ -1513,13 +1574,114 @@ void comm_ask(const char* box_key, const std::string& text, void (*yes)(int), in
     };
     g_api->show_message_box(g_mod, &box);
 }
+// a field typed (the keyboard's, on a thread of its own): shown in its row
+int g_search_field = 0;
 void comm_search_typed(void*, bool typed, const char* text) {
     if (!typed) return;
-    Sleep(300);   // Azimuth's box gone
-    g_comm_query = text ? text : "";
-    if (g_comm_view == kViewCommEvents) g_ev_tab = 0;   // (the server's list: FAVORITES and HISTORY aren't searched)
-    g_api->set_page_slot(g_mod, kPage, kSlotEvTab, g_ev_tab);
-    comm_load();
+    std::string t = text ? text : "";
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    while (!t.empty() && t.front() == ' ') t.erase(0, 1);
+    g_search[g_search_field] = t;
+    if (g_texts) g_api->page_text_changed(g_mod, ("EventLab_Srch" + std::to_string(g_search_field)).c_str(), nullptr);
+}
+const char* sort_name(int k) {
+    if (k == 1)
+        // L10N(max=24): the community list's order: most popular first
+        return FH2_TR(g_api, g_mod, "community.sort.popularity", "POPULARITY");
+    if (k == 2)
+        // L10N(max=24): the community list's order: most downloaded first
+        return FH2_TR(g_api, g_mod, "community.sort.downloads", "DOWNLOADS");
+    // L10N(max=24): the community list's order: newest first (the default)
+    return FH2_TR(g_api, g_mod, "community.sort.latest", "LATEST");
+}
+void search_value(void* user, void*, char* out, size_t size) {   // a row's value: what's typed, or what to type
+    const int f = static_cast<int>(reinterpret_cast<intptr_t>(user));
+    if (f == 3) {   // SORT BY: the order
+        std::snprintf(out, size, "%s", sort_name(g_sort));
+        return;
+    }
+    const char* none = f == 0 ? FH2_TR(g_api, g_mod, "community.search.entertext", "Enter text")   // L10N(max=20): an empty search field: type a name here
+                       : f == 1 ? FH2_TR(g_api, g_mod, "community.search.entergamertag", "Enter Gamertag")   // L10N(max=20): an empty search field: type a gamertag here
+                                : FH2_TR(g_api, g_mod, "community.search.entercode", "Enter Code");   // L10N(max=20): an empty search field: type a share code here
+    std::snprintf(out, size, "%s", g_search[f].empty() ? none : (f == 2 ? community_code_text(g_search[f]).empty() ? g_search[f] : community_code_text(g_search[f]) : g_search[f]).c_str());
+}
+// A dialog's first row focused once the dialog shows: it's shown by a slot the page applies at its next update, and a
+// focus asked for before that sometimes found the row still collapsed and stayed on the tile behind. So it's asked
+// for now and again from a thread a moment later (applied at the game's next tick), while that dialog's still open.
+void focus_dialog(const char* key, const std::string& name, int open_as) {
+    g_api->focus_page_element(g_mod, key, name.c_str());
+    std::thread([k = std::string(key), name, open_as] {
+        for (int t = 0; t < 2; ++t) {
+            Sleep(t == 0 ? 80 : 200);
+            if (g_api->get_page_slot(g_mod, k.c_str(), kSlotSearchOpen) != open_as) return;
+            g_api->focus_page_element(g_mod, k.c_str(), name.c_str());
+        }
+    }).detach();
+}
+void search_open(const char* key, bool open) {
+    g_api->set_page_slot(g_mod, key, kSlotSearchOpen, open ? 1 : 0);
+    if (g_texts) g_api->page_text_changed(g_mod, "EventLab_Srch3", nullptr);
+    if (open) {
+        g_api->set_page_slot(g_mod, key, kSlotSearchRow, 0);
+        focus_dialog(key, "Srch_0", 1);
+    } else {   // closed from a press (on_button): the tile it was over, focused at once (no delay a quick reopen could race)
+        const int view = g_api->get_page_slot(g_mod, key, kSlotView);
+        const int item = g_api->get_page_slot(g_mod, key, kSlotShown);
+        if (view > kViewHub && item >= 0) g_api->focus_page_element(g_mod, key, ("V" + std::to_string(view) + "_" + std::to_string(item)).c_str());
+    }
+}
+// SORT SELECTION (as the game's car list's): over the search menu, its own list
+std::string sort_xaml() {
+    std::string rows;
+    for (int k = 0; k < 3; ++k)
+        rows += "<ListBoxItem Style=\"{StaticResource A_Style_ListBoxItem_TextMenu_Default}\"><Button x:Name=\"Sort_" + std::to_string(k) +
+                "\" FocusVisualStyle=\"{x:Null}\"><Button.Template><ControlTemplate TargetType=\"{x:Type Button}\"><ContentPresenter/></ControlTemplate></Button.Template>"
+                "<local:FZTextBlock Width=\"500\" Text=\"" + xml(sort_name(k)) + "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Left\"/></Button></ListBoxItem>";
+    // (the search menu's rows stay under it, behind a second blur)
+    return "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchOpen) + "_Is_2, Converter={StaticResource FH2Mod_ShowIf}}\">"
+           "<Grid Margin=\"-600,-400,-600,-400\"><local:FZMaterialGlassCapture/><local:FZMaterial Color=\"{StaticResource A_Color_ClearGlass}\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}\"/></Grid>"
+           "<StackPanel HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Width=\"540\">"
+           // L10N(max=28): the title of the list picking the community list's order
+           "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.sort.title", "SORT SELECTION")) +
+           "\" Style=\"{StaticResource A_Style_FZTextBlock_Heading_Large_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" Margin=\"10,0,0,6\"/>"
+           "<local:CommonListBox Style=\"{StaticResource A_Style_ListBox_TextMenu}\" SelectedIndex=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSortRow) +
+           ", Mode=TwoWay}\" KeyboardNavigation.DirectionalNavigation=\"Contained\">" + rows + "</local:CommonListBox></StackPanel></Grid>";
+}
+// the menu's XAML: over the page, the page dimmed behind it
+std::string search_xaml() {
+    auto row = [](int i, const std::string& label, const std::string& value, bool by_view = false) {
+        // (the name row: PREFAB NAME on the prefabs' tabs, EVENT NAME on the events tabs)
+        const std::string lbl = by_view ? "<local:FZTextBlock Grid.Column=\"0\" Text=\"" + xml(FH2_TR(g_api, g_mod, "community.search.prefabname", "PREFAB NAME")) +
+                                              "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Left\" Visibility=\"{Binding FH2Mod_Slot_1_Is_" +
+                                              std::to_string(kViewCommEvents) + ", Converter={StaticResource FH2Mod_HideIf}}\"/><local:FZTextBlock Grid.Column=\"0\" Text=\"" +
+                                              xml(FH2_TR(g_api, g_mod, "community.search.eventname", "EVENT NAME")) +
+                                              "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Left\" Visibility=\"" + shown(kViewCommEvents) + "\"/>"
+                                        : "<local:FZTextBlock Grid.Column=\"0\" Text=\"" + xml(label) + "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Left\"/>";
+        // a Button in the row (the platform moves the focus to Buttons): focused, it selects its row (orange)
+        return "<ListBoxItem Style=\"{StaticResource A_Style_ListBoxItem_TextMenu_Default}\"><Button x:Name=\"Srch_" + std::to_string(i) +
+               "\" FocusVisualStyle=\"{x:Null}\"><Button.Template><ControlTemplate TargetType=\"{x:Type Button}\"><ContentPresenter/></ControlTemplate></Button.Template><Grid Width=\"760\">"
+               "<Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>" + lbl +
+               (value.empty() ? std::string() : "<local:FZTextBlock Grid.Column=\"1\" Text=\"" + value + "\" Style=\"{StaticResource A_Style_SliderControlText}\" HorizontalAlignment=\"Center\"/>") +
+               "</Grid></Button></ListBoxItem>";
+    };
+    const std::string name_label = g_comm_view == kViewCommunity
+                                       // L10N(max=24): the search menu's row on COMMUNITY PREFABS: the prefab's name
+                                       ? FH2_TR(g_api, g_mod, "community.search.prefabname", "PREFAB NAME")
+                                       // L10N(max=24): the search menu's row on COMMUNITY EVENTS: the event's name
+                                       : FH2_TR(g_api, g_mod, "community.search.eventname", "EVENT NAME");
+    return "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchOpen) + "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\">"
+           "<Grid Margin=\"-600,-400,-600,-400\"><local:FZMaterialGlassCapture/><local:FZMaterial Color=\"{StaticResource A_Color_ClearGlass}\" Preset=\"{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}\"/></Grid><StackPanel HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Width=\"790\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchOpen) + "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\">"
+           "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.search.title", "SEARCH")) +
+           "\" Style=\"{StaticResource A_Style_FZTextBlock_Heading_Large_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" Margin=\"10,0,0,6\"/>"
+           "<local:CommonListBox Style=\"{StaticResource A_Style_ListBox_TextMenu}\" SelectedIndex=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotSearchRow) +
+           ", Mode=TwoWay}\" KeyboardNavigation.DirectionalNavigation=\"Contained\">" +
+           row(0, name_label, "{Binding FH2Mod_Text_EventLab_Srch0}", true) +
+           // L10N(max=24): the search menu's row: the creator's gamertag
+           row(1, FH2_TR(g_api, g_mod, "community.search.creator", "CREATOR"), "{Binding FH2Mod_Text_EventLab_Srch1}") +
+           // L10N(max=24): the search menu's row: a share code (9 digits)
+           row(2, FH2_TR(g_api, g_mod, "community.search.sharecode", "SHARE CODE"), "{Binding FH2Mod_Text_EventLab_Srch2}") +
+           // L10N(max=24): the search menu's last row: run the search
+           row(3, FH2_TR(g_api, g_mod, "community.search.run", "SEARCH"), "") + "</local:CommonListBox></StackPanel></Grid>" + sort_xaml();
 }
 void comm_open(const char* key, int view);
 // the events page's tab t (0 COMMUNITY EVENTS, 1 MY EVENTS, 2 FAVORITES, 3 HISTORY)
@@ -1527,11 +1689,11 @@ void events_tab(const char* key, int t) {
     t = (t + kEvTabs) % kEvTabs;
     if (t == 1) {
         g_comm_view = 0;
-        open_view(key, kViewMyEvents);
+        open_view(key, kViewMyEvents, true);
         return;
     }
     g_ev_tab = t;
-    open_view(key, kViewCommEvents);
+    open_view(key, kViewCommEvents, true);
     comm_open(key, kViewCommEvents);
 }
 // ENTER EVENT on a community event: fetched as the box shows (community_fetch), raced as it's chosen, as MY EVENTS'
@@ -1588,55 +1750,76 @@ void enter_chosen(uint32_t choice) {
     }
     if (can_close_menus()) g_api->close_menus(g_mod);
 }
+// The search menu's buttons (the community tabs' and MY PREFABS')
+int search_button(const char* key, int view, int button) {
+    {
+        if (button == FH2_BUTTON_B) {
+            search_open(key, false);
+            return FH2_PAGE_HANDLED_SELECT;
+        }
+        if (button != FH2_BUTTON_A) return FH2_PAGE_HANDLED;
+        const int r = g_api->get_page_slot(g_mod, key, kSlotSearchRow);
+        if (r == 3) {   // SEARCH: on the server's list (FAVORITES and HISTORY aren't searched), or MY PREFABS' files
+            search_open(key, false);
+            if (view == kViewFind) {
+                show_search(key);
+                return FH2_PAGE_HANDLED_SELECT;
+            }
+            if (g_comm_view == kViewCommEvents) g_ev_tab = 0;
+            g_api->set_page_slot(g_mod, key, kSlotEvTab, g_ev_tab);
+            comm_load();
+            return FH2_PAGE_HANDLED_SELECT;
+        }
+        if (r < 0 || r > 2) return FH2_PAGE_HANDLED;
+        g_search_field = r;
+        const char* titles[3] = {view != kViewCommEvents ? FH2_TR(g_api, g_mod, "community.search.prefabname", "PREFAB NAME")
+                                                               : FH2_TR(g_api, g_mod, "community.search.eventname", "EVENT NAME"),
+                                 FH2_TR(g_api, g_mod, "community.search.creator", "CREATOR"), FH2_TR(g_api, g_mod, "community.search.sharecode", "SHARE CODE")};
+        const char* lines[3] = {
+            // L10N(max=90): under the keyboard's title, the search menu's name row
+            FH2_TR(g_api, g_mod, "community.keyboard.name", "Enter part of a name (nothing for any)."),
+            // L10N(max=90): under the keyboard's title, the search menu's creator row
+            FH2_TR(g_api, g_mod, "community.keyboard.gamertag", "Enter part of a gamertag (nothing for any)."),
+            // L10N(max=90): under the keyboard's title, the search menu's share code row
+            FH2_TR(g_api, g_mod, "community.keyboard.code", "Enter the 9-digit share code (nothing for any).")};
+        keyboard_open(titles[r], lines[r], g_search[r], comm_search_typed);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    return FH2_PAGE_HANDLED;
+}
 int comm_button(const char* key, int view, int button) {
+    if (g_api->get_page_slot(g_mod, key, kSlotSearchOpen) == 2) {   // SORT SELECTION: A takes the order and searches at once
+        if (button == FH2_BUTTON_B) {
+            search_open(key, false);
+            return FH2_PAGE_HANDLED_SELECT;
+        }
+        if (button != FH2_BUTTON_A) return FH2_PAGE_HANDLED;
+        g_sort = std::clamp(g_api->get_page_slot(g_mod, key, kSlotSortRow), 0, 2);
+        search_open(key, false);
+        if (g_comm_view == kViewCommEvents) g_ev_tab = 0;
+        g_api->set_page_slot(g_mod, key, kSlotEvTab, g_ev_tab);
+        comm_load();
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    if (g_api->get_page_slot(g_mod, key, kSlotSearchOpen) == 1) return search_button(key, view, button);
+
+
     if (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB) {
         if (view == kViewCommunity) {   // COMMUNITY PREFABS <-> MY PREFABS
             g_comm_view = 0;
-            open_view(key, kViewFind);
+            open_view(key, kViewFind, true);
+            show_search(key);   // (the search there, as it is now)
         } else events_tab(key, g_ev_tab + (button == FH2_BUTTON_RB ? 1 : -1));
         return FH2_PAGE_HANDLED_SELECT;
     }
-    if (button == FH2_BUTTON_VIEW) {   // SEARCH: by name, by gamertag or by share code, then the keyboard
-        static const char* by[3];
-        // L10N(max=28): a choice in the community search box: search the titles
-        by[0] = FH2_TR(g_api, g_mod, "community.search.byname", "Name");
-        // L10N(max=28): a choice in the community search box: search the creators' gamertags
-        by[1] = FH2_TR(g_api, g_mod, "community.search.bygamertag", "Gamertag");
-        // L10N(max=28): a choice in the community search box: find one by its share code
-        by[2] = FH2_TR(g_api, g_mod, "community.search.bycode", "Share Code");
-        FH2MessageBox box{};
-        box.size         = sizeof box;
-        box.key          = "CommSearch";
-        // L10N(max=28): the title of the community search box
-        box.title        = FH2_TR(g_api, g_mod, "community.search.title", "SEARCH");
-        // L10N(max=120): the community search box's message; the choices are under it
-        box.message      = FH2_TR(g_api, g_mod, "community.search.message2", "Search by:");
-        box.choices      = by;
-        box.choice_count = 3;
-        box.on_choose    = +[](void*, const char*, uint32_t choice) {
-            if (choice > 2) return refocus_box_tile();
-            static const char* const kBy[3] = {"name", "creator", "code"};
-            const std::string was = g_comm_by;
-            g_comm_by = kBy[choice];
-            // the keyboard after the box has gone (Azimuth's own box: one at a time)
-            std::thread([keep = was == g_comm_by] {
-                Sleep(300);
-                const char* title = g_comm_by == "name"      ? FH2_TR(g_api, g_mod, "community.search.name", "Search by name")
-                                    : g_comm_by == "creator" ? FH2_TR(g_api, g_mod, "community.search.gamertag", "Search by gamertag")
-                                                             : FH2_TR(g_api, g_mod, "community.search.code", "Search by Share Code");
-                const char* line =
-                    g_comm_by == "name"
-                        // L10N(max=90): under the keyboard's title, searching by name
-                        ? FH2_TR(g_api, g_mod, "community.keyboard.name", "Enter part of a name (nothing shows them all).")
-                    : g_comm_by == "creator"
-                        // L10N(max=90): under the keyboard's title, searching by gamertag
-                        ? FH2_TR(g_api, g_mod, "community.keyboard.gamertag", "Enter part of a gamertag (nothing shows them all).")
-                        // L10N(max=90): under the keyboard's title, searching by share code
-                        : FH2_TR(g_api, g_mod, "community.keyboard.code", "Enter the 9-digit share code (nothing shows them all).");
-                keyboard_open(title, line, keep ? g_comm_query : std::string(), comm_search_typed);
-            }).detach();
-        };
-        g_api->show_message_box(g_mod, &box);
+    if (button == FH2_BUTTON_MENU && view == kViewCommEvents) {   // Sort: SORT SELECTION, on the order there is
+        g_api->set_page_slot(g_mod, key, kSlotSearchOpen, 2);
+        g_api->set_page_slot(g_mod, key, kSlotSortRow, g_sort);
+        focus_dialog(key, "Sort_" + std::to_string(g_sort), 2);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    if (button == FH2_BUTTON_VIEW) {   // SEARCH: the search menu
+        search_open(key, true);
         return FH2_PAGE_HANDLED_SELECT;
     }
     if (const std::string why = community_unavailable(); !why.empty() && (button == FH2_BUTTON_A || button == FH2_BUTTON_X || button == FH2_BUTTON_Y)) {
@@ -1753,29 +1936,9 @@ void comm_open(const char* key, int view) {
     comm_load();
 }
 
-int on_button(void*, const char* key, int button) {
-    sync_names();
-    // X and Y do nothing here. Not handled, they'd go on to the game's HUD options page the hub is built on, where Y
-    // restores its defaults: a click, and "unsaved changes" when leaving (the player saw it).
-    const int view = g_api->get_page_slot(g_mod, key, kSlotView);
-    g_box_view = view, g_box_item = g_api->get_page_slot(g_mod, key, kSlotShown);   // the tile a box from this press is over
-    if (g_focus_next >= 0) {   // after a delete: the focus where the selection went
-        if (view == kViewMyEvents) g_api->focus_page_element(g_mod, key, ("V" + std::to_string(kViewMyEvents) + "_" + std::to_string(g_focus_next)).c_str());
-        g_focus_next = -1;
-    }
-    if ((view == kViewCommunity || view == kViewCommEvents) && button != FH2_BUTTON_B) return comm_button(key, view, button);
-    if (view == kViewMyEvents && (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB)) {   // the events page's next tab
-        events_tab(key, button == FH2_BUTTON_RB ? 2 : 0);
-        return FH2_PAGE_HANDLED_SELECT;
-    }
-    if (view == kViewFind && (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB)) {   // COMMUNITY PREFABS
-        open_view(key, kViewCommunity);
-        comm_open(key, kViewCommunity);
-        return FH2_PAGE_HANDLED_SELECT;
-    }
-    if (button == FH2_BUTTON_X && view == kViewMyEvents) return ask_delete(key);
-    if (button == FH2_BUTTON_X && view == kViewFind) {   // SHARE: the prefab on the community server (community.cpp)
-        const int i = g_api->get_page_slot(g_mod, key, kSlotShown);
+// SHARE: a prefab on the community server (community.cpp), after its YES
+int share_prefab(int i) {
+    {
         if (i < 0 || static_cast<size_t>(i) >= g_prefabs.size()) return FH2_PAGE_HANDLED;
         if (const std::string why = community_can_share(); !why.empty()) {
             message(FH2_TR(g_api, g_mod, "community.title", "COMMUNITY"), why);
@@ -1791,21 +1954,141 @@ int on_button(void*, const char* key, int button) {
                  i);
         return FH2_PAGE_HANDLED_SELECT;
     }
-    if (button == FH2_BUTTON_VIEW && view == kViewFind) return press_search(key);
+}
+// a prefab's menu: opened over its tile, its first row focused
+void act_open(const char* key, int i) {
+    {
+        std::scoped_lock lk{g_search_mu};
+        g_act_name = g_prefabs[static_cast<size_t>(i)].name;
+    }
+    g_act_item = i;
+    if (g_texts) g_api->page_text_changed(g_mod, "EventLab_Act", nullptr);
+    g_api->set_page_slot(g_mod, key, kSlotSearchOpen, 3);
+    g_api->set_page_slot(g_mod, key, kSlotActRow, 0);
+    focus_dialog(key, "Act_0", 3);
+}
+// DELETE: asked (YES / NO), then its file and picture go, and its tile with them
+int g_delete_prefab = -1;
+int ask_delete_prefab(int i) {
+    if (i < 0 || static_cast<size_t>(i) >= g_prefabs.size()) return FH2_PAGE_HANDLED;
+    g_delete_prefab = i;
+    static std::string text;
+    // L10N(max=200): the box asking to delete a prefab; {name} is its file's name
+    text = fh2_fill(FH2_TR(g_api, g_mod, "hub.box.deleteprefab.message", "Are you sure you want to delete {name}? Its file and picture are deleted for good."),
+                    {{"name", g_prefabs[static_cast<size_t>(i)].name}});
+    static const char* choices[2];
+    choices[0] = FH2_TR(g_api, g_mod, "hub.box.delete.yes", "YES");
+    choices[1] = FH2_TR(g_api, g_mod, "hub.box.delete.no", "NO");
+    FH2MessageBox box{};
+    box.size         = sizeof box;
+    box.key          = "DeletePrefab";
+    // L10N(max=28): the title of the box asking to delete a prefab
+    box.title        = FH2_TR(g_api, g_mod, "hub.box.deleteprefab.title", "DELETE PREFAB");
+    box.message      = text.c_str();
+    box.choices      = choices;
+    box.choice_count = 2;
+    box.on_choose    = +[](void*, const char*, uint32_t choice) {
+        const int i     = g_delete_prefab;
+        g_delete_prefab = -1;
+        if (choice != 0 || i < 0 || static_cast<size_t>(i) >= g_prefabs.size()) return refocus_box_tile();
+        const std::string name = g_prefabs[static_cast<size_t>(i)].name;
+        const std::string base = prefabs_dir() + "\\" + name;
+        const bool gone        = std::remove((base + ".json").c_str()) == 0;
+        std::remove((base + ".swatchbin").c_str());   // its picture
+        logf("hub: prefab %s %s", name.c_str(), gone ? "deleted" : "couldn't be deleted");
+        if (!gone) {
+            {
+                std::scoped_lock lk{g_search_mu};
+                // L10N(max=120): in the PREFABS info panel when a prefab's file couldn't be deleted; {name} is its name
+                g_search_note = fh2_fill(FH2_TR(g_api, g_mod, "hub.find.deletefailed", "Couldn't delete {name}: its file is read-only or in use."), {{"name", name}});
+            }
+            if (g_texts) g_api->page_text_changed(g_mod, "EventLab_Search", nullptr);
+            return refocus_box_tile();
+        }
+        g_prefabs_gone.push_back(i);
+        g_api->set_page_slot(g_mod, kPage, kSlotFirstFound + i, 1);
+        // the next one shown along (or the one before) chosen and focused
+        std::vector<std::string> names;
+        {
+            std::scoped_lock lk{g_names_mu};
+            names = g_names[kViewFind];
+        }
+        int next = -1;
+        const int n = static_cast<int>(g_prefabs.size());
+        for (int k = i + 1; k < n && next < 0; ++k)
+            if (prefab_found(static_cast<size_t>(k), names)) next = k;
+        for (int k = i - 1; k >= 0 && next < 0; --k)
+            if (prefab_found(static_cast<size_t>(k), names)) next = k;
+        if (next < 0) {   // the last one the search found: the search goes, the others show
+            for (std::string& f : g_search) f.clear();
+            return show_search(kPage);
+        }
+        g_api->set_page_slot(g_mod, kPage, kSlotShown, next);
+        g_api->set_page_slot(g_mod, kPage, list_slot(kViewFind), next);
+        g_api->focus_page_element(g_mod, kPage, ("V" + std::to_string(kViewFind) + "_" + std::to_string(next)).c_str());
+    };
+    g_api->show_message_box(g_mod, &box);
+    return FH2_PAGE_HANDLED_SELECT;
+}
+// its buttons: A does the row's (its box or keyboard from here, a page's button), B closes it
+int act_button(const char* key, int button) {
+    if (button == FH2_BUTTON_B) {
+        search_open(key, false);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    if (button != FH2_BUTTON_A) return FH2_PAGE_HANDLED;
+    const int r = g_api->get_page_slot(g_mod, key, kSlotActRow), i = g_act_item;
+    search_open(key, false);
+    if (i < 0 || static_cast<size_t>(i) >= g_prefabs.size()) return FH2_PAGE_HANDLED_SELECT;
+    g_api->set_page_slot(g_mod, key, kSlotShown, i);
+    if (r == 0) return press_rename(key, kViewFind);
+    if (r == 1) return share_prefab(i);
+    if (r == 2) return ask_delete_prefab(i);
+    return FH2_PAGE_HANDLED_SELECT;
+}
+int on_button(void*, const char* key, int button) {
+    sync_names();
+    // X and Y do nothing here. Not handled, they'd go on to the game's HUD options page the hub is built on, where Y
+    // restores its defaults: a click, and "unsaved changes" when leaving (the player saw it).
+    const int view = g_api->get_page_slot(g_mod, key, kSlotView);
+    g_box_view = view, g_box_item = g_api->get_page_slot(g_mod, key, kSlotShown);   // the tile a box from this press is over
+    if (g_focus_next >= 0) {   // after a delete: the focus where the selection went
+        if (view == kViewMyEvents) g_api->focus_page_element(g_mod, key, ("V" + std::to_string(kViewMyEvents) + "_" + std::to_string(g_focus_next)).c_str());
+        g_focus_next = -1;
+    }
+    if ((view == kViewCommunity || view == kViewCommEvents) && (button != FH2_BUTTON_B || g_api->get_page_slot(g_mod, key, kSlotSearchOpen) != 0))
+        return comm_button(key, view, button);   // (B too while the search menu's open: it closes the menu)
+    if (view == kViewMyEvents && (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB)) {   // the events page's next tab
+        events_tab(key, button == FH2_BUTTON_RB ? 2 : 0);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    if (view == kViewFind && (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB)) {   // COMMUNITY PREFABS
+        open_view(key, kViewCommunity, true);
+        comm_open(key, kViewCommunity);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
+    if (button == FH2_BUTTON_X && view == kViewMyEvents) return ask_delete(key);
+    if (button == FH2_BUTTON_X && view == kViewFind) return share_prefab(g_api->get_page_slot(g_mod, key, kSlotShown));   // SHARE
+    if (view == kViewFind && g_api->get_page_slot(g_mod, key, kSlotSearchOpen) == 1) return search_button(key, view, button);
+    if (view == kViewFind && g_api->get_page_slot(g_mod, key, kSlotSearchOpen) == 3) return act_button(key, button);
+    if (button == FH2_BUTTON_VIEW && view == kViewFind) {   // the search menu, as the community tabs'
+        search_open(key, true);
+        return FH2_PAGE_HANDLED_SELECT;
+    }
     if (button == FH2_BUTTON_Y && (view == kViewMyEvents || view == kViewFind)) return press_rename(key, view);
     clear_delete_hint(key);   // "Layout deleted" goes with the next press
     if (button == FH2_BUTTON_X || button == FH2_BUTTON_Y) return FH2_PAGE_HANDLED;
     if (view == kViewHub) {
         if (button != FH2_BUTTON_A) return FH2_PAGE_IGNORED;   // B leaves the page
         int i = g_api->get_page_slot(g_mod, key, kSlotHub);
-        if (i == 1) {   // CREATE ROUTE: straight back to the road (the hub and the pause menu closed), and route mode starts
+        if (i == 1) {   // CREATE EVENT: straight back to the road (the hub and the pause menu closed), and route mode starts
             if (!editor_screens_ok()) {
                 message(create_route_title(), screens_off());
                 return FH2_PAGE_HANDLED_SELECT;
             }
             route_start_when_driving();
             if (!can_close_menus() || !g_api->close_menus(g_mod))   // the platform leaves the pause menu for the road
-                // L10N(max=200): a message box after CREATE ROUTE when the menus can't be closed for the player
+                // L10N(max=200): a message box after CREATE EVENT when the menus can't be closed for the player
                 message(create_route_title(), FH2_TR(g_api, g_mod, "hub.box.createroute.pressb", "Press B twice to go back to the road and drive your route."));
             return FH2_PAGE_HANDLED_SELECT;
         }
@@ -1819,38 +2102,14 @@ int on_button(void*, const char* key, int button) {
     }
     if (button == FH2_BUTTON_B) {   // back to the hub, on the tile it came from
         g_comm_view = 0;
+        for (std::string& f : g_search) f.clear();   // (and the search with it)
+        g_sort = 0;
         g_api->set_page_slot(g_mod, key, kSlotView, kViewHub);
         g_api->focus_page_element(g_mod, key, view == kViewFind || view == kViewPrefabs || view == kViewCommunity ? "Prefabs" : "FirstItem");
         return FH2_PAGE_HANDLED_BACK;
     }
     if (button != FH2_BUTTON_A) return FH2_PAGE_IGNORED;
     const int i = g_api->get_page_slot(g_mod, key, kSlotShown);
-    if (view == kViewBlueprints) {
-        if (i < 0 || static_cast<size_t>(i) >= kBlueprintCount) return FH2_PAGE_HANDLED;
-        if (!kBlueprints[i].ready) {
-            // L10N(max=200): a message box for an event blueprint not made yet; {blueprint} is what it is (hub.blueprint.*.description)
-            message(blueprint_title(static_cast<size_t>(i)), fh2_fill(FH2_TR(g_api, g_mod, "hub.box.comingsoon", "{blueprint}: coming in a later EventLab build."),
-                                                                      {{"blueprint", blueprint_description(static_cast<size_t>(i))}}));
-            return FH2_PAGE_HANDLED_SELECT;
-        }
-        static const char* choices[1];
-        // L10N(max=20): the choice in the FREE ROAM LAYOUT box
-        choices[0]       = FH2_TR(g_api, g_mod, "hub.box.newlayout.start", "Start a new layout");
-        FH2MessageBox box{};
-        box.size         = sizeof box;
-        box.key          = "NewLayout";
-        // L10N(max=28): the title of the box starting a new free roam layout
-        box.title        = FH2_TR(g_api, g_mod, "hub.box.newlayout.title", "FREE ROAM LAYOUT");
-        // L10N(max=200): the box starting a new free roam layout; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
-        box.message      = FH2_TR(g_api, g_mod, "hub.box.newlayout.message",
-                                  "Takes the props in the world away for a new, empty layout (save the one you have first in the editor's menu). "
-                                  "Then open the editor with F9, or LB + RB + D-pad up, while driving.");
-        box.choices      = choices;
-        box.choice_count = 1;
-        box.on_choose    = new_layout_chosen;
-        g_api->show_message_box(g_mod, &box);
-        return FH2_PAGE_HANDLED_SELECT;
-    }
     if (view == kViewMyEvents) {
         if (i < 0 || static_cast<size_t>(i) >= g_events.size()) return FH2_PAGE_HANDLED;
         // made on another map than the player's: not loaded here (its objects at its coordinates on this map); its box
@@ -2002,10 +2261,10 @@ int on_button(void*, const char* key, int button) {
                     : FH2_TR(g_api, g_mod, "hub.box.race.needsextra", "The full race needs Extra Options with its Show All Events switched on.");
         if (full && r.line.size() < 30) {
             text += ' ';
-            // L10N(max=150): a sentence in the box over an old event; CREATE ROUTE is the hub's tile
-            text += FH2_TR(g_api, g_mod, "hub.box.race.oldroute",
-                           "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again in "
-                           "CREATE ROUTE for a full race off the road.");
+            // L10N(max=170): a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
+            text += FH2_TR(g_api, g_mod, "hub.box.race.oldroute2",
+                           "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again "
+                           "(CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.");
         }
         text += ' ';
         // L10N(max=120): the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
@@ -2033,14 +2292,8 @@ int on_button(void*, const char* key, int button) {
         g_api->show_message_box(g_mod, &box);
         return FH2_PAGE_HANDLED_SELECT;
     }
-    const std::vector<Item>& list = g_prefabs;   // PREFABS and FIND PREFABS
-    if (i < 0 || static_cast<size_t>(i) >= list.size()) return FH2_PAGE_HANDLED;
-    editor_select_item("prefab:" + list[i].name);
-    // L10N(max=28): a message box's title, after choosing a prefab
-    message(FH2_TR(g_api, g_mod, "hub.box.prefabs.title", "PREFABS"),
-            // L10N(max=200): a message box after choosing a prefab; {name} is its file's name; F9 is a keyboard key, LB + RB + D-pad up the pad's buttons
-            fh2_fill(FH2_TR(g_api, g_mod, "hub.box.prefabchosen", "{name} is what the editor puts down next: open it with F9, or LB + RB + D-pad up, and press A."),
-                     {{"name", list[i].name}}));
+    if (i < 0 || static_cast<size_t>(i) >= g_prefabs.size()) return FH2_PAGE_HANDLED;   // PREFABS: its menu
+    act_open(key, i);
     return FH2_PAGE_HANDLED_SELECT;
 }
 
@@ -2057,6 +2310,10 @@ void on_slot(void*, const char* key, int slot, int value) {
 
 void on_open(void*, const char* key) {
     g_comm_view = 0;
+    for (std::string& f : g_search) f.clear();   // a search lasts while the tab's open: opened again, everything shows
+    g_prefabs_gone.clear();
+    g_act_item = -1;
+    g_sort = 0;
     deleted_now.clear();
     g_delete_index = -1;
     g_focus_next   = -1;
@@ -2080,7 +2337,10 @@ void on_open(void*, const char* key) {
 void hub_register() {
     // the names as page texts (API 11): one per place a name shows
     if (g_api->api_version >= 11 && g_api->add_page_text) {
-        bool ok = g_api->add_page_text(g_mod, "EventLab_Search", search_note, nullptr) != 0;
+        bool ok = g_api->add_page_text(g_mod, "EventLab_Search", search_note, nullptr) != 0 &&
+                  g_api->add_page_text(g_mod, "EventLab_Act", act_title, nullptr) != 0;
+        for (intptr_t f = 0; f < 4 && ok; ++f)
+            ok = g_api->add_page_text(g_mod, ("EventLab_Srch" + std::to_string(f)).c_str(), search_value, reinterpret_cast<void*>(f)) != 0;
         for (int v : {kViewMyEvents, kViewPrefabs, kViewFind})
             for (size_t i = 0; i < kMaxItems && ok; ++i) {
                 const uintptr_t u = (static_cast<uintptr_t>(v) << 8) | i;
