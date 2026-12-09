@@ -2038,12 +2038,12 @@ msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "Начать заезд: одиночная гонка игры по этому маршруту с аватарами гонщиков."
 
-#. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/hub.cpp:2261
 #, max-length:150
-msgctxt "hub.box.race.needsextra"
-msgid "The full race needs Extra Options with its Show All Events switched on."
-msgstr "Для полной гонки нужен мод Extra Options с включенным Show All Events."
+msgctxt "hub.box.race.needsextra2"
+msgid "The full race needs the Extra Options mod."
+msgstr "Для полной гонки нужен мод Extra Options."
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
 #: src/hub.cpp:2265
@@ -2051,7 +2051,6 @@ msgstr "Для полной гонки нужен мод Extra Options с вкл
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "Маршрут создан до записи траектории в EventLab: аватары гонщиков едут только по дорогам. Для гонки вне дорог проедьте его заново (СОЗДАТЬ/ВЫБРАТЬ МАРШРУТ на странице заезда)."
-
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
 #: src/hub.cpp:2271
@@ -2496,12 +2495,13 @@ msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "У заезда еще нет маршрута: сначала создайте его (СОЗДАТЬ/ВЫБРАТЬ МАРШРУТ)."
 
-#. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/route.cpp:773
 #, max-length:200
-msgctxt "event.TestDrive.needsExtraOptions"
-msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
-msgstr "Тест-драйв — это собственная гонка игры, для нее нужен мод Extra Options с включенным Show All Events."
+msgctxt "event.TestDrive.needsExtraOptions2"
+msgid "The test drive is the game's own race, which needs the Extra Options mod."
+msgstr "Тест-драйв — это собственная гонка игры, для нее нужен мод Extra Options."
+
 
 #. the PUBLISH dialog's message before a test drive's been completed
 #: src/route.cpp:788
@@ -2694,3 +2694,4 @@ msgstr "НАЗОВИТЕ МАРШРУТ"
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "Название заезда: его покажет гонка в игре."
+

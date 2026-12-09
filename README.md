@@ -104,7 +104,7 @@ EventLab's own screens (the Blueprint Builder, the route creator, the event page
 
 ## Racing a route
 
-In **MY EVENTS**, choose an event, then **Enter Event**: the game's own solo race on your route. The menus close and it starts where you are (it needs **Extra Options** with its **Show All Events** switched on):
+In **MY EVENTS**, choose an event, then **Enter Event**: the game's own solo race on your route. The menus close and it starts where you are (it needs the **[Extra Options](https://github.com/RokkuDayo/forzahorizon2_extraoptions)** mod; its **Show All Events** setting can stay off, EventLab turns it on just while the race is set up):
 
 1. **EVENT OPTIONS**: car class, Drivatar count, grid order, weather, time of day and laps.
 2. Your car.
@@ -155,8 +155,9 @@ Besides sharing in game (above), a prefab can be shared as its `.json` file (Dis
 2. EventLab needs FH2 Mod Platform 2.9.3 (API 12: the FORZA HUB tile, closing the menus, fast travel, tile pictures, canvas pictures, and the View and Menu buttons on a page of its own; made for EventLab and offered to the platform). It's `DWrite.dll` next to `azimuth.exe`.
 
    > **The release zip ships an unreleased FH2 Mod Platform 2.9.3.** Its `DWrite.dll` is built from the `eventlab` branch of [qiangqiang101/fh2-mod-platform](https://github.com/qiangqiang101/fh2-mod-platform/tree/eventlab), a fork with the changes above; they've been offered to the platform but aren't in an official release yet. Extracting the zip replaces the `DWrite.dll` you have. It's meant to run your other platform mods as 2.9.2 does; if one misbehaves, put your old `DWrite.dll` back to check whether it's this build.
-3. For sharing: the **CommunityGarage** mod (its account and server). Without it, community events can be browsed, downloaded and raced, not shared.
-4. Optional: an FH2 ANNA with its `set_blocked` interface (version 7) hides ANNA while you create; older ones carry on as before.
+3. For racing events (and their test drives): the **[Extra Options](https://github.com/RokkuDayo/forzahorizon2_extraoptions)** mod. Its settings can stay as they are. Without it, everything else works: building, routes, sharing and downloading.
+4. For sharing: the **[CommunityGarage](https://github.com/qiangqiang101/CommunityGarage)** mod (its account and server). Without it, community events can be browsed, downloaded and raced, not shared.
+5. Optional: an FH2 ANNA with its `set_blocked` interface (version 7) hides ANNA while you create; older ones carry on as before.
 
 ## Settings
 

@@ -1170,9 +1170,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Vstoupit do ud\303\241losti: s\303\263lo z\303\241vod hry na t\303\251to trase, s Drivatary.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"Pln\303\275 z\303\241vod pot\305\231ebuje mod Extra Options se zapnut\303\275m Show All Events.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"Pln\303\275 z\303\241vod pot\305\231ebuje mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -1430,9 +1430,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Tv\303\241 ud\303\241lost zat\303\255m nem\303\241 trasu: nejd\305\231\303\255v ji vytvo\305\231 (VYTVO\305\230IT/VYBRAT TRASU).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"Zku\305\241ebn\303\255 j\303\255zda je vlastn\303\255 z\303\241vod hry, kter\303\275 pot\305\231ebuje mod Extra Options se zapnut\303\275m Show All Events.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"Zku\305\241ebn\303\255 j\303\255zda je vlastn\303\255 z\303\241vod hry, kter\303\275 pot\305\231ebuje mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -1545,7 +1545,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"N\303\241zev tv\303\251 ud\303\241losti: zobraz\303\255 ho z\303\241vod ve h\305\231e.\"\n"
      "\n",
-     44184},
+     44079},
     /* de.po: 382 strings */
     {"de",
      "msgctxt \"help.PlaceObject\"\n"
@@ -2712,9 +2712,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Event starten: das Solorennen des Spiels auf dieser Route, mit Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"Das volle Rennen ben\303\266tigt Extra Options mit eingeschaltetem Show All Events.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"Das volle Rennen ben\303\266tigt die Mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -2972,9 +2972,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Ihr Event hat noch keine Route: Erstellen Sie sie zuerst (ROUTE ERSTELLEN/W\303\204HLEN).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"Die Testfahrt ist das Rennen des Spiels selbst und ben\303\266tigt Extra Options mit eingeschaltetem Show All Events.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"Die Testfahrt ist das Rennen des Spiels selbst und ben\303\266tigt die Mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -3086,7 +3086,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Der Name Ihres Events: Das Rennen des Spiels zeigt ihn an.\"\n"
      "\n",
-     44855},
+     44752},
     /* en_GB.po: 382 strings */
     {"en-GB",
      "msgctxt \"help.PlaceObject\"\n"
@@ -4253,9 +4253,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"The full race needs Extra Options with its Show All Events switched on.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"The full race needs the Extra Options mod.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -4513,9 +4513,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -4627,7 +4627,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Your Event's name: the game's race shows it.\"\n"
      "\n",
-     42794},
+     42698},
     /* es_ES.po: 382 strings */
     {"es-ES",
      "msgctxt \"help.PlaceObject\"\n"
@@ -5794,9 +5794,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Entrar en evento: la carrera en solitario del juego en esta ruta, con Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"La carrera completa necesita Extra Options con su Show All Events activado.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"La carrera completa necesita el mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -6054,9 +6054,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Tu evento a\303\272n no tiene ruta: cr\303\251ala primero (CREAR/ELEGIR RUTA).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"La conducci\303\263n de prueba es la carrera del propio juego, que necesita Extra Options con su Show All Events activado.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"La conducci\303\263n de prueba es la carrera del propio juego, que necesita el mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -6168,7 +6168,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"El nombre de tu evento: lo muestra la carrera del juego.\"\n"
      "\n",
-     44480},
+     44383},
     /* es_MX.po: 382 strings */
     {"es-MX",
      "msgctxt \"help.PlaceObject\"\n"
@@ -7335,9 +7335,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Entrar al evento: la carrera individual del juego en esta ruta, con Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"La carrera completa necesita Extra Options con su Show All Events activado.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"La carrera completa necesita el mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -7595,9 +7595,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Tu evento a\303\272n no tiene ruta: cr\303\251ala primero (CREAR/ELEGIR RUTA).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"La prueba de manejo es la carrera del propio juego, que necesita Extra Options con su Show All Events activado.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"La prueba de manejo es la carrera del propio juego, que necesita el mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -7709,7 +7709,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"El nombre de tu evento: lo muestra la carrera del juego.\"\n"
      "\n",
-     44355},
+     44258},
     /* fr.po: 382 strings */
     {"fr",
      "msgctxt \"help.PlaceObject\"\n"
@@ -8876,9 +8876,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Lancer l'\303\251preuve : la course solo du jeu sur ce parcours, avec des Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"La course compl\303\250te n\303\251cessite Extra Options avec Show All Events activ\303\251.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"La course compl\303\250te n\303\251cessite le mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -9136,9 +9136,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Votre \303\251preuve n'a pas encore de parcours : cr\303\251ez-le d'abord (CR\303\211ER/CHOISIR PARCOURS).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"L'essai est la course du jeu, qui n\303\251cessite Extra Options avec Show All Events activ\303\251.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"L'essai est la course du jeu, qui n\303\251cessite le mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -9250,7 +9250,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Le nom de votre \303\251preuve : la course du jeu l'affiche.\"\n"
      "\n",
-     45336},
+     45245},
     /* hu.po: 382 strings */
     {"hu",
      "msgctxt \"help.PlaceObject\"\n"
@@ -10417,9 +10417,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Esem\303\251ny ind\303\255t\303\241sa: a j\303\241t\303\251k saj\303\241t egy\303\251ni versenye ezen az \303\272tvonalon, Drivatarokkal.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"A teljes versenyhez az Extra Options kell, bekapcsolt Show All Events kapcsol\303\263val.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"A teljes versenyhez az Extra Options mod kell.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -10677,9 +10677,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Az esem\303\251nyednek m\303\251g nincs \303\272tvonala: el\305\221bb k\303\251sz\303\255tsd el (\303\232TVONAL: \303\232J/V\303\201LASZT\303\201S).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"A tesztvezet\303\251s a j\303\241t\303\251k saj\303\241t versenye, amihez az Extra Options kell, bekapcsolt Show All Events be\303\241ll\303\255t\303\241ssal.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"A tesztvezet\303\251s a j\303\241t\303\251k saj\303\241t versenye, amihez az Extra Options mod kell.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -10791,7 +10791,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Az esem\303\251nyed neve: a j\303\241t\303\251k versenye ezt mutatja.\"\n"
      "\n",
-     44985},
+     44861},
     /* it.po: 382 strings */
     {"it",
      "msgctxt \"help.PlaceObject\"\n"
@@ -11958,9 +11958,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Partecipa all'evento: la gara in singolo del gioco su questo percorso, con i Drivatar.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"La gara completa richiede Extra Options con Show All Events attivato.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"La gara completa richiede la mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -12218,9 +12218,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Il tuo evento non ha ancora un percorso: prima crealo (CREA/SCEGLI PERCORSO).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"La sessione di prova \303\250 la gara del gioco, che richiede Extra Options con Show All Events attivato.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"La sessione di prova \303\250 la gara del gioco, che richiede la mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -12332,7 +12332,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Il nome del tuo evento: lo mostra la gara del gioco.\"\n"
      "\n",
-     44080},
+     43989},
     /* ja.po: 382 strings */
     {"ja",
      "msgctxt \"help.PlaceObject\"\n"
@@ -13495,9 +13495,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"\343\200\214\343\202\244\343\203\231\343\203\263\343\203\210\343\202\222\345\247\213\343\202\201\343\202\213\343\200\215: \343\201\223\343\201\256\343\203\253\343\203\274\343\203\210\343\201\247\343\202\262\343\203\274\343\203\240\346\234\254\346\235\245\343\201\256\343\202\267\343\203\263\343\202\260\343\203\253 \343\203\254\343\203\274\343\202\271\343\202\222 Drivatar \343\201\250\350\241\214\343\201\204\343\201\276\343\201\231\343\200\202\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"\345\256\214\345\205\250\343\201\252\343\203\254\343\203\274\343\202\271\343\201\253\343\201\257\343\200\201Extra Options \343\201\256 Show All Events \343\202\222 ON \343\201\253\343\201\231\343\202\213\345\277\205\350\246\201\343\201\214\343\201\202\343\202\212\343\201\276\343\201\231\343\200\202\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"\345\256\214\345\205\250\343\201\252\343\203\254\343\203\274\343\202\271\343\201\253\343\201\257 Extra Options MOD \343\201\214\345\277\205\350\246\201\343\201\247\343\201\231\343\200\202\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -13755,9 +13755,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"\343\202\244\343\203\231\343\203\263\343\203\210\343\201\253\343\203\253\343\203\274\343\203\210\343\201\214\343\201\202\343\202\212\343\201\276\343\201\233\343\202\223: \345\205\210\343\201\253\344\275\234\346\210\220\343\201\227\343\201\246\343\201\217\343\201\240\343\201\225\343\201\204 (\343\203\253\343\203\274\343\203\210\343\202\222\344\275\234\346\210\220/\351\201\270\346\212\236)\343\200\202\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"\343\203\206\343\202\271\343\203\210 \343\203\211\343\203\251\343\202\244\343\203\226\343\201\257\343\202\262\343\203\274\343\203\240\346\234\254\346\235\245\343\201\256\343\203\254\343\203\274\343\202\271\343\201\247\343\200\201Extra Options \343\201\256 Show All Events \343\202\222 ON \343\201\253\343\201\231\343\202\213\345\277\205\350\246\201\343\201\214\343\201\202\343\202\212\343\201\276\343\201\231\343\200\202\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"\343\203\206\343\202\271\343\203\210 \343\203\211\343\203\251\343\202\244\343\203\226\343\201\257\343\202\262\343\203\274\343\203\240\346\234\254\346\235\245\343\201\256\343\203\254\343\203\274\343\202\271\343\201\247\343\200\201Extra Options MOD \343\201\214\345\277\205\350\246\201\343\201\247\343\201\231\343\200\202\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -13868,7 +13868,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"\343\202\244\343\203\231\343\203\263\343\203\210\343\201\256\345\220\215\345\211\215: \343\202\262\343\203\274\343\203\240\343\201\256\343\203\254\343\203\274\343\202\271\343\201\253\350\241\250\347\244\272\343\201\225\343\202\214\343\201\276\343\201\231\343\200\202\"\n"
      "\n",
-     48886},
+     48761},
     /* ko.po: 382 strings */
     {"ko",
      "msgctxt \"help.PlaceObject\"\n"
@@ -15031,9 +15031,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"\354\235\264\353\262\244\355\212\270 \354\213\234\354\236\221: \354\235\264 \352\262\275\353\241\234\354\227\220\354\204\234 Drivatar\354\231\200 \355\225\250\352\273\230 \352\262\214\354\236\204 \354\236\220\354\262\264 \354\213\261\352\270\200 \355\224\214\353\240\210\354\235\264 \353\240\210\354\235\264\354\212\244\353\245\274 \354\247\204\355\226\211\355\225\251\353\213\210\353\213\244.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"\354\240\204\354\262\264 \353\240\210\354\235\264\354\212\244\353\245\274 \355\225\230\353\240\244\353\251\264 Extra Options\354\235\230 Show All Events\353\245\274 \354\274\234\354\225\274 \355\225\251\353\213\210\353\213\244.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"\354\240\204\354\262\264 \353\240\210\354\235\264\354\212\244\353\245\274 \355\225\230\353\240\244\353\251\264 Extra Options \353\252\250\353\223\234\352\260\200 \355\225\204\354\232\224\355\225\251\353\213\210\353\213\244.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -15291,9 +15291,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"\354\235\264\353\262\244\355\212\270\354\227\220 \354\225\204\354\247\201 \352\262\275\353\241\234\352\260\200 \354\227\206\354\212\265\353\213\210\353\213\244: \353\250\274\354\240\200 \353\247\214\353\223\234\354\213\255\354\213\234\354\230\244(\352\262\275\353\241\234 \353\247\214\353\223\244\352\270\260/\354\204\240\355\203\235).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"\354\213\234\355\227\230 \354\243\274\355\226\211\354\235\200 \352\262\214\354\236\204 \354\236\220\354\262\264 \353\240\210\354\235\264\354\212\244\354\235\264\353\251\260, Extra Options\354\235\230 Show All Events\353\245\274 \354\274\234\354\225\274 \355\225\251\353\213\210\353\213\244.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"\354\213\234\355\227\230 \354\243\274\355\226\211\354\235\200 \352\262\214\354\236\204 \354\236\220\354\262\264 \353\240\210\354\235\264\354\212\244\354\235\264\353\251\260, Extra Options \353\252\250\353\223\234\352\260\200 \355\225\204\354\232\224\355\225\251\353\213\210\353\213\244.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -15404,7 +15404,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"\354\235\264\353\262\244\355\212\270 \354\235\264\353\246\204: \352\262\214\354\236\204\354\235\230 \353\240\210\354\235\264\354\212\244\354\227\220 \355\221\234\354\213\234\353\220\251\353\213\210\353\213\244.\"\n"
      "\n",
-     46639},
+     46566},
     /* nl.po: 382 strings */
     {"nl",
      "msgctxt \"help.PlaceObject\"\n"
@@ -16571,9 +16571,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Event starten: de eigen solorace van de game op deze route, met Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"Voor de volledige race is Extra Options nodig, met Show All Events aan.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"Voor de volledige race is de mod Extra Options nodig.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -16831,9 +16831,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Je event heeft nog geen route: maak die eerst (ROUTE MAKEN/KIEZEN).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"De proefrit is de eigen race van de game, waarvoor Extra Options nodig is met Show All Events aan.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"De proefrit is de eigen race van de game, waarvoor de mod Extra Options nodig is.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -16945,7 +16945,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"De naam van je event: de race van de game toont hem.\"\n"
      "\n",
-     43705},
+     43623},
     /* pl.po: 382 strings */
     {"pl",
      "msgctxt \"help.PlaceObject\"\n"
@@ -18116,9 +18116,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Wejd\305\272 do wydarzenia: solowy wy\305\233cig gry na tej trasie, z Drivatarami.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"Pe\305\202ny wy\305\233cig wymaga moda Extra Options z w\305\202\304\205czon\304\205 opcj\304\205 Show All Events.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"Pe\305\202ny wy\305\233cig wymaga moda Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -18376,9 +18376,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Twoje wydarzenie nie ma jeszcze trasy: najpierw j\304\205 utw\303\263rz (UTW\303\223RZ/WYBIERZ TRAS\304\230).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"Jazda pr\303\263bna to wy\305\233cig samej gry, kt\303\263ry wymaga moda Extra Options z w\305\202\304\205czon\304\205 opcj\304\205 Show All Events.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"Jazda pr\303\263bna to wy\305\233cig samej gry, kt\303\263ry wymaga moda Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -18491,7 +18491,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"Nazwa twojego wydarzenia: poka\305\274e j\304\205 wy\305\233cig w grze.\"\n"
      "\n",
-     44653},
+     44532},
     /* pt_BR.po: 382 strings */
     {"pt-BR",
      "msgctxt \"help.PlaceObject\"\n"
@@ -19658,9 +19658,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"Entrar no evento: a corrida solo do jogo nesta rota, com Drivatars.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"A corrida completa precisa do Extra Options com Show All Events ativado.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"A corrida completa precisa do mod Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -19918,9 +19918,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"Seu evento ainda n\303\243o tem rota: crie-a primeiro (CRIAR/ESCOLHER ROTA).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"O test drive \303\251 a corrida do pr\303\263prio jogo, que precisa do Extra Options com Show All Events ativado.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"O test drive \303\251 a corrida do pr\303\263prio jogo, que precisa do mod Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -20032,7 +20032,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"O nome do seu evento: a corrida do jogo o exibe.\"\n"
      "\n",
-     44239},
+     44144},
     /* ru.po: 382 strings */
     {"ru",
      "msgctxt \"help.PlaceObject\"\n"
@@ -21203,9 +21203,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"\320\235\320\260\321\207\320\260\321\202\321\214 \320\267\320\260\320\265\320\267\320\264: \320\276\320\264\320\270\320\275\320\276\321\207\320\275\320\260\321\217 \320\263\320\276\320\275\320\272\320\260 \320\270\320\263\321\200\321\213 \320\277\320\276 \321\215\321\202\320\276\320\274\321\203 \320\274\320\260\321\200\321\210\321\200\321\203\321\202\321\203 \321\201 \320\260\320\262\320\260\321\202\320\260\321\200\320\260\320\274\320\270 \320\263\320\276\320\275\321\211\320\270\320\272\320\276\320\262.\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"\320\224\320\273\321\217 \320\277\320\276\320\273\320\275\320\276\320\271 \320\263\320\276\320\275\320\272\320\270 \320\275\321\203\320\266\320\265\320\275 \320\274\320\276\320\264 Extra Options \321\201 \320\262\320\272\320\273\321\216\321\207\320\265\320\275\320\275\321\213\320\274 Show All Events.\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"\320\224\320\273\321\217 \320\277\320\276\320\273\320\275\320\276\320\271 \320\263\320\276\320\275\320\272\320\270 \320\275\321\203\320\266\320\265\320\275 \320\274\320\276\320\264 Extra Options.\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -21463,9 +21463,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"\320\243 \320\267\320\260\320\265\320\267\320\264\320\260 \320\265\321\211\320\265 \320\275\320\265\321\202 \320\274\320\260\321\200\321\210\321\200\321\203\321\202\320\260: \321\201\320\275\320\260\321\207\320\260\320\273\320\260 \321\201\320\276\320\267\320\264\320\260\320\271\321\202\320\265 \320\265\320\263\320\276 (\320\241\320\236\320\227\320\224\320\220\320\242\320\254/\320\222\320\253\320\221\320\240\320\220\320\242\320\254 \320\234\320\220\320\240\320\250\320\240\320\243\320\242).\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"\320\242\320\265\321\201\321\202-\320\264\321\200\320\260\320\271\320\262 \342\200\224 \321\215\321\202\320\276 \321\201\320\276\320\261\321\201\321\202\320\262\320\265\320\275\320\275\320\260\321\217 \320\263\320\276\320\275\320\272\320\260 \320\270\320\263\321\200\321\213, \320\264\320\273\321\217 \320\275\320\265\320\265 \320\275\321\203\320\266\320\265\320\275 \320\274\320\276\320\264 Extra Options \321\201 \320\262\320\272\320\273\321\216\321\207\320\265\320\275\320\275\321\213\320\274 Show All Events.\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"\320\242\320\265\321\201\321\202-\320\264\321\200\320\260\320\271\320\262 \342\200\224 \321\215\321\202\320\276 \321\201\320\276\320\261\321\201\321\202\320\262\320\265\320\275\320\275\320\260\321\217 \320\263\320\276\320\275\320\272\320\260 \320\270\320\263\321\200\321\213, \320\264\320\273\321\217 \320\275\320\265\320\265 \320\275\321\203\320\266\320\265\320\275 \320\274\320\276\320\264 Extra Options.\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -21578,7 +21578,7 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"\320\235\320\260\320\267\320\262\320\260\320\275\320\270\320\265 \320\267\320\260\320\265\320\267\320\264\320\260: \320\265\320\263\320\276 \320\277\320\276\320\272\320\260\320\266\320\265\321\202 \320\263\320\276\320\275\320\272\320\260 \320\262 \320\270\320\263\321\200\320\265.\"\n"
      "\n",
-     53836},
+     53709},
     /* zh_Hant.po: 382 strings */
     {"zh-Hant",
      "msgctxt \"help.PlaceObject\"\n"
@@ -22741,9 +22741,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Enter Event: the game's own solo race on this route, with Drivatars.\"\n"
      "msgstr \"\351\200\262\345\205\245\350\263\275\344\272\213\357\274\232\345\234\250\346\255\244\350\267\257\347\267\232\344\270\212\351\200\262\350\241\214\351\201\212\346\210\262\346\234\254\350\272\253\347\232\204\345\226\256\344\272\272\346\257\224\350\263\275\357\274\214\350\210\207 Drivatar \347\253\266\350\263\275\343\200\202\"\n"
      "\n"
-     "msgctxt \"hub.box.race.needsextra\"\n"
-     "msgid \"The full race needs Extra Options with its Show All Events switched on.\"\n"
-     "msgstr \"\345\256\214\346\225\264\347\232\204\346\257\224\350\263\275\351\234\200\350\246\201 Extra Options\357\274\214\344\270\246\351\226\213\345\225\237\345\205\266 Show All Events\343\200\202\"\n"
+     "msgctxt \"hub.box.race.needsextra2\"\n"
+     "msgid \"The full race needs the Extra Options mod.\"\n"
+     "msgstr \"\345\256\214\346\225\264\347\232\204\346\257\224\350\263\275\351\234\200\350\246\201 Extra Options \346\250\241\347\265\204\343\200\202\"\n"
      "\n"
      "msgctxt \"hub.box.race.oldroute2\"\n"
      "msgid \"This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road.\"\n"
@@ -23001,9 +23001,9 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE).\"\n"
      "msgstr \"\344\275\240\347\232\204\350\263\275\344\272\213\351\202\204\346\262\222\346\234\211\350\267\257\347\267\232\357\274\232\350\253\213\345\205\210\345\273\272\347\253\213 (\345\273\272\347\253\213/\351\201\270\346\223\207\350\267\257\347\267\232)\343\200\202\"\n"
      "\n"
-     "msgctxt \"event.TestDrive.needsExtraOptions\"\n"
-     "msgid \"The test drive is the game's own race, which needs Extra Options with its Show All Events on.\"\n"
-     "msgstr \"\350\251\246\351\247\225\344\275\277\347\224\250\351\201\212\346\210\262\346\234\254\350\272\253\347\232\204\346\257\224\350\263\275\357\274\214\351\234\200\350\246\201 Extra Options \344\270\246\351\226\213\345\225\237\345\205\266 Show All Events\343\200\202\"\n"
+     "msgctxt \"event.TestDrive.needsExtraOptions2\"\n"
+     "msgid \"The test drive is the game's own race, which needs the Extra Options mod.\"\n"
+     "msgstr \"\350\251\246\351\247\225\344\275\277\347\224\250\351\201\212\346\210\262\346\234\254\350\272\253\347\232\204\346\257\224\350\263\275\357\274\214\351\234\200\350\246\201 Extra Options \346\250\241\347\265\204\343\200\202\"\n"
      "\n"
      "msgctxt \"event.Publish.untested\"\n"
      "msgid \"Complete a test drive of your Event before you publish it.\"\n"
@@ -23114,5 +23114,5 @@ static const FH2Translation eventlab_translations[] = {
      "msgid \"Your Event's name: the game's race shows it.\"\n"
      "msgstr \"\344\275\240\347\232\204\350\263\275\344\272\213\345\220\215\347\250\261\357\274\232\351\201\212\346\210\262\347\232\204\346\257\224\350\263\275\346\234\203\351\241\257\347\244\272\345\256\203\343\200\202\"\n"
      "\n",
-     42463},
+     42370},
 };

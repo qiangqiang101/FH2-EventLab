@@ -2257,8 +2257,8 @@ int on_button(void*, const char* key, int button) {
         text += full
                     // L10N(max=150): a sentence in the box over an event; Enter Event is the box's choice (hub.box.enterevent)
                     ? FH2_TR(g_api, g_mod, "hub.box.race.enter2", "Enter Event: the game's own solo race on this route, with Drivatars.")
-                    // L10N(max=150): a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
-                    : FH2_TR(g_api, g_mod, "hub.box.race.needsextra", "The full race needs Extra Options with its Show All Events switched on.");
+                    // L10N(max=150): a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
+                    : FH2_TR(g_api, g_mod, "hub.box.race.needsextra2", "The full race needs the Extra Options mod.");
         if (full && r.line.size() < 30) {
             text += ' ';
             // L10N(max=170): a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)

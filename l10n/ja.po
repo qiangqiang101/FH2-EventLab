@@ -2030,12 +2030,12 @@ msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "「イベントを始める」: このルートでゲーム本来のシングル レースを Drivatar と行います。"
 
-#. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/hub.cpp:2261
 #, max-length:150
-msgctxt "hub.box.race.needsextra"
-msgid "The full race needs Extra Options with its Show All Events switched on."
-msgstr "完全なレースには、Extra Options の Show All Events を ON にする必要があります。"
+msgctxt "hub.box.race.needsextra2"
+msgid "The full race needs the Extra Options mod."
+msgstr "完全なレースには Extra Options MOD が必要です。"
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
 #: src/hub.cpp:2265
@@ -2043,7 +2043,6 @@ msgstr "完全なレースには、Extra Options の Show All Events を ON に�
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "このルートは、走行ラインを記録する前の EventLab で作られました。Drivatar は道路しか走らないので、オフロードも含む完全なレースにするには、イベント ページの「ルートを作成/選択」で走り直してください。"
-
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
 #: src/hub.cpp:2271
@@ -2488,12 +2487,13 @@ msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "イベントにルートがありません: 先に作成してください (ルートを作成/選択)。"
 
-#. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/route.cpp:773
 #, max-length:200
-msgctxt "event.TestDrive.needsExtraOptions"
-msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
-msgstr "テスト ドライブはゲーム本来のレースで、Extra Options の Show All Events を ON にする必要があります。"
+msgctxt "event.TestDrive.needsExtraOptions2"
+msgid "The test drive is the game's own race, which needs the Extra Options mod."
+msgstr "テスト ドライブはゲーム本来のレースで、Extra Options MOD が必要です。"
+
 
 #. the PUBLISH dialog's message before a test drive's been completed
 #: src/route.cpp:788
@@ -2684,3 +2684,4 @@ msgstr "ルートの名前を入力"
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "イベントの名前: ゲームのレースに表示されます。"
+

@@ -2034,12 +2034,12 @@ msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "Partecipa all'evento: la gara in singolo del gioco su questo percorso, con i Drivatar."
 
-#. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/hub.cpp:2261
 #, max-length:150
-msgctxt "hub.box.race.needsextra"
-msgid "The full race needs Extra Options with its Show All Events switched on."
-msgstr "La gara completa richiede Extra Options con Show All Events attivato."
+msgctxt "hub.box.race.needsextra2"
+msgid "The full race needs the Extra Options mod."
+msgstr "La gara completa richiede la mod Extra Options."
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
 #: src/hub.cpp:2265
@@ -2047,7 +2047,6 @@ msgstr "La gara completa richiede Extra Options con Show All Events attivato."
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "Percorso creato prima che EventLab registrasse la traiettoria: i Drivatar seguono solo le strade. Riguidalo (CREA/SCEGLI PERCORSO nella pagina dell'evento) per una gara fuoristrada."
-
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
 #: src/hub.cpp:2271
@@ -2492,12 +2491,13 @@ msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "Il tuo evento non ha ancora un percorso: prima crealo (CREA/SCEGLI PERCORSO)."
 
-#. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/route.cpp:773
 #, max-length:200
-msgctxt "event.TestDrive.needsExtraOptions"
-msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
-msgstr "La sessione di prova è la gara del gioco, che richiede Extra Options con Show All Events attivato."
+msgctxt "event.TestDrive.needsExtraOptions2"
+msgid "The test drive is the game's own race, which needs the Extra Options mod."
+msgstr "La sessione di prova è la gara del gioco, che richiede la mod Extra Options."
+
 
 #. the PUBLISH dialog's message before a test drive's been completed
 #: src/route.cpp:788
@@ -2689,3 +2689,4 @@ msgstr "DAI UN NOME AL PERCORSO"
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "Il nome del tuo evento: lo mostra la gara del gioco."
+

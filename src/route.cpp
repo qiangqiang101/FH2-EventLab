@@ -769,9 +769,9 @@ void event_action(int row) {
                                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             if (!gamerace_available())
                 return ui::dialog_open(ev_label(5),
-                                       // L10N(max=200): the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
-                                       FH2_TR(g_api, g_mod, "event.TestDrive.needsExtraOptions",
-                                              "The test drive is the game's own race, which needs Extra Options with its Show All Events on."),
+                                       // L10N(max=200): the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
+                                       FH2_TR(g_api, g_mod, "event.TestDrive.needsExtraOptions2",
+                                              "The test drive is the game's own race, which needs the Extra Options mod."),
                                        // L10N(max=24): a dialog's only choice, in capitals
                                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             save_now("test drive");

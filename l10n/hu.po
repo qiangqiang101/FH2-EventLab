@@ -2034,12 +2034,12 @@ msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "Esemény indítása: a játék saját egyéni versenye ezen az útvonalon, Drivatarokkal."
 
-#. a sentence in the box over an event; Extra Options is a mod, Show All Events its switch
+#. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/hub.cpp:2261
 #, max-length:150
-msgctxt "hub.box.race.needsextra"
-msgid "The full race needs Extra Options with its Show All Events switched on."
-msgstr "A teljes versenyhez az Extra Options kell, bekapcsolt Show All Events kapcsolóval."
+msgctxt "hub.box.race.needsextra2"
+msgid "The full race needs the Extra Options mod."
+msgstr "A teljes versenyhez az Extra Options mod kell."
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
 #: src/hub.cpp:2265
@@ -2047,7 +2047,6 @@ msgstr "A teljes versenyhez az Extra Options kell, bekapcsolt Show All Events ka
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "Ez a régi útvonal nem rögzítette a bejárt vonalat: a Drivatarok csak utakon haladnak. Terepes versenyhez vezesd le újra (ÚTVONAL: ÚJ/VÁLASZTÁS az esemény oldalán)."
-
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
 #: src/hub.cpp:2271
@@ -2492,12 +2491,13 @@ msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "Az eseményednek még nincs útvonala: előbb készítsd el (ÚTVONAL: ÚJ/VÁLASZTÁS)."
 
-#. the TEST DRIVE dialog's message; Extra Options is another mod, Show All Events its setting
+#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
 #: src/route.cpp:773
 #, max-length:200
-msgctxt "event.TestDrive.needsExtraOptions"
-msgid "The test drive is the game's own race, which needs Extra Options with its Show All Events on."
-msgstr "A tesztvezetés a játék saját versenye, amihez az Extra Options kell, bekapcsolt Show All Events beállítással."
+msgctxt "event.TestDrive.needsExtraOptions2"
+msgid "The test drive is the game's own race, which needs the Extra Options mod."
+msgstr "A tesztvezetés a játék saját versenye, amihez az Extra Options mod kell."
+
 
 #. the PUBLISH dialog's message before a test drive's been completed
 #: src/route.cpp:788
@@ -2689,3 +2689,4 @@ msgstr "NEVEZD EL AZ ÚTVONALAT"
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "Az eseményed neve: a játék versenye ezt mutatja."
+
