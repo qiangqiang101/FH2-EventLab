@@ -178,12 +178,44 @@ DWORD WINAPI props_thread(LPVOID) {
     }
     logf("art: %zu prop pictures in %d atlases%s", g_props.size(), written,
          bad ? (", " + std::to_string(bad) + " pictures couldn't be read").c_str() : "");
+    if (FILE* f = std::fopen((dir + "\\atlases.txt").c_str(), "wb")) std::fprintf(f, "%d\n", written), std::fclose(f);
     return 0;
+}
+
+// The game only sees an override file that's there as it starts (a route file first written during play was never
+// read): on a first run the atlases, written by the thread above well after the start, never showed (a tester's library
+// had no pictures until the next start). So any atlas not written by an earlier session (props\atlases.txt: how many
+// were) gets a small placeholder now, before the game starts; the thread writes the real one over it, as the race's
+// route files are.
+void atlas_placeholders() {
+    const std::string dir = eventlab_folder("props");
+    size_t pictures = packs_pieces().size();
+    WIN32_FIND_DATAA fd{};
+    if (HANDLE h = FindFirstFileA((dir + "\\*.png").c_str(), &fd); h != INVALID_HANDLE_VALUE) {
+        do ++pictures;
+        while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    const size_t per = static_cast<size_t>(kAtlasCols) * kAtlasRows, needed = (pictures + per - 1) / per;
+    size_t had = 0;
+    if (FILE* f = std::fopen((dir + "\\atlases.txt").c_str(), "rb")) {
+        if (int n = 0; std::fscanf(f, "%d", &n) == 1 && n > 0) had = static_cast<size_t>(n);
+        std::fclose(f);
+    }
+    if (had >= needed) return;
+    const std::vector<uint8_t> blank(8 * 8 * 4, 0);
+    const std::vector<uint8_t> sw = swatchbin_rgba(8, 8, blank.data());
+    for (size_t a = had; a < needed; ++a)
+        g_api->set_file(g_mod, ("media\\ui\\textures\\Anthem\\EventLab\\props\\atlas" + std::to_string(a) + ".swatchbin").c_str(), sw.data(), sw.size());
+    logf("art: %zu prop picture atlases first made this session: placeholders for them until they're written", needed - had);
 }
 
 } // namespace
 
-void art_props_init() { CreateThread(nullptr, 0, props_thread, nullptr, 0, nullptr); }
+void art_props_init() {
+    atlas_placeholders();
+    CreateThread(nullptr, 0, props_thread, nullptr, 0, nullptr);
+}
 bool art_prop_cell(const std::string& prop, std::string* atlas, int* col, int* row) {
     std::string key = prop;
     for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));

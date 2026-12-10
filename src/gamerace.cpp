@@ -711,6 +711,33 @@ float lap_nearest(const LapLine& L, const float q[3], const float* from, const f
     return best_s;
 }
 
+// A lost car back on the line: the nearest place more than `from` and at most `upto` metres along (round past the
+// start on a circuit) where the car is within 8 m of the line across the ground and 3 m of its height, and the line
+// goes the car's way (within 45 degrees). Under 0 when there's none.
+float lap_rejoin(const LapLine& L, const float q[3], const float fwd[3], float from, float upto, float* dist) {
+    const float fl = std::sqrt(fwd[0] * fwd[0] + fwd[2] * fwd[2]);
+    if (fl < 1e-3f) return -1.f;
+    float best_d = 64.f, best_s = -1.f;
+    const size_t n = L.p.size() / 3;
+    for (size_t i = 0; i + 1 < n; ++i) {
+        float ds = L.s[i] - from;
+        if (L.circuit && ds < 0.f) ds += L.len;
+        if (ds <= 0.f || ds > upto - from) continue;
+        const float* a    = &L.p[i * 3];
+        const float* b    = &L.p[i * 3 + 3];
+        const float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, aq[3] = {q[0] - a[0], q[1] - a[1], q[2] - a[2]};
+        const float hl    = std::sqrt(ab[0] * ab[0] + ab[2] * ab[2]);
+        if (hl < 1e-4f || (ab[0] * fwd[0] + ab[2] * fwd[2]) / (hl * fl) < 0.7f) continue;
+        const float t    = std::clamp((aq[0] * ab[0] + aq[1] * ab[1] + aq[2] * ab[2]) / (ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]), 0.f, 1.f);
+        const float d[3] = {aq[0] - ab[0] * t, aq[1] - ab[1] * t, aq[2] - ab[2] * t};
+        if (std::fabs(d[1]) > 3.f) continue;
+        const float d2 = d[0] * d[0] + d[2] * d[2];
+        if (d2 < best_d) best_d = d2, best_s = L.s[i] + (L.s[i + 1] - L.s[i]) * t;
+    }
+    *dist = std::sqrt(best_d);
+    return best_s;
+}
+
 // The line's height at s metres along it
 float lap_height(const LapLine& L, float s) {
     const size_t n = L.p.size() / 3;
@@ -797,6 +824,87 @@ uint8_t* race_participant(uint8_t* car) {
     return nullptr;
 }
 
+// (Trace=1) the player's car, looked up once a second: d_car_route traces its place
+uint8_t* trace_player_car() {
+    static uint8_t* car  = nullptr;
+    static DWORD looked = 0;
+    if (GetTickCount() - looked < 1000) return car;
+    looked = GetTickCount();
+    using LocalPlayerFn = void* (*)(void*, int);
+    using PlayerCarFn   = void (*)(void*, uint8_t**);
+    void* pm = peek_or<void*>(reinterpret_cast<void*>(g_base + 0x34ABA60), 0, nullptr);
+    void* pl = pm ? reinterpret_cast<LocalPlayerFn>(g_base + 0x21E0C0)(pm, 0) : nullptr;
+    uint8_t* c = nullptr;
+    if (pl) reinterpret_cast<PlayerCarFn>(g_base + 0x2DA060)(pl, &c);
+    if (c) {   // the getter's reference given back (as tracker_dump_call)
+        void** vt     = peek_or<void**>(c, 0, nullptr);
+        void* release = peek_or<void*>(vt, 0x18, nullptr);
+        if (release && reinterpret_cast<uintptr_t>(release) >= g_base && reinterpret_cast<uintptr_t>(release) < g_base + kGameImageSize)
+            reinterpret_cast<void (*)(uint8_t*)>(release)(c);
+    }
+    car = c;
+    return car;
+}
+
+// The line's point and way (across the ground, length 1) at s metres along it
+void lap_point(const LapLine& L, float s, float pos[3], float dir[3]) {
+    const size_t n = L.p.size() / 3;
+    const auto it  = std::upper_bound(L.s.begin(), L.s.end(), s);
+    size_t i       = it == L.s.begin() ? 0 : static_cast<size_t>(it - L.s.begin()) - 1;
+    if (i + 1 >= n) i = n - 2;
+    const float seg = L.s[i + 1] - L.s[i], t = seg > 1e-4f ? std::clamp((s - L.s[i]) / seg, 0.f, 1.f) : 0.f;
+    const float* a = &L.p[i * 3];
+    const float* b = &L.p[i * 3 + 3];
+    for (int k = 0; k < 3; ++k) pos[k] = a[k] + (b[k] - a[k]) * t;
+    // its way over 10 m round there (one 2 m step can be a kink)
+    const size_t j0 = i >= 2 ? i - 2 : 0, j1 = std::min(n - 1, i + 3);
+    float dx = L.p[j1 * 3] - L.p[j0 * 3], dz = L.p[j1 * 3 + 2] - L.p[j0 * 3 + 2];
+    const float l = std::sqrt(dx * dx + dz * dz);
+    if (l > 1e-3f) dx /= l, dz /= l;
+    else dx = 0.f, dz = 1.f;
+    dir[0] = dx, dir[1] = 0.f, dir[2] = dz;
+}
+
+// The game's reset of a car (rolled over, or off its route) finds the nearest road in the map's road graph, not the
+// race's line: on RAK74's NICE GARDEN WALK, mostly off any road, it put the player outside the course, far from the
+// next checkpoint, or facing back the way it came. A car the game put somewhere (10 m and more in one update) more
+// than 10 m off the line at its place, or facing away from where the line goes, is put on the line at its place,
+// facing along it, stopped (its dynamics' rows right +0x20, up +0x30, forward +0x40, position +0x10: as the `carput`
+// research command checked in game). True if it was; q and fwd are then its new pose.
+bool lap_reset_fix(const LapLine& L, uint8_t* dyn, float at, float q[3], float fwd[3]) {
+    const float fl = std::sqrt(fwd[0] * fwd[0] + fwd[2] * fwd[2]);
+    float p[3], dir[3], off = 0.f;
+    // the game's own place is fine on the line (within 10 m), facing along it, and no further on than the car's place:
+    // a race restarted (the grid) or a reset back along the line
+    const float s_any = lap_nearest(L, q, nullptr, fwd, &off);
+    lap_point(L, s_any, p, dir);
+    float ahead_by = s_any - at;
+    if (L.circuit) {
+        if (ahead_by > L.len * 0.5f) ahead_by -= L.len;
+        else if (ahead_by < -L.len * 0.5f) ahead_by += L.len;
+    }
+    if (off <= 10.f && fl > 1e-3f && (fwd[0] * dir[0] + fwd[2] * dir[2]) / fl > 0.5f && ahead_by <= 25.f) return false;
+    lap_point(L, at, p, dir);
+    off = std::sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]));
+    const float facing = fl > 1e-3f ? (fwd[0] * dir[0] + fwd[2] * dir[2]) / fl : 1.f;
+    const float right[4] = {dir[2], 0.f, -dir[0], 0.f}, up[4] = {0.f, 1.f, 0.f, 0.f}, ahead[4] = {dir[0], 0.f, dir[2], 0.f};
+    const float pos[4]   = {p[0], p[1] + 0.5f, p[2], 1.f};
+    if (!poke(dyn, 0x20, right) || !poke(dyn, 0x30, up) || !poke(dyn, 0x40, ahead) || !poke(dyn, 0x10, pos)) return false;
+    uint8_t* iface = dyn + 0x3A0;
+    void** dvt     = peek_or<void**>(iface, 0, nullptr);
+    if (dvt && peek_or<uintptr_t>(dvt, 0x290, 0) == g_base + 0x12E3CF0) {   // SetVelocity: stopped
+        alignas(16) float v[4] = {0, 0, 0, 0};
+        reinterpret_cast<void (*)(void*, const float*)>(dvt[0x290 / 8])(iface, v);
+    }
+    static uint32_t told = 0;
+    if (told++ < 50)
+        logf("gamerace: a car the game reset to (%.0f, %.0f, %.0f), %.0f m off the race's line%s: put on it at %.0f m (%.0f, %.0f, %.0f)",
+             q[0], q[1], q[2], off, facing > 0.5f ? "" : " facing away", at, p[0], p[1], p[2]);
+    std::memcpy(q, pos, 3 * sizeof(float));
+    std::memcpy(fwd, ahead, 3 * sizeof(float));
+    return true;
+}
+
 using CarRouteFn = float (*)(uint8_t* car, void* trackable);
 CarRouteFn o_car_route = nullptr;
 float d_car_route(uint8_t* car, void* trackable) {
@@ -812,31 +920,55 @@ float d_car_route(uint8_t* car, void* trackable) {
     if (L.len < 10.f) return game;
     float dist = 0.f, s = 0.f;
     bool kept = false;   // its last place kept (too far off the line, or a jump refused)
+    bool cut = false, rejoined = false;   // (for the trace) a loop cut; back on the line after being lost
     LapTravel& tr = g_lap_travel[car];
     if (g_lap_at.count(car) && L.has_finish && !tr.crossed && route_crossed(L.finish, tr.at, q)) tr.crossed = true;
     if (g_lap_at.count(car)) {
         const float step = std::sqrt((q[0] - tr.at[0]) * (q[0] - tr.at[0]) + (q[1] - tr.at[1]) * (q[1] - tr.at[1]) + (q[2] - tr.at[2]) * (q[2] - tr.at[2]));
         if (step < 10.f) tr.since += step;   // driven; more in one update is the game putting the car somewhere (the grid, a reset)
+        else if (lap_reset_fix(L, body - 0x3A0, g_lap_at[car], q, fwd)) tr.since = 0.f;
     }
     std::memcpy(tr.at, q, sizeof tr.at);
     auto it = g_lap_at.find(car);
+    const float was = it != g_lap_at.end() ? it->second : -1.f;
     if (it != g_lap_at.end()) {
         // near where it was (60 m back to 40 m on); put further off than 40 m (the game's reset put a car rolled off a
         // Hot Wheels track onto the road under it, 113 m away, and the nearest place on the whole line was by the finish:
         // the sprint was won before its first checkpoint), its place is kept: it never jumps ahead
-        s = lap_nearest(L, q, &it->second, nullptr, &dist);
+        // going the car's way: at a hairpin the lap's way out and way back are a few metres apart, both near where it
+        // was, and a car on the way back a few metres off the line was put on the way out, went backwards down it and
+        // was never found again (RAK74's NICE GARDEN WALK: the player's place held at 11 % for good, no lap counted,
+        // last in the standings); none going its way (spun round), the nearest either way
+        s = lap_nearest(L, q, &it->second, fwd, &dist);
+        if (dist > 1e10f) s = lap_nearest(L, q, &it->second, nullptr, &dist);
+        // a better place further on, going its way, within what it has driven and 120 m: the same line drew a small
+        // loop (75 m of line in 15 m of road) that the player drove straight through; the loop's far side was more
+        // than 40 m on, so refused, and the place was never found again for the rest of the lap
+        {
+            float d3 = 0.f;
+            const float s3 = lap_nearest(L, q, nullptr, fwd, &d3, it->second + tr.since + 120.f);
+            if (d3 <= 40.f && d3 + 5.f < dist && s3 > s) s = s3, dist = d3, cut = true;
+        }
         if (dist > 40.f) {
             // far from where it was (put on the grid from wherever it was as the race loaded: the festival 8 km away gave
             // it a place a quarter of the way round, kept, and the race was won 0.017 s in; or reset after a fall): its
             // place looked for again, anywhere back and at most 40 m on, so it never jumps ahead
             float d2 = 0.f;
-            // (on by at most 40 m more than it has really driven since: a shortcut off the line comes back further on)
-            const float reach = it->second + 40.f + tr.since;
+            // (on by at most 120 m more than it has really driven since: a shortcut off the line comes back further on)
+            const float reach = it->second + 120.f + tr.since;
             float s2 = lap_nearest(L, q, nullptr, fwd, &d2, reach);
             if (d2 > 1e10f) s2 = lap_nearest(L, q, nullptr, nullptr, &d2, reach);
             s    = d2 <= 40.f ? s2 : it->second;
             kept = d2 > 40.f;
             dist = d2;
+        }
+        // lost (its place kept or 8 m and more off) for 150 m of driving, and back on the line, going its way at its
+        // height, at most 150 m further on than it has driven: its place there. Without this one missed place kept a
+        // car lost for good, as above.
+        if (dist > 8.f && tr.since > 150.f) {
+            float d4        = 0.f;
+            const float s4 = lap_rejoin(L, q, fwd, it->second, it->second + tr.since + 150.f, &d4);
+            if (s4 >= 0.f) s = s4, dist = d4, kept = false, rejoined = true;
         }
         // never more than 25 m further on than the car has really driven since its place was last taken (at the line's height): on a route
         // spiralling up, the line a level up is a few metres over the car (TESTAAA was won from 95 %, below the top).
@@ -851,8 +983,9 @@ float d_car_route(uint8_t* car, void* trackable) {
         // What it has driven counts only when it's at the line's height there (within 6 m): a corner cut beside the line
         // on Storm Island did, a car fallen off TESTAAA's ramps and driven to the finish along the ground below them
         // didn't (it had finished 7th that way: the ramps skipped).
-        const float allow = std::fabs(q[1] - lap_height(L, s)) < 6.f ? tr.since : 0.f;
-        if (s > it->second + 25.f + allow) {
+        // At the line's height it may also be up to 100 m further on than that (a loop or corner cut, as above).
+        const float allow = std::fabs(q[1] - lap_height(L, s)) < 6.f ? tr.since + 100.f : 0.f;
+        if (!rejoined && s > it->second + 25.f + allow) {
             static uint32_t told = 0;
             if (told++ < 20)
                 tracef("gamerace: a car's place on the line jumped %.0f m -> %.0f m (at (%.1f, %.1f, %.1f), %.1f m off it): kept at %.0f m",
@@ -863,6 +996,20 @@ float d_car_route(uint8_t* car, void* trackable) {
     } else {   // new: the nearest going the car's way
         s = lap_nearest(L, q, nullptr, fwd, &dist);
         if (dist > 1e10f) s = lap_nearest(L, q, nullptr, nullptr, &dist);
+        // more than 40 m off (still where the race loaded: the festival, 5 km away, gave the player a place 11 % of the
+        // way round): no place yet; it's at the start until the game puts it on the grid
+        if (dist > 40.f) {
+            tr.since = 0.f;
+            return 0.f;
+        }
+    }
+    if (trace_on() && car == trace_player_car()) {   // (Trace=1) the player's place, four times a second
+        static DWORD told = 0;
+        if (GetTickCount() - told >= 250) {
+            told = GetTickCount();
+            tracef("gamerace: lap: player at (%.1f, %.1f, %.1f) heading (%.2f, %.2f): place %.0f -> %.0f m, %.1f m off the line, %s, driven since %.0f m, line height there %.1f%s%s",
+                   q[0], q[1], q[2], fwd[0], fwd[2], was, s, dist, kept ? "KEPT" : "taken", tr.since, lap_height(L, s), cut ? ", a cut" : "", rejoined ? ", back on the line" : "");
+        }
     }
     if (!kept) tr.since = 0.f;   // its place taken: what it drives from here counts from here
     // a sprint's end only across its finish line: near the line's end anywhere else (beside it, or on the ground 100 m

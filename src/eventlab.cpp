@@ -494,6 +494,13 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                              world_teleport(at);
                              reply_text(reply, size, "on the way");
                          }, nullptr);
+        api->add_command(g_mod, "carput", "carput [x y z heading]: research: the car's dynamics to the log; with a place, the car put there",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             float a[4] = {};
+                             const bool put = std::sscanf(args, "%f %f %f %f", &a[0], &a[1], &a[2], &a[3]) == 4;
+                             world_carput(put ? 2 : 1, a);
+                             reply_text(reply, size, "see platform.log");
+                         }, nullptr);
         api->add_command(g_mod, "padprobe", "padprobe: logs the controller's buttons as the platform reads them, for 3 s",
                          [](void*, const char*, const char*, char* reply, size_t size) {
                              route_pad_probe();

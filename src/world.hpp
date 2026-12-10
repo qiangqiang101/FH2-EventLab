@@ -42,6 +42,7 @@ void world_unload_all();                         // the layout's props and the r
 void world_set_route(const Route& r);            // the route, and the flags at its gates (any thread)
 bool world_car_pose(float pos[3], float fwd[3]); // the player's car: where, which way (the game's thread only)
 void world_teleport(const float at[3]);
+void world_carput(int what, const float a[4]);   // (Trace=1, research) 1: the car's dynamics to the log; 2: put at x y z facing heading
 // The player's car put at height y where it is, stopped (the world update's thread). False if it couldn't be.
 bool world_car_lift(float y);
 bool world_car_push(float speed);                // the player's car given that speed ahead, m/s (the game's thread)          // the player's car to the road nearest `at` (the game's fast travel; any thread)

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(eventlab VERSION 1.0.0 LANGUAGES C CXX RC)
-set(EVENTLAB_VERSION_TEXT "${PROJECT_VERSION}-rc1")   # what EventLab says it is (the release's tag)
+set(EVENTLAB_VERSION_TEXT "${PROJECT_VERSION}-rc2")   # what EventLab says it is (the release's tag)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

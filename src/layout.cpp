@@ -6,6 +6,9 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <mutex>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -267,7 +270,22 @@ std::string save_props(const std::string& dir, const char* format, const std::st
     const std::string path = dir + "\\" + name + ".json", tmp = path + ".tmp";
     FILE* f = std::fopen(tmp.c_str(), "wb");
     if (!f) return "can't write " + tmp;
-    std::fprintf(f, "{\n  \"format\": \"%s\",\n  \"version\": 1,\n  \"name\": \"%s\",\n  \"creator\": \"%s\",\n", format, json_escape(name).c_str(),
+    // a shared one's share code (SHARE writes it first in the file) kept through saves: SHARE can then offer to update
+    // the shared one rather than share it again
+    std::string code;
+    if (FILE* old = std::fopen(path.c_str(), "rb")) {
+        char head[512] = {};
+        const size_t n = std::fread(head, 1, sizeof head - 1, old);
+        std::fclose(old);
+        head[n] = 0;
+        if (const char* k = std::strstr(head, "\"share_code\"")) {
+            const char* q = std::strchr(k + 12, '"');
+            for (q = q ? q + 1 : nullptr; q && *q >= '0' && *q <= '9' && code.size() < 12; ++q) code += *q;
+        }
+    }
+    std::fprintf(f, "{\n");
+    if (!code.empty()) std::fprintf(f, "  \"share_code\": \"%s\",\n", code.c_str());
+    std::fprintf(f, "  \"format\": \"%s\",\n  \"version\": 1,\n  \"name\": \"%s\",\n  \"creator\": \"%s\",\n", format, json_escape(name).c_str(),
                  json_escape(creator_name()).c_str());
     // the map it's made on (the game's track id; files from before have none: the mainland's)
     // (an event saved again keeps its own: its file's, read before it's written over; a new one is this map's)
@@ -369,11 +387,90 @@ int layout_track(const std::string& name, const std::string& dir, std::string* t
 }
 std::vector<std::string> layout_files() { return json_files(layouts_dir()); }
 std::string layout_save(const std::string& name) { return save_props(layouts_dir(), "EventLab layout", name, g_layout, &g_route); }
+// A route's line untangled: where it crosses itself, or comes back within 3 m of itself (across the ground, at the
+// same height within 4 m), 25 to 250 m of line later, the stretch between is cut out. Recording a route, a car that
+// spins, reverses or turns round and drives the same bit again leaves a knot: RAK74's NICE GARDEN WALK went up past
+// its first checkpoint's corner, back down 30 m and up again, and the race's Drivatars, following the line, piled
+// into each other there. A real hairpin's two sides are never within 3 m. A stretch with a checkpoint out in it (more
+// than 15 m from the cut) is kept: an out-and-back to a gate is the route. Returns the metres cut.
+float route_untangle(Route& r) {
+    const size_t n = r.line.size() / 3;
+    if (n < 16) return 0.f;
+    auto P = [&](size_t k) { return &r.line[k * 3]; };
+    std::vector<float> S(n, 0.f);
+    for (size_t k = 1; k < n; ++k) {
+        const float* a = P(k - 1);
+        const float* b = P(k);
+        S[k] = S[k - 1] + std::sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]) + (b[2] - a[2]) * (b[2] - a[2]));
+    }
+    const float total = S[n - 1];
+    std::vector<size_t> gate_at;   // each gate's nearest point on the line
+    for (const Gate& g : r.gates) {
+        size_t best = 0;
+        float bd    = 1e30f;
+        for (size_t k = 0; k < n; ++k) {
+            const float* q = P(k);
+            const float d  = (q[0] - g.pos[0]) * (q[0] - g.pos[0]) + (q[1] - g.pos[1]) * (q[1] - g.pos[1]) + (q[2] - g.pos[2]) * (q[2] - g.pos[2]);
+            if (d < bd) bd = d, best = k;
+        }
+        gate_at.push_back(best);
+    }
+    auto side = [](const float* p, const float* q, const float* t) { return (q[0] - p[0]) * (t[2] - p[2]) - (q[2] - p[2]) * (t[0] - p[0]); };
+    auto crosses = [&](const float* a, const float* b, const float* c, const float* d) {
+        return side(a, b, c) * side(a, b, d) < 0.f && side(c, d, a) * side(c, d, b) < 0.f;
+    };
+    auto off_cut = [](const float* g, const float* a, const float* b) {   // a gate's distance from the cut a-b, across the ground
+        const float abx = b[0] - a[0], abz = b[2] - a[2], agx = g[0] - a[0], agz = g[2] - a[2], l = abx * abx + abz * abz;
+        const float t = l > 1e-6f ? std::clamp((agx * abx + agz * abz) / l, 0.f, 1.f) : 0.f;
+        return std::hypot(agx - abx * t, agz - abz * t);
+    };
+    std::vector<float> out;
+    out.reserve(r.line.size());
+    float cut = 0.f;
+    for (size_t i = 0; i < n;) {
+        out.insert(out.end(), P(i), P(i) + 3);
+        size_t next = 0;
+        for (size_t j = i + 2; j < n && S[j] - S[i] <= 250.f; ++j) {
+            const float run = S[j] - S[i];
+            if (run < 25.f || run >= total * 0.5f || std::fabs(P(i)[1] - P(j)[1]) >= 4.f) continue;
+            size_t to = 0;
+            if (std::hypot(P(i)[0] - P(j)[0], P(i)[2] - P(j)[2]) < 3.f) to = j;
+            else if (j + 1 < n && crosses(P(i), P(i + 1), P(j), P(j + 1))) to = j + 1;
+            if (!to) continue;
+            bool keep = false;
+            for (size_t g = 0; g < r.gates.size() && !keep; ++g)
+                keep = gate_at[g] > i && gate_at[g] < to && off_cut(r.gates[g].pos, P(i), P(to)) > 15.f;
+            if (!keep) next = to;
+        }
+        if (next) {
+            cut += S[next] - S[i];
+            i = next;
+        } else {
+            ++i;
+        }
+    }
+    if (cut > 0.f) r.line = std::move(out);
+    return cut;
+}
+
+namespace {
+std::string load_untangled(const std::string& dir, const std::string& name, std::vector<Prop>* out, Route* route) {
+    std::string err = load_props(dir, "layout", name, out, route);
+    if (err.empty() && route)
+        if (const float cut = route_untangle(*route); cut > 0.f) {
+            static std::mutex mu;   // (said once a layout: the hub reads them all each time it lists them)
+            static std::set<std::string> told;
+            std::scoped_lock lk{mu};
+            if (told.insert(dir + "\\" + name).second) logf("layout %s: %.0f m of knots cut from its route's line", name.c_str(), cut);
+        }
+    return err;
+}
+} // namespace
 std::string layout_load_in(const std::string& dir, const std::string& name, std::vector<Prop>* out, Route* route) {
-    return load_props(dir, "layout", name, out, route);
+    return load_untangled(dir, name, out, route);
 }
 std::string layout_load(const std::string& name, std::vector<Prop>* out, Route* route) {
-    return load_props(layouts_dir(), "layout", name, out, route);
+    return load_untangled(layouts_dir(), name, out, route);
 }
 
 std::string layout_set_title(const std::string& name, const std::string& title) {

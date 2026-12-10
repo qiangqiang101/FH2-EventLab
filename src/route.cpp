@@ -202,6 +202,7 @@ void save_now(const char* why) {
     {
         std::scoped_lock lk{g_layout_mu};
         g_route = g_r;
+        if (const float cut = route_untangle(g_route); cut > 0.f) logf("route: %.0f m of knots cut from the line", cut);
         name    = g_layout_name;
         if (name.empty() || name == "untitled") {
             SYSTEMTIME t;
@@ -645,6 +646,35 @@ void share_event() {
                                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             if (const std::string why = community_can_share(); !why.empty())
                 return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"), why, {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
+            {
+                std::string name;
+                {
+                    std::scoped_lock lk{g_layout_mu};
+                    name = g_layout_name;
+                }
+                if (const std::string code = community_own_share_code("event", name); !code.empty())
+                    // shared before by this player: its new version can replace it (its share code, downloads and favourites kept)
+                    return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"),
+                                           // L10N(max=200): the SHARE dialog's message when the player shared this Event before; {code} is its share code (9 digits: 482 913 057); UPDATE and SHARE AS NEW are its choices
+                                           fh2_fill(FH2_TR(g_api, g_mod, "event.Share.again", "You shared this Event before (share code {code}). UPDATE replaces it in COMMUNITY EVENTS, keeping its share code, downloads and favorites. SHARE AS NEW shares it again as another Event."),
+                                                    {{"code", community_code_text(code)}}),
+                                           // L10N(max=24): the SHARE dialog's choice that replaces the player's shared Event with this version, in capitals
+                                           {FH2_TR(g_api, g_mod, "event.Share.update", "UPDATE"),
+                                            // L10N(max=24): the SHARE dialog's choice that shares the Event again as a new one, in capitals
+                                            FH2_TR(g_api, g_mod, "event.Share.asnew", "SHARE AS NEW"),
+                                            FH2_TR(g_api, g_mod, "route.choice.cancel", "CANCEL")},
+                                           [](int y) {
+                                               if (y != 0 && y != 1) return;
+                                               save_now("share");
+                                               std::string n;
+                                               {
+                                                   std::scoped_lock lk{g_layout_mu};
+                                                   n = g_layout_name;
+                                               }
+                                               community_share("event", n, y == 0);
+                                               ui::toast(FH2_TR(g_api, g_mod, "event.Share.sending", "Sharing your Event..."));
+                                           });
+            }
             return ui::dialog_open(FH2_TR(g_api, g_mod, "event.Share.label", "SHARE"),
                                    // L10N(max=200): the SHARE dialog's message
                                    FH2_TR(g_api, g_mod, "event.Share.confirm", "Share your Event? Everyone on the community server can download and drive it."),

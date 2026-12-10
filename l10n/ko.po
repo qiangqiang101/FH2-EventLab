@@ -569,82 +569,90 @@ msgid "Sharing needs the CommunityGarage mod, with its community server set up."
 msgstr "공유하려면 커뮤니티 서버가 설정된 CommunityGarage 모드가 필요합니다."
 
 #. a note when SHARE couldn't read the event's or prefab's own file
-#: src/community.cpp:844
+#: src/community.cpp:857
 #, max-length:90
 msgctxt "community.note.nofile"
 msgid "Its file couldn't be read."
 msgstr "파일을 읽을 수 없습니다."
 
 #. a note when SHARE found no picture to send (events and prefabs get one as they're saved)
-#: src/community.cpp:849
+#: src/community.cpp:862
 #, max-length:90
 msgctxt "community.note.nopicture"
 msgid "It has no picture yet: save it again to take one."
 msgstr "아직 사진이 없습니다: 다시 저장하면 사진을 찍습니다."
 
+#. a note when the player's shared event or prefab was replaced by its new version; {name} is its title, {code} its share code (9 digits: 482 913 057)
+#: src/community.cpp:892
+#, max-length:120
+msgctxt "community.note.updated"
+msgid "{name} is updated in COMMUNITY. Its share code is still {code}."
+msgstr "커뮤니티의 {name}을(를) 업데이트했습니다. 공유 코드는 그대로 {code}입니다."
+
+
 #. a note when an event or prefab was shared; {name} is its title
-#: src/community.cpp:868
+#: src/community.cpp:896
 #, max-length:90
 msgctxt "community.note.shared"
 msgid "{name} is shared: it's in COMMUNITY for everyone."
 msgstr "{name}을(를) 공유했습니다: 이제 커뮤니티에서 모두가 볼 수 있습니다."
 
 #. a note when an event or prefab was shared; {name} is its title, {code} its share code (9 digits: 482 913 057)
-#: src/community.cpp:870
+#: src/community.cpp:898
 #, max-length:120
 msgctxt "community.note.sharedcode"
 msgid "{name} is shared. Its share code is {code}: anyone can find it by searching for that."
 msgstr "{name}을(를) 공유했습니다. 공유 코드는 {code}입니다: 누구나 이 코드로 검색해 찾을 수 있습니다."
 
 #. a note when the player downloads an event they have already; {name} is its name in MY EVENTS
-#: src/community.cpp:912
+#: src/community.cpp:940
 #, max-length:90
 msgctxt "community.note.have.event"
 msgid "{name} is in MY EVENTS already."
 msgstr "{name}은(는) 이미 내 이벤트에 있습니다."
 
 #. a note when the player downloads a prefab they have already; {name} is its name in MY PREFABS
-#: src/community.cpp:914
+#: src/community.cpp:942
 #, max-length:90
 msgctxt "community.note.have.prefab"
 msgid "{name} is in MY PREFABS already."
 msgstr "{name}은(는) 이미 내 조립품에 있습니다."
 
 #. a downloaded event or prefab failed EventLab's own checks
-#: src/community.cpp:918 src/community.cpp:959
+#: src/community.cpp:946 src/community.cpp:987
 #, max-length:90
 msgctxt "community.note.badfile"
 msgid "It isn't a file EventLab can use, so it wasn't saved."
 msgstr "EventLab에서 사용할 수 없는 파일이라 저장하지 않았습니다."
 
 #. a note when a downloaded event or prefab couldn't be saved
-#: src/community.cpp:928
+#: src/community.cpp:956
 #, max-length:90
 msgctxt "community.note.nosave"
 msgid "It couldn't be saved."
 msgstr "저장할 수 없습니다."
 
 #. a note when an event was downloaded; {name} is its name in MY EVENTS
-#: src/community.cpp:937
+#: src/community.cpp:965
 #, max-length:90
 msgctxt "community.note.downloaded.event"
 msgid "{name} is in MY EVENTS now."
 msgstr "{name}이(가) 이제 내 이벤트에 있습니다."
 
-#: src/community.cpp:940
+#: src/community.cpp:968
 msgctxt "community.note.downloaded.prefab2"
 msgid "{name} is in MY PREFABS now (it shows there the next time you open PREFABS)."
 msgstr "{name}이(가) 이제 내 조립품에 있습니다(다음에 조립품을 열 때 표시됩니다)."
 
 #. a note after the player reported something in COMMUNITY
-#: src/community.cpp:981
+#: src/community.cpp:1009
 #, max-length:90
 msgctxt "community.note.reported"
 msgid "Reported. Thank you: the moderators will look at it."
 msgstr "신고했습니다. 감사합니다: 관리자가 검토할 것입니다."
 
 #. a note after the player removed one of their own shared events or prefabs from the server
-#: src/community.cpp:996
+#: src/community.cpp:1024
 #, max-length:90
 msgctxt "community.note.removed"
 msgid "Removed from COMMUNITY."
@@ -1190,21 +1198,21 @@ msgid "Build your own events: place props, design race routes and race them agai
 msgstr "나만의 이벤트를 만드십시오: 소품을 배치하고, 레이스 경로를 설계하고, Drivatar와 레이스를 펼치십시오."
 
 #. the race intro's title panel, under the event's creator's gamertag ("<GAMERTAG> PRESENTS"), in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1091
+#: src/gamerace.cpp:1238
 #, max-length:24
 msgctxt "race.intro.presents"
 msgid "PRESENTS"
 msgstr "제공"
 
 #. a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1469
+#: src/gamerace.cpp:1616
 #, max-length:24
 msgctxt "race.title.circuit"
 msgid "EVENTLAB CIRCUIT"
 msgstr "EVENTLAB 서킷"
 
 #. a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1471
+#: src/gamerace.cpp:1618
 #, max-length:24
 msgctxt "race.title.sprint"
 msgid "EVENTLAB SPRINT"
@@ -2066,21 +2074,21 @@ msgid "Your events, layouts and prefabs."
 msgstr "내 이벤트, 배치, 조립품."
 
 #. why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
-#: src/layout.cpp:266 src/layout.cpp:321
+#: src/layout.cpp:269 src/layout.cpp:339
 #, max-length:90
 msgctxt "misc.layout.bad_name"
 msgid "a name is letters, digits, spaces, - and _ (up to 64)"
 msgstr "이름은 글자, 0-9, 공백, - 및 _만 가능합니다(최대 64자)"
 
 #. why a prefab couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the prefab's name
-#: src/layout.cpp:327
+#: src/layout.cpp:345
 #, max-length:90
 msgctxt "misc.layout.no_prefab"
 msgid "no prefab called {name}"
 msgstr "{name}(이)라는 조립품이 없습니다"
 
 #. why an event couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the event's file name
-#: src/layout.cpp:329
+#: src/layout.cpp:347
 #, max-length:90
 msgctxt "misc.layout.no_layout"
 msgid "no layout called {name}"
@@ -2094,112 +2102,112 @@ msgid "{km} KM"
 msgstr "{km} KM"
 
 #. a message at the bottom of the screen in route mode
-#: src/route.cpp:219
+#: src/route.cpp:220
 #, max-length:90
 msgctxt "route.toast.saveFailed"
 msgid "The route couldn't be saved"
 msgstr "경로를 저장할 수 없습니다"
 
 #. a message at the bottom of the screen as route mode starts; X is the pad's X button
-#: src/route.cpp:384
+#: src/route.cpp:385
 #, max-length:90
 msgctxt "route.toast.driveToStart"
 msgid "Drive to where your route starts and press X to place the start line"
 msgstr "경로를 시작할 곳으로 이동한 후 X를 눌러 출발선을 배치하십시오"
 
 #. a message at the bottom of the screen; X is the pad's X button
-#: src/route.cpp:391
+#: src/route.cpp:392
 #, max-length:90
 msgctxt "route.toast.startFirst"
 msgid "Place the start line first (X)"
 msgstr "먼저 출발선을 배치하십시오(X)"
 
 #. a message at the bottom of the screen, when the finish line is asked for too soon
-#: src/route.cpp:394
+#: src/route.cpp:395
 #, max-length:90
 msgctxt "route.toast.tooShort"
 msgid "Place a checkpoint or drive on a little first"
 msgstr "먼저 체크포인트를 배치하거나 조금 더 주행하십시오"
 
 #. a dialog's title, in capitals
-#: src/route.cpp:396
+#: src/route.cpp:397
 #, max-length:28
 msgctxt "route.finish.title"
 msgid "FINISH ROUTE"
 msgstr "경로 완료"
 
 #. the FINISH ROUTE dialog's message; Blueprint Builder is EventLab's object editor
-#: src/route.cpp:398
+#: src/route.cpp:399
 #, max-length:200
 msgctxt "route.finish.message"
 msgid "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added in Blueprint Builder."
 msgstr "결승선을 배치하고 계속하시겠습니까? 블루프린트 빌더에서 추가한 오브젝트를 포함하여 경로는 나중에 편집할 수 있습니다."
 
 #. a dialog's choice, in capitals
-#: src/route.cpp:402 src/route.cpp:528 src/route.cpp:542 src/route.cpp:651 src/route.cpp:717 src/route.cpp:729
+#: src/route.cpp:403 src/route.cpp:529 src/route.cpp:543 src/route.cpp:681 src/route.cpp:747 src/route.cpp:759
 #, max-length:12, max-length:24
 msgctxt "route.choice.yes"
 msgid "YES"
 msgstr "예"
 
 #. a dialog's choice, in capitals
-#: src/route.cpp:404 src/route.cpp:530 src/route.cpp:544 src/route.cpp:651 src/route.cpp:719 src/route.cpp:731
+#: src/route.cpp:405 src/route.cpp:531 src/route.cpp:545 src/route.cpp:681 src/route.cpp:749 src/route.cpp:761
 #, max-length:12, max-length:24
 msgctxt "route.choice.no"
 msgid "NO"
 msgstr "아니요"
 
 #. a message at the bottom of the screen (REDRAW ROUTE with no start line); X is the pad's X button
-#: src/route.cpp:444
+#: src/route.cpp:445
 #, max-length:90
 msgctxt "route.toast.noStartLine"
 msgid "There's no start line yet: drive there and press X"
 msgstr "아직 출발선이 없습니다: 그곳으로 이동해 X를 누르십시오"
 
 #. a message at the bottom of the screen (QUIT, SAVE AND QUIT)
-#: src/route.cpp:481
+#: src/route.cpp:482
 #, max-length:90
 msgctxt "route.toast.objectsSaveFailed"
 msgid "The objects couldn't be saved"
 msgstr "오브젝트를 저장할 수 없습니다"
 
 #. the route mode menu's title (Start button), in capitals
-#: src/route.cpp:502
+#: src/route.cpp:503
 #, max-length:28
 msgctxt "route.options.title"
 msgid "ROUTE OPTIONS"
 msgstr "경로 옵션"
 
 #. a choice in ROUTE OPTIONS, in capitals
-#: src/route.cpp:504
+#: src/route.cpp:505
 #, max-length:24
 msgctxt "route.options.finish"
 msgid "PLACE FINISH LINE"
 msgstr "결승선 배치"
 
 #. a choice in ROUTE OPTIONS (opens the game's map), in capitals
-#: src/route.cpp:506
+#: src/route.cpp:507
 #, max-length:24
 msgctxt "route.options.map"
 msgid "VIEW MAP"
 msgstr "지도 보기"
 
 #. a choice in ROUTE OPTIONS (EventLab's object editor), in capitals
-#: src/route.cpp:508
+#: src/route.cpp:509
 #, max-length:24
 msgctxt "route.options.builder"
 msgid "BLUEPRINT BUILDER"
 msgstr "블루프린트 빌더"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
-#: src/route.cpp:510 src/route.cpp:523
+#: src/route.cpp:511 src/route.cpp:524
 #, max-length:24
 msgctxt "route.options.deleteAll"
 msgid "DELETE ALL OBJECTS"
 msgstr "모든 오브젝트 삭제"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
-#: src/route.cpp:512 src/route.cpp:537
+#: src/route.cpp:513 src/route.cpp:538
 #, max-length:24
 msgctxt "route.options.redraw"
 msgid "REDRAW ROUTE"
@@ -2207,126 +2215,126 @@ msgstr "경로 다시 그리기"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
 #. a choice in ROUTE CREATION COMPLETE, in capitals
-#: src/route.cpp:514 src/route.cpp:550 src/route.cpp:579
+#: src/route.cpp:515 src/route.cpp:551 src/route.cpp:580
 #, max-length:24
 msgctxt "route.options.quit"
 msgid "QUIT"
 msgstr "종료"
 
 #. the DELETE ALL OBJECTS dialog's message
-#: src/route.cpp:525
+#: src/route.cpp:526
 #, max-length:200
 msgctxt "route.deleteAll.message"
 msgid "Are you sure you want to delete all of the objects placed in Blueprint Builder?"
 msgstr "블루프린트 빌더에서 배치한 모든 오브젝트를 삭제하시겠습니까?"
 
 #. a message at the bottom of the screen
-#: src/route.cpp:533
+#: src/route.cpp:534
 #, max-length:90
 msgctxt "route.toast.allDeleted"
 msgid "All objects deleted"
 msgstr "모든 오브젝트를 삭제했습니다"
 
 #. the REDRAW ROUTE dialog's message
-#: src/route.cpp:539
+#: src/route.cpp:540
 #, max-length:200
 msgctxt "route.redraw.message"
 msgid "Are you sure you want to redraw your route? You'll go back to the start line."
 msgstr "경로를 다시 그리시겠습니까? 출발선으로 돌아갑니다."
 
 #. the QUIT dialog's message; MY EVENTS and Edit Event are EventLab's menu and its choice
-#: src/route.cpp:552
+#: src/route.cpp:553
 #, max-length:200
 msgctxt "route.quit.message"
 msgid "Do you want to save your objects before you quit? A route that isn't finished isn't saved: MY EVENTS keeps the objects, and Edit Event there draws the route later."
 msgstr "종료하기 전에 오브젝트를 저장하시겠습니까? 완료되지 않은 경로는 저장되지 않습니다: 내 이벤트에 오브젝트가 남고, 그곳의 이벤트 편집으로 나중에 경로를 그릴 수 있습니다."
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:556
+#: src/route.cpp:557
 #, max-length:24
 msgctxt "route.quit.save"
 msgid "SAVE AND QUIT"
 msgstr "저장 후 종료"
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:558
+#: src/route.cpp:559
 #, max-length:24
 msgctxt "route.quit.discard"
 msgid "QUIT WITHOUT SAVING"
 msgstr "저장하지 않고 종료"
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:560
+#: src/route.cpp:561
 #, max-length:24
 msgctxt "route.quit.cancel"
 msgid "CANCEL"
 msgstr "취소"
 
 #. a dialog's title once the finish line's placed and the route named, in capitals
-#: src/route.cpp:571
+#: src/route.cpp:572
 #, max-length:28
 msgctxt "route.complete.title"
 msgid "ROUTE CREATION COMPLETE"
 msgstr "경로 제작 완료"
 
 #. the ROUTE CREATION COMPLETE dialog's message
-#: src/route.cpp:573
+#: src/route.cpp:574
 #, max-length:200
 msgctxt "route.complete.message"
 msgid "What would you like to do next?"
 msgstr "다음으로 무엇을 하시겠습니까?"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals (opens the event page); keep it as short as you can
-#: src/route.cpp:575
+#: src/route.cpp:576
 #, max-length:32
 msgctxt "route.complete.createEvent"
 msgid "CREATE EVENT WITH THIS ROUTE"
 msgstr "이 경로로 이벤트 만들기"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals
-#: src/route.cpp:577
+#: src/route.cpp:578
 #, max-length:24
 msgctxt "route.complete.edit"
 msgid "EDIT ROUTE"
 msgstr "경로 편집"
 
 #. the event page's row (renames the event), in capitals; also the name keyboard's title
-#: src/route.cpp:593
+#: src/route.cpp:594
 #, max-length:24
 msgctxt "event.Name.label"
 msgid "EDIT NAME"
 msgstr "이름 편집"
 
 #. the event page's row, in capitals; also the description keyboard's title
-#: src/route.cpp:595
+#: src/route.cpp:596
 #, max-length:24
 msgctxt "event.Description.label"
 msgid "DESCRIPTION"
 msgstr "설명"
 
 #. the event page's row (draws the event's route), in capitals; also its dialog's title
-#: src/route.cpp:597
+#: src/route.cpp:598
 #, max-length:24
 msgctxt "event.Route.label"
 msgid "CREATE/CHOOSE ROUTE"
 msgstr "경로 만들기/선택"
 
 #. the event page's row (the event's objects in Blueprint Builder), in capitals
-#: src/route.cpp:599
+#: src/route.cpp:600
 #, max-length:24
 msgctxt "event.Blueprint.label"
 msgid "EDIT BLUEPRINT"
 msgstr "블루프린트 편집"
 
 #. the event page's row (takes the event's flyer photo), in capitals
-#: src/route.cpp:601
+#: src/route.cpp:602
 #, max-length:24
 msgctxt "event.Flyer.label"
 msgid "CUSTOM FLYER"
 msgstr "사용자 지정 포스터"
 
 #. the event page's row (drives the event as a race), in capitals; also its dialog's title
-#: src/route.cpp:603
+#: src/route.cpp:604
 #, max-length:24
 msgctxt "event.TestDrive.label"
 msgid "TEST DRIVE"
@@ -2334,218 +2342,238 @@ msgstr "시험 주행"
 
 #. the event page's row, in capitals; also its dialog's title
 #. a dialog's choice, in capitals
-#: src/route.cpp:605 src/route.cpp:797
+#: src/route.cpp:606 src/route.cpp:827
 #, max-length:24
 msgctxt "event.Publish.label"
 msgid "PUBLISH"
 msgstr "게시"
 
 #. the EDIT NAME row's description on the event page
-#: src/route.cpp:613
+#: src/route.cpp:614
 #, max-length:300
 msgctxt "event.Name.description"
 msgid "Change the name of your Event."
 msgstr "이벤트의 이름을 변경합니다."
 
 #. the DESCRIPTION row's description on the event page
-#: src/route.cpp:615
+#: src/route.cpp:616
 #, max-length:300
 msgctxt "event.Description.description"
 msgid "Add a description of your Event."
 msgstr "이벤트에 설명을 추가합니다."
 
 #. the CREATE/CHOOSE ROUTE row's description on the event page
-#: src/route.cpp:617
+#: src/route.cpp:618
 #, max-length:300
 msgctxt "event.Route.description"
 msgid "Drive your route again."
 msgstr "경로를 다시 주행합니다."
 
 #. the EDIT BLUEPRINT row's description on the event page
-#: src/route.cpp:620
+#: src/route.cpp:621
 #, max-length:300
 msgctxt "event.Blueprint.description"
 msgid "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it."
 msgstr "블루프린트 빌더에서 이벤트의 오브젝트를 추가, 이동, 제거합니다. 나가면 여기로 돌아옵니다."
 
 #. the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
-#: src/route.cpp:623
+#: src/route.cpp:624
 #, max-length:300
 msgctxt "event.Flyer.description"
 msgid "Take a photo for your Event's flyer: MY EVENTS shows it."
 msgstr "이벤트 포스터에 쓸 사진을 찍습니다: 내 이벤트에 표시됩니다."
 
 #. the TEST DRIVE row's description on the event page
-#: src/route.cpp:626
+#: src/route.cpp:627
 #, max-length:300
 msgctxt "event.TestDrive.description"
 msgid "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish."
 msgstr "이벤트를 주행해 완주할 수 있는지 확인합니다. 게시하려면 먼저 시험 주행을 완료해야 합니다."
 
 #. the PUBLISH row's description on the event page; keep the folder name as it is
-#: src/route.cpp:629
+#: src/route.cpp:630
 #, max-length:300
 msgctxt "event.Publish.description"
 msgid "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share."
 msgstr "이벤트를 게시합니다: fh2-mods\\EventLab\\published에 저장되어 공유할 수 있습니다."
 
 #. the PUBLISH dialog's choice that uploads the event to the community server, in capitals
-#: src/route.cpp:642 src/route.cpp:647 src/route.cpp:648 src/route.cpp:799
+#: src/route.cpp:643 src/route.cpp:648 src/route.cpp:657 src/route.cpp:678 src/route.cpp:829
 #, max-length:24, max-length:30
 msgctxt "event.Share.label"
 msgid "SHARE"
 msgstr "공유"
 
 #. the SHARE dialog's message before a test drive's been completed
-#: src/route.cpp:644
+#: src/route.cpp:645
 #, max-length:200
 msgctxt "event.Share.untested"
 msgid "Complete a test drive of your Event before you share it."
 msgstr "공유하기 전에 이벤트의 시험 주행을 완료하십시오."
 
 #. a dialog's only choice, in capitals
-#: src/route.cpp:645 src/route.cpp:647 src/route.cpp:686 src/route.cpp:693 src/route.cpp:769 src/route.cpp:776 src/route.cpp:790
+#: src/route.cpp:646 src/route.cpp:648 src/route.cpp:716 src/route.cpp:723 src/route.cpp:799 src/route.cpp:806 src/route.cpp:820
 #, max-length:12, max-length:24
 msgctxt "route.choice.ok"
 msgid "OK"
 msgstr "확인"
 
-#. the SHARE dialog's message
-#: src/route.cpp:650
+#. the SHARE dialog's message when the player shared this Event before; {code} is its share code (9 digits: 482 913 057); UPDATE and SHARE AS NEW are its choices
+#: src/route.cpp:659
 #, max-length:200
-msgctxt "event.Share.confirm"
-msgid "Share your Event? Everyone on the community server can download and drive it."
-msgstr "이벤트를 공유하시겠습니까? 커뮤니티 서버의 모든 사람이 다운로드해 주행할 수 있습니다."
+msgctxt "event.Share.again"
+msgid "You shared this Event before (share code {code}). UPDATE replaces it in COMMUNITY EVENTS, keeping its share code, downloads and favorites. SHARE AS NEW shares it again as another Event."
+msgstr "이 이벤트는 이미 공유했습니다(공유 코드 {code}). 업데이트는 커뮤니티 이벤트의 이벤트를 교체하며 공유 코드, 다운로드, 즐겨찾기는 유지됩니다. 새로 공유는 다른 이벤트로 다시 공유합니다."
+
+#. the SHARE dialog's choice that replaces the player's shared Event with this version, in capitals
+#: src/route.cpp:662
+#, max-length:24
+msgctxt "event.Share.update"
+msgid "UPDATE"
+msgstr "업데이트"
+
+#. the SHARE dialog's choice that shares the Event again as a new one, in capitals
+#: src/route.cpp:664
+#, max-length:24
+msgctxt "event.Share.asnew"
+msgid "SHARE AS NEW"
+msgstr "새로 공유"
+
+#. a dialog's choice, in capitals
+#: src/route.cpp:665 src/route.cpp:831
+#, max-length:12, max-length:24
+msgctxt "route.choice.cancel"
+msgid "CANCEL"
+msgstr "취소"
 
 #. a note at the bottom of the screen while SHARE uploads the event
-#: src/route.cpp:662
+#: src/route.cpp:675 src/route.cpp:692
 #, max-length:90
 msgctxt "event.Share.sending"
 msgid "Sharing your Event..."
 msgstr "이벤트 공유 중..."
 
+#. the SHARE dialog's message
+#: src/route.cpp:680
+#, max-length:200
+msgctxt "event.Share.confirm"
+msgid "Share your Event? Everyone on the community server can download and drive it."
+msgstr "이벤트를 공유하시겠습니까? 커뮤니티 서버의 모든 사람이 다운로드해 주행할 수 있습니다."
+
 #. a dialog's title after PUBLISH, in capitals
-#: src/route.cpp:681
+#: src/route.cpp:711
 #, max-length:28
 msgctxt "event.published.title"
 msgid "EVENT PUBLISHED"
 msgstr "이벤트 게시됨"
 
 #. the EVENT PUBLISHED dialog's message; keep the folder and file names (.json, .swatchbin, layouts) as they are
-#: src/route.cpp:683
+#: src/route.cpp:713
 #, max-length:200
 msgctxt "event.published.message"
 msgid "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder."
 msgstr "이벤트가 fh2-mods\\EventLab\\published에 있습니다. .json 및 .swatchbin 파일을 공유하면 다른 사람이 자신의 layouts 폴더에 넣습니다."
 
 #. a dialog's title when PUBLISH fails, in capitals
-#: src/route.cpp:689
+#: src/route.cpp:719
 #, max-length:28
 msgctxt "event.publishFailed.title"
 msgid "COULDN'T PUBLISH"
 msgstr "게시할 수 없음"
 
 #. the COULDN'T PUBLISH dialog's message; keep the folder name as it is
-#: src/route.cpp:691
+#: src/route.cpp:721
 #, max-length:200
 msgctxt "event.publishFailed.message"
 msgid "The Event's file couldn't be copied to fh2-mods\\EventLab\\published."
 msgstr "이벤트 파일을 fh2-mods\\EventLab\\published에 복사할 수 없습니다."
 
 #. the on-screen keyboard's description when renaming the event (EDIT NAME)
-#: src/route.cpp:706
+#: src/route.cpp:736
 #, max-length:200
 msgctxt "event.Name.keyboard"
 msgid "The game's race shows this name."
 msgstr "게임의 레이스에 이 이름이 표시됩니다."
 
 #. the on-screen keyboard's description when typing the event's description
-#: src/route.cpp:710
+#: src/route.cpp:740
 #, max-length:200
 msgctxt "event.Description.keyboard"
 msgid "What your Event is about."
 msgstr "이벤트에 대한 설명입니다."
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with no route yet
-#: src/route.cpp:715
+#: src/route.cpp:745
 #, max-length:200
 msgctxt "event.Route.create"
 msgid "Create your route? Drive to where it starts and place its start line."
 msgstr "경로를 만드시겠습니까? 시작할 곳으로 이동해 출발선을 배치하십시오."
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with a route; X is the pad's X button
-#: src/route.cpp:725
+#: src/route.cpp:755
 #, max-length:200
 msgctxt "event.Route.recreate"
 msgid "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it started: place the new start line with X."
 msgstr "경로를 다시 만드시겠습니까? 출발선/결승선과 체크포인트가 제거되고 경로가 시작된 곳으로 이동합니다: X로 새 출발선을 배치하십시오."
 
 #. the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
-#: src/route.cpp:767
+#: src/route.cpp:797
 #, max-length:200
 msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "이벤트에 아직 경로가 없습니다: 먼저 만드십시오(경로 만들기/선택)."
 
 #. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
-#: src/route.cpp:773
+#: src/route.cpp:803
 #, max-length:200
 msgctxt "event.TestDrive.needsExtraOptions2"
 msgid "The test drive is the game's own race, which needs the Extra Options mod."
 msgstr "시험 주행은 게임 자체 레이스이며, Extra Options 모드가 필요합니다."
 
-
 #. the PUBLISH dialog's message before a test drive's been completed
-#: src/route.cpp:788
+#: src/route.cpp:818
 #, max-length:200
 msgctxt "event.Publish.untested"
 msgid "Complete a test drive of your Event before you publish it."
 msgstr "게시하기 전에 이벤트의 시험 주행을 완료하십시오."
 
 #. the PUBLISH dialog's message; PUBLISH and SHARE are its choices, CommunityGarage a mod's name
-#: src/route.cpp:795
+#: src/route.cpp:825
 #, max-length:200
 msgctxt "event.Publish.choose2"
 msgid "PUBLISH puts your Event in fh2-mods\\EventLab\\published. SHARE puts it in COMMUNITY EVENTS for every EventLab player (sharing needs the CommunityGarage mod)."
 msgstr "게시는 이벤트를 fh2-mods\\EventLab\\published에 저장합니다. 공유는 모든 EventLab 플레이어를 위해 커뮤니티 이벤트에 올립니다(공유하려면 CommunityGarage 모드가 필요합니다)."
 
-#. a dialog's choice, in capitals
-#: src/route.cpp:801
-#, max-length:24
-msgctxt "route.choice.cancel"
-msgid "CANCEL"
-msgstr "취소"
-
 #. the DESCRIPTION row's value on the event page when there's none
-#: src/route.cpp:831
+#: src/route.cpp:861
 #, max-length:30
 msgctxt "event.Description.value.none"
 msgid "No description"
 msgstr "설명 없음"
 
 #. the CREATE/CHOOSE ROUTE row's value on the event page when the event has no route
-#: src/route.cpp:834
+#: src/route.cpp:864
 #, max-length:30
 msgctxt "event.Route.value.none"
 msgid "No route yet"
 msgstr "아직 경로 없음"
 
 #. the CREATE/CHOOSE ROUTE row's value for a circuit (laps); {length} is its length, as 1.2 KM
-#: src/route.cpp:837
+#: src/route.cpp:867
 #, max-length:30
 msgctxt "event.Route.value.circuit"
 msgid "Circuit, {length}"
 msgstr "서킷, {length}"
 
 #. the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
-#: src/route.cpp:839
+#: src/route.cpp:869
 #, max-length:30
 msgctxt "event.Route.value.sprint"
 msgid "Sprint, {length}"
 msgstr "포인트 투 포인트, {length}"
 
 #. the EDIT BLUEPRINT row's value on the event page: how many objects the event has
-#: src/route.cpp:841
+#: src/route.cpp:871
 #, max-length:30
 msgctxt "event.Blueprint.value"
 msgid "{n} object"
@@ -2553,135 +2581,134 @@ msgid_plural "{n} objects"
 msgstr[0] "오브젝트 {n}개"
 
 #. the CUSTOM FLYER row's value on the event page
-#: src/route.cpp:843
+#: src/route.cpp:873
 #, max-length:30
 msgctxt "event.Flyer.value"
 msgid "Photo"
 msgstr "사진"
 
 #. the TEST DRIVE row's value: a test drive's been completed / not yet
-#: src/route.cpp:845
+#: src/route.cpp:875
 #, max-length:30
 msgctxt "event.TestDrive.value.done"
 msgid "Completed"
 msgstr "완료"
 
 #. the TEST DRIVE row's value: no test drive completed yet
-#: src/route.cpp:847
+#: src/route.cpp:877
 #, max-length:30
 msgctxt "event.TestDrive.value.notYet"
 msgid "Not driven yet"
 msgstr "아직 주행 안 함"
 
 #. the PUBLISH row's value once published
-#: src/route.cpp:849
+#: src/route.cpp:879
 #, max-length:30
 msgctxt "event.Publish.value.published"
 msgid "Published"
 msgstr "게시됨"
 
 #. the PUBLISH row's value: test driven, can be published
-#: src/route.cpp:851
+#: src/route.cpp:881
 #, max-length:30
 msgctxt "event.Publish.value.ready"
 msgid "Ready"
 msgstr "준비됨"
 
 #. the PUBLISH row's value: can't be published before a test drive
-#: src/route.cpp:853
+#: src/route.cpp:883
 #, max-length:30
 msgctxt "event.Publish.value.locked"
 msgid "Locked"
 msgstr "잠김"
 
 #. the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
-#: src/route.cpp:862
+#: src/route.cpp:892
 #, max-length:40
 msgctxt "event.flyer.presents"
 msgid "{name} PRESENTS"
 msgstr "{name} 제공"
 
 #. the event page's flyer when the event has no route, in capitals
-#: src/route.cpp:866
+#: src/route.cpp:896
 #, max-length:30
 msgctxt "event.flyer.noRoute"
 msgid "NO ROUTE YET"
 msgstr "아직 경로 없음"
 
 #. the event page's flyer for a circuit, in capitals; {length} is its length, as 1.2 KM
-#: src/route.cpp:869
+#: src/route.cpp:899
 #, max-length:30
 msgctxt "event.flyer.circuit"
 msgid "CIRCUIT  {length}"
 msgstr "서킷  {length}"
 
 #. the event page's flyer for a sprint, in capitals; {length} is its length, as 1.2 KM
-#: src/route.cpp:871
+#: src/route.cpp:901
 #, max-length:30
 msgctxt "event.flyer.sprint"
 msgid "SPRINT  {length}"
 msgstr "포인트 투 포인트  {length}"
 
 #. the route's save screen (after the finish line), its name before it has one, in capitals
-#: src/route.cpp:921
+#: src/route.cpp:951
 #, max-length:30
 msgctxt "route.save.newFile"
 msgid "NEW FILE"
 msgstr "새 파일"
 
 #. the route's save screen, in capitals; {length} is the route's length, as 1.2 KM
-#: src/route.cpp:923
+#: src/route.cpp:953
 #, max-length:30
 msgctxt "route.save.length"
 msgid "ROUTE LENGTH  {length}"
 msgstr "경로 길이  {length}"
 
 #. route mode's HUD, the route's length so far out of the most it can be; {km} and {max} are kilometres, one decimal
-#: src/route.cpp:936
+#: src/route.cpp:966
 #, max-length:20
 msgctxt "route.hud.length"
 msgid "{km}/{max} km"
 msgstr "{km}/{max} km"
 
 #. the on-screen keyboard's title for MY EVENTS' Rename race, in capitals
-#: src/route.cpp:1000
+#: src/route.cpp:1030
 #, max-length:28
 msgctxt "route.rename.title"
 msgid "NAME YOUR RACE"
 msgstr "레이스 이름 지정"
 
 #. the on-screen keyboard's description for Rename race; Enter and Esc are keyboard keys
-#: src/route.cpp:1002
+#: src/route.cpp:1032
 #, max-length:200
 msgctxt "route.rename.description"
 msgid "The game's race shows this name. Enter saves it; Esc keeps the one it had."
 msgstr "게임의 레이스에 이 이름이 표시됩니다. Enter로 저장하고, Esc로 원래 이름을 유지합니다."
 
 #. a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
-#: src/route.cpp:1096
+#: src/route.cpp:1126
 #, max-length:90
 msgctxt "route.toast.circuitNeedsCheckpoint"
 msgid "Place a checkpoint (X) before you come back to the start line: a circuit needs one"
 msgstr "출발선으로 돌아오기 전에 체크포인트를 배치하십시오(X): 서킷에는 하나가 필요합니다"
 
 #. a message at the bottom of the screen when there's no room for another checkpoint
-#: src/route.cpp:1110
+#: src/route.cpp:1140
 #, max-length:90
 msgctxt "route.toast.maxCheckpoints"
 msgid "That's the most checkpoints a route can have"
 msgstr "경로에 배치할 수 있는 체크포인트의 최대 개수입니다"
 
 #. the on-screen keyboard's title after the finish line, in capitals
-#: src/route.cpp:1176
+#: src/route.cpp:1206
 #, max-length:28
 msgctxt "route.name.title"
 msgid "NAME YOUR ROUTE"
 msgstr "경로 이름 지정"
 
 #. the on-screen keyboard's description after the finish line
-#: src/route.cpp:1178
+#: src/route.cpp:1208
 #, max-length:200
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "이벤트 이름: 게임의 레이스에 표시됩니다."
-

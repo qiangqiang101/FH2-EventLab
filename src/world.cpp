@@ -1439,7 +1439,56 @@ void teleport_call(void* a) {
     c->ok = true;
 }
 
+// (Trace=1, research) the player's car dynamics: dumped, or put at a point facing a heading
+std::atomic<int> g_carput_want{0};   // 1 dump, 2 put
+float g_carput[4] = {};
+struct CarputCall {
+    int what;
+    float a[4];
+};
+void carput_call(void* p) {
+    auto* c = static_cast<CarputCall*>(p);
+    using LocalPlayerFn = void* (*)(void* mgr, int index);
+    using PlayerCarFn   = void (*)(void* player, uint8_t** car);
+    void* pm = peek_or<void*>(reinterpret_cast<void*>(g_base + rva::kPlayerManager), 0, nullptr);
+    void* player = pm ? reinterpret_cast<LocalPlayerFn>(g_base + rva::kLocalPlayer)(pm, 0) : nullptr;
+    uint8_t* car = nullptr;
+    if (player) reinterpret_cast<PlayerCarFn>(g_base + rva::kPlayerCar)(player, &car);
+    if (!car) return;
+    if (uint8_t* iface = peek_or<uint8_t*>(car, 0x4C08, nullptr)) {
+        uint8_t* dyn = iface - 0x3A0;
+        if (c->what == 2) {
+            const float h = c->a[3] * 3.14159265f / 180.f, fx = std::sin(h), fz = std::cos(h);
+            // rows as dumped: right +0x20, up +0x30, forward +0x40 (guess, checked by the dump after)
+            const float right[4] = {fz, 0, -fx, 0}, up[4] = {0, 1, 0, 0}, fwd[4] = {fx, 0, fz, 0}, pos[4] = {c->a[0], c->a[1], c->a[2], 1};
+            poke(dyn, 0x20, right), poke(dyn, 0x30, up), poke(dyn, 0x40, fwd), poke(dyn, 0x10, pos);
+            void** dvt = peek_or<void**>(iface, 0, nullptr);
+            if (dvt && reinterpret_cast<uintptr_t>(dvt[0x290 / 8]) == g_base + 0x12E3CF0) {
+                alignas(16) float v[4] = {0, 0, 0, 0};
+                reinterpret_cast<void (*)(void*, const float*)>(dvt[0x290 / 8])(iface, v);
+            }
+        }
+        std::string s;
+        for (int o = 0; o < 0x100; o += 16) {
+            float f[4];
+            if (!peek(dyn, o, &f)) break;
+            char b[96];
+            std::snprintf(b, sizeof b, " +%02X: %.3f %.3f %.3f %.3f;", o, f[0], f[1], f[2], f[3]);
+            s += b;
+        }
+        logf("carput: dyn %p%s", static_cast<void*>(dyn), s.c_str());
+    }
+    void** vt     = peek_or<void**>(car, 0, nullptr);
+    void* release = peek_or<void*>(vt, 0x18, nullptr);
+    if (release && reinterpret_cast<uintptr_t>(release) >= g_base && reinterpret_cast<uintptr_t>(release) < g_base + kGameImageSize)
+        reinterpret_cast<void (*)(uint8_t*)>(release)(car);
+}
+
 void teleport_frame() {
+    if (const int w = g_carput_want.exchange(0)) {
+        CarputCall c{w, {g_carput[0], g_carput[1], g_carput[2], g_carput[3]}};
+        if (!call_guarded(carput_call, &c)) logf("carput: crashed");
+    }
     if (g_tp_want.exchange(false)) {
         TeleportCall c{{g_tp_at[0], g_tp_at[1], g_tp_at[2]}, false};
         if (!call_guarded(teleport_call, &c)) logf("teleport: the game's fast travel crashed");
@@ -1451,6 +1500,11 @@ void teleport_frame() {
         TeleportCall c{{g_tp_at[0], g_tp_at[1], g_tp_at[2]}, false};
         call_guarded(teleport_call, &c);
     }
+}
+
+void world_carput(int what, const float a[4]) {
+    if (a) std::memcpy(g_carput, a, sizeof g_carput);
+    g_carput_want = what;
 }
 
 void world_teleport(const float at[3]) {

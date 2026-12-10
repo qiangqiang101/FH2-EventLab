@@ -43,7 +43,11 @@ void community_list(const std::string& kind, const std::string& query, bool mine
 void community_find(const std::string& kind, const std::string& name, const std::string& creator, const std::string& code,
                     const std::string& sort = "");
 CommunityList community_list_now();
-void community_share(const std::string& kind, const std::string& name);   // a saved event (layouts) or prefab, by file name
+// a saved event (layouts) or prefab, by file name; update: the player's own earlier share of it replaced (the same share
+// code, downloads and favourites), or shared as new if the server has none of theirs with its share code
+void community_share(const std::string& kind, const std::string& name, bool update = false);
+// a saved event's or prefab's share code if the player shared it (its file has one and they're its creator), else ""
+std::string community_own_share_code(const std::string& kind, const std::string& name);
 void community_download(const CommunityItem& it);
 void community_fetch(const CommunityItem& it);   // a shared event into fh2-mods\EventLab\community\<id>.json, to race (not MY EVENTS)
 bool community_fetched(int id);

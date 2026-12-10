@@ -41,8 +41,10 @@ key too. Answers are JSON (`Content-Type: application/json`) except pictures. Pa
 | `GET /eventlab/picture/<id>.jpg` (or `.png`) | | the picture |
 | `POST /eventlab/report/<id>` | | `{"reports": total}`; as liveries: one vote per account and per address, new accounts' count for little, hidden at the threshold |
 | `POST /eventlab/remove/<id>` | | `{"ok": true}`; the uploader's own only |
+| `POST /eventlab/update/<id>` | as share (the same `kind`) | `200 {"id": N, "code": "..."}` (the same id and code); the uploader's own only (`403` otherwise, `404` if it's gone); checked as a share, no daily upload used; its file, title, description, info and picture replaced; its date, downloads, favourites, reports and hiding kept (`meta.updated` set) |
 | `POST /eventlab/favorite/<id>` | `{"on": true/false}` | `{"favorites": n, "popularity": 0..5}`; events only, one per account |
 
+- Updating: a shared file keeps its `share_code` through later saves. SHARE on an event the player shared (the file has a code and they're its creator) asks UPDATE or SHARE AS NEW; UPDATE finds the player's share with that code (`list?mine=1&code=`) and sends `update/<id>`, or shares it as new when they have none with it (removed, or someone else's).
 - `code`: the share code, 9 digits, from the file number by a fixed scramble ((id × A + B) mod 10⁹, A prime to 10), so
   each share has its own and none is reused; `SHARE_CODE_A` / `SHARE_CODE_B` change it (only before anything's shared).
 - `popularity`: stars from the favourites: 0–5 none, 6–15 one, 16–25 two, 26–40 three, 41–60 four, over 60 five.

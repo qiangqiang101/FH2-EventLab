@@ -827,18 +827,31 @@ CommunityList community_list_now() {
     return g_list;
 }
 
-void community_share(const std::string& kind, const std::string& name) {
+std::string community_own_share_code(const std::string& kind, const std::string& name) {
+    std::string data;
+    if (!read_all(eventlab_folder(kind == "event" ? "layouts" : "prefabs") + "\\" + name + ".json", &data)) return "";
+    Json j;
+    if (!parse(data, &j) || j.s("creator") != creator_name()) return "";
+    const std::string d = code_digits(j.s("share_code"));
+    return d.size() == 9 ? d : "";
+}
+
+void community_share(const std::string& kind, const std::string& name, bool update) {
     struct Args {
         std::string kind, name;
+        bool update;
     };
     run(
         [](void* p) {
             std::unique_ptr<Args> a(static_cast<Args*>(p));
             const char* folder = a->kind == "event" ? "layouts" : "prefabs";
             const std::string base = eventlab_folder(folder) + "\\" + a->name;
-            std::string data, pic;
+            std::string data, pic, had;
             Json j;
-            if (read_all(base + ".json", &data)) data = without_share_code(data);   // (its own, from an earlier share or download)
+            if (read_all(base + ".json", &data)) {
+                if (Json old; parse(data, &old)) had = code_digits(old.s("share_code"));
+                data = without_share_code(data);   // (its own, from an earlier share or download)
+            }
             if (data.empty() || !parse(data, &j))
                 // L10N(max=90): a note when SHARE couldn't read the event's or prefab's own file
                 return note(FH2_TR(g_api, g_mod, "community.note.nofile", "Its file couldn't be read."));
@@ -857,12 +870,27 @@ void community_share(const std::string& kind, const std::string& name) {
                                      ",\"data\":" + data + ",\"picture\":" + quote(base64(png)) + "}";
             Server sv;
             if (!server(&sv) || sv.key.empty()) return note(community_can_share());
-            const Answer ans = request(sv, L"POST", "/eventlab/share", body);
-            logf("community: shared %s %s: %d %s", a->kind.c_str(), a->name.c_str(), ans.status, ans.body.substr(0, 200).c_str());
+            // UPDATE: the player's own share with the file's share code (found among theirs), replaced
+            int update_id = 0;
+            if (a->update && had.size() == 9) {
+                const Answer mine = request(sv, L"GET", "/eventlab/list?kind=" + a->kind + "&mine=1&page=0&code=" + had);
+                Json got;
+                if (mine.status == 200 && parse(mine.body, &got))
+                    if (const Json* items = got.get("items"); items && items->type == Json::Arr)
+                        for (const Json& it : items->arr)
+                            if (code_digits(it.s("code")) == had) update_id = static_cast<int>(it.n("id"));
+                if (!update_id) logf("community: %s %s: none of the player's shares has code %s: shared as new", a->kind.c_str(), a->name.c_str(), had.c_str());
+            }
+            const Answer ans = update_id ? request(sv, L"POST", "/eventlab/update/" + std::to_string(update_id), body) : request(sv, L"POST", "/eventlab/share", body);
+            logf("community: %s %s %s: %d %s", update_id ? "updated" : "shared", a->kind.c_str(), a->name.c_str(), ans.status, ans.body.substr(0, 200).c_str());
             if (ans.status != 200) return note(no_answer(ans));
             Json got;
             const std::string code = parse(ans.body, &got) ? community_code_text(got.s("code")) : std::string();
             keep_share_code(base + ".json", got.s("code"));
+            if (update_id)
+                // L10N(max=120): a note when the player's shared event or prefab was replaced by its new version; {name} is its title, {code} its share code (9 digits: 482 913 057)
+                return note(fh2_fill(FH2_TR(g_api, g_mod, "community.note.updated", "{name} is updated in COMMUNITY. Its share code is still {code}."),
+                                     {{"name", title}, {"code", code}}));
             if (code.empty())
                 // L10N(max=90): a note when an event or prefab was shared; {name} is its title
                 return note(fh2_fill(FH2_TR(g_api, g_mod, "community.note.shared", "{name} is shared: it's in COMMUNITY for everyone."), {{"name", title}}));
@@ -870,7 +898,7 @@ void community_share(const std::string& kind, const std::string& name) {
             note(fh2_fill(FH2_TR(g_api, g_mod, "community.note.sharedcode", "{name} is shared. Its share code is {code}: anyone can find it by searching for that."),
                           {{"name", title}, {"code", code}}));
         },
-        new Args{kind, name});
+        new Args{kind, name, update});
 }
 
 // What was downloaded before (community\downloads.txt: "<id> <kind> <name>" a line), so the same one isn't saved twice
