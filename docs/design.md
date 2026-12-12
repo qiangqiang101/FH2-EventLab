@@ -254,7 +254,9 @@ Xbox pad drives the game; screenshots in `C:/tmp/el`).
        route start point for route 251 (D'Orcia Circuit, AnthemOnlineEvents 98; a free-roam online race, not a
        championship's): its entity (0x1908000), `activation_state_machine` (0x19048A0 + 0x3CFE20), started (0x564320).
        EVENT OPTIONS → car → the race's menu → 11 Drivatars, 3 laps, on EventLab's route 9900 (the route id swap);
-       checkpoints count; quitting gives free roam back and the route id back. Needs Extra Options, with Show All Events
+       checkpoints count; quitting gives free roam back and the route id back. With Extra Options installed it's Extra
+       Options' offline race; without it, EventLab's own port of it (offline.cpp: the race flow files written at start,
+       the same call hooks, its own EVENT OPTIONS rows). With Extra Options: Show All Events
        on while the race is set up (EventLab switches it on in memory itself: gamerace.cpp; its apply/prepare hooks 0x8161c1/0x7d7ee8 only take over then, and prepare matches the options page's owner,
        so it must be a real start point: one EventLab made crashed the page or was refused).
        Finding the start points: they're made by the RTTI factory (`CConstructor0<NetworkRouteActivationComponent>`,

@@ -506,21 +506,21 @@ msgid "The community server had a problem ({code})."
 msgstr "커뮤니티 서버에 문제가 발생했습니다({code})."
 
 #. an event's type on its tile in COMMUNITY (capitals)
-#: src/community.cpp:490 src/hub.cpp:218
+#: src/community.cpp:490 src/hub.cpp:225
 #, max-length:12
 msgctxt "community.info.circuit"
 msgid "CIRCUIT"
 msgstr "서킷"
 
 #. an event's type on its tile in COMMUNITY (capitals)
-#: src/community.cpp:492 src/hub.cpp:219
+#: src/community.cpp:492 src/hub.cpp:226
 #, max-length:12
 msgctxt "community.info.sprint"
 msgid "SPRINT"
 msgstr "포인트 투 포인트"
 
 #. an event's details on its tile in COMMUNITY; {type} is CIRCUIT or SPRINT, {km} its length, {n} its objects
-#: src/community.cpp:494 src/hub.cpp:217
+#: src/community.cpp:494 src/hub.cpp:224
 #, max-length:40
 msgctxt "community.info.event"
 msgid "{type}, {km} KM, {n} OBJECTS"
@@ -1190,140 +1190,140 @@ msgctxt "misc.weather.storm"
 msgid "STORM"
 msgstr "폭풍"
 
-#: src/eventlab.cpp:279
+#: src/eventlab.cpp:281
 #, max-length:450
 msgctxt "mod.description"
 msgid "Build your own events: place props, design race routes and race them against Drivatars."
 msgstr "나만의 이벤트를 만드십시오: 소품을 배치하고, 레이스 경로를 설계하고, Drivatar와 레이스를 펼치십시오."
 
 #. the switch for the frosted tiles in the empty places of EVENTLAB > EVENTS' grid of events
-#: src/eventlab.cpp:313
+#: src/eventlab.cpp:316
 #, max-length:30
 msgctxt "setting.Placeholders.label"
 msgid "Empty tile placeholders"
 msgstr "빈 타일"
 
 #. the description of the Empty tile placeholders switch
-#: src/eventlab.cpp:315
+#: src/eventlab.cpp:318
 #, max-length:200
 msgctxt "setting.Placeholders.description"
 msgid "EVENTLAB's grid of events shows a frosted tile in its empty places. Turning it on can cost some frame rate."
 msgstr "EVENTLAB 이벤트 격자의 빈 자리에 반투명 타일을 표시합니다. 켜면 프레임 속도가 떨어질 수 있습니다."
 
 #. the race intro's title panel, under the event's creator's gamertag ("<GAMERTAG> PRESENTS"), in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1239
+#: src/gamerace.cpp:1241
 #, max-length:24
 msgctxt "race.intro.presents"
 msgid "PRESENTS"
 msgstr "제공"
 
 #. a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1619
+#: src/gamerace.cpp:1623
 #, max-length:24
 msgctxt "race.title.circuit"
 msgid "EVENTLAB CIRCUIT"
 msgstr "EVENTLAB 서킷"
 
 #. a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1621
+#: src/gamerace.cpp:1625
 #, max-length:24
 msgctxt "race.title.sprint"
 msgid "EVENTLAB SPRINT"
 msgstr "EVENTLAB 포인트 투 포인트"
 
 #. the hub's big tile heading, opening the events page (community events, the player's own, favorites, history); Blueprint as in Blueprint Builder (EventLab's editor)
-#: src/hub.cpp:384
+#: src/hub.cpp:391
 #, max-length:22
 msgctxt "hub.tile.blueprintevents"
 msgid "BLUEPRINT EVENTS"
 msgstr "블루프린트 이벤트"
 
 #. a tile heading on the hub page: the events page (not shown at present)
-#: src/hub.cpp:386
+#: src/hub.cpp:393
 #, max-length:18
 msgctxt "hub.tile.events"
 msgid "EVENTS"
 msgstr "이벤트"
 
 #. a tile heading on the hub page (the prefabs grid)
-#: src/hub.cpp:388
+#: src/hub.cpp:395
 #, max-length:18
 msgctxt "hub.tile.prefabs"
 msgid "PREFABS"
 msgstr "조립품"
 
 #. a tile heading on the hub page: starts a new event (its route is driven first, then its objects placed)
-#: src/hub.cpp:390
+#: src/hub.cpp:397
 #, max-length:18
 msgctxt "hub.tile.createevent"
 msgid "CREATE EVENT"
 msgstr "이벤트 만들기"
 
 #. a tile heading on the hub page (not shown at present)
-#: src/hub.cpp:392
+#: src/hub.cpp:399
 #, max-length:18
 msgctxt "hub.tile.findprefabs"
 msgid "FIND PREFABS"
 msgstr "조립품 찾기"
 
 #. the small heading over the hub page's title EVENTLAB: the pause menu tab it's under
-#: src/hub.cpp:638
+#: src/hub.cpp:645
 #, max-length:22
 msgctxt "hub.title.community"
 msgid "COMMUNITY"
 msgstr "커뮤니티"
 
 #. the events page's tab of events other players shared on the community server
-#: src/hub.cpp:663
+#: src/hub.cpp:670
 #, max-length:24
 msgctxt "community.tab.events"
 msgid "COMMUNITY EVENTS"
 msgstr "커뮤니티 이벤트"
 
 #. the events page's tab of the player's own events
-#: src/hub.cpp:665
+#: src/hub.cpp:672
 #, max-length:24
 msgctxt "community.tab.myevents"
 msgid "MY EVENTS"
 msgstr "내 이벤트"
 
 #. the prefabs page's tab of prefabs other players shared on the community server
-#: src/hub.cpp:667
+#: src/hub.cpp:674
 #, max-length:24
 msgctxt "community.tab.prefabs"
 msgid "COMMUNITY PREFABS"
 msgstr "커뮤니티 조립품"
 
 #. the prefabs page's tab of the player's own prefabs
-#: src/hub.cpp:669
+#: src/hub.cpp:676
 #, max-length:24
 msgctxt "community.tab.myprefabs"
 msgid "MY PREFABS"
 msgstr "내 조립품"
 
 #. the events page's title (both tabs)
-#: src/hub.cpp:671
+#: src/hub.cpp:678
 #, max-length:22
 msgctxt "community.title.events"
 msgid "EVENTS"
 msgstr "이벤트"
 
 #. the events page's tab of community events the player marked as favorites (Y)
-#: src/hub.cpp:673
+#: src/hub.cpp:680
 #, max-length:24
 msgctxt "community.tab.favorites"
 msgid "FAVORITES"
 msgstr "즐겨찾기"
 
 #. the events page's tab of community events the player has raced
-#: src/hub.cpp:675
+#: src/hub.cpp:682
 #, max-length:24
 msgctxt "community.tab.history"
 msgid "HISTORY"
 msgstr "기록"
 
 #. the second line on a prefab's tile in the PREFABS grid; {n} is how many props it has
-#: src/hub.cpp:691
+#: src/hub.cpp:698
 #, max-length:20
 msgctxt "hub.find.tile.props"
 msgid "{n} PROP"
@@ -1331,699 +1331,698 @@ msgid_plural "{n} PROPS"
 msgstr[0] "소품 {n}개"
 
 #. a prefab's size in the PREFABS info panel; {metres} is the number
-#: src/hub.cpp:693
+#: src/hub.cpp:700
 #, max-length:30
 msgctxt "hub.find.size"
 msgid "{metres} m across"
 msgstr "크기 {metres}m"
 
 #. a label in the PREFABS info panel, over the prefab's file name
-#: src/hub.cpp:702
+#: src/hub.cpp:709
 #, max-length:16
 msgctxt "hub.find.row.filename"
 msgid "FILENAME"
 msgstr "파일 이름"
 
 #. a label in the PREFABS info panel, over the name of who made the prefab
-#: src/hub.cpp:704
+#: src/hub.cpp:711
 #, max-length:16
 msgctxt "hub.find.row.creator"
 msgid "CREATOR"
 msgstr "제작자"
 
 #. a label in the PREFABS info panel, over how many props the prefab has
-#: src/hub.cpp:706
+#: src/hub.cpp:713
 #, max-length:16
 msgctxt "hub.find.row.props"
 msgid "PROPS"
 msgstr "소품"
 
 #. a label in the PREFABS info panel, over the prefab's size
-#: src/hub.cpp:708
+#: src/hub.cpp:715
 #, max-length:16
 msgctxt "hub.find.row.size"
 msgid "SIZE"
 msgstr "크기"
 
 #. a label in the PREFABS info panel, over the prop it has most of (its name stays English)
-#: src/hub.cpp:710
+#: src/hub.cpp:717
 #, max-length:16
 msgctxt "hub.find.row.mostused"
 msgid "MOST USED"
 msgstr "최다 사용"
 
 #. PREFABS with no prefabs yet, in the middle of the page; SAVE PREFAB is the editor menu's item; {folder} is a folder name
-#: src/hub.cpp:724
+#: src/hub.cpp:731
 #, max-length:250
 msgctxt "hub.find.empty"
 msgid "Your prefabs show here. In the editor, select props with X, then save them with SAVE PREFAB in its menu. Prefabs others have shared go in {folder}."
 msgstr "여기에 조립품이 표시됩니다. 에디터에서 X로 소품을 선택한 후 메뉴의 ‘조립품으로 저장’으로 저장하십시오. 다른 사람이 공유한 조립품은 {folder}에 넣으십시오."
 
 #. under the PREFABS info panel; {folder} is a folder name
-#: src/hub.cpp:733
+#: src/hub.cpp:740
 #, max-length:120
 msgctxt "hub.find.shared2"
 msgid "Press X to share one in COMMUNITY PREFABS. They're .json files in {folder}."
 msgstr "X를 눌러 커뮤니티 조립품에 공유하십시오. 조립품은 {folder}에 있는 .json 파일입니다."
 
 #. the PREFABS grid page's title
-#: src/hub.cpp:742 src/hub.cpp:949 src/hub.cpp:1676
+#: src/hub.cpp:749 src/hub.cpp:956 src/hub.cpp:1684
 #, max-length:22
 msgctxt "hub.prefabs.title"
 msgid "PREFABS"
 msgstr "조립품"
 
 #. on the chosen community event or prefab: its share code; {code} is 9 digits in threes (482 913 057)
-#: src/hub.cpp:814 src/hub.cpp:1995
+#: src/hub.cpp:821 src/hub.cpp:2009
 #, max-length:40
 msgctxt "community.panel.code"
 msgid "SHARE CODE {code}"
 msgstr "공유 코드 {code}"
 
 #. on the chosen community event or prefab: the player shared it
-#: src/hub.cpp:819
+#: src/hub.cpp:826
 #, max-length:40
 msgctxt "community.panel.mine"
 msgid "SHARED BY YOU"
 msgstr "내가 공유함"
 
 #. on the chosen community event: it's one of the player's favorites
-#: src/hub.cpp:822
+#: src/hub.cpp:829
 #, max-length:40
 msgctxt "community.panel.favorite"
 msgid "IN YOUR FAVORITES"
 msgstr "즐겨찾기에 있음"
 
 #. on the community tabs while a list is coming
-#: src/hub.cpp:855
+#: src/hub.cpp:862
 #, max-length:60
 msgctxt "community.status.loading"
 msgid "Loading..."
 msgstr "불러오는 중..."
 
 #. COMMUNITY PREFABS with none
-#: src/hub.cpp:862
+#: src/hub.cpp:869
 #, max-length:120
 msgctxt "community.status.noprefabs"
 msgid "No shared prefabs here yet."
 msgstr "아직 공유된 조립품이 없습니다."
 
 #. FAVORITES with none
-#: src/hub.cpp:865
+#: src/hub.cpp:872
 #, max-length:160
 msgctxt "community.status.nofavorites"
 msgid "No favorites yet. Press Y on a community event to add it here."
 msgstr "아직 즐겨찾기가 없습니다. 커뮤니티 이벤트에서 Y를 누르면 여기에 추가됩니다."
 
 #. HISTORY with none
-#: src/hub.cpp:868
+#: src/hub.cpp:875
 #, max-length:160
 msgctxt "community.status.nohistory"
 msgid "The community events you race show here."
 msgstr "레이스한 커뮤니티 이벤트가 여기에 표시됩니다."
 
 #. COMMUNITY EVENTS with none
-#: src/hub.cpp:871
+#: src/hub.cpp:878
 #, max-length:120
 msgctxt "community.status.noevents"
 msgid "No shared events here yet."
 msgstr "아직 공유된 이벤트가 없습니다."
 
 #. MY EVENTS' panel: who made the event
-#: src/hub.cpp:1067 src/hub.cpp:1125
+#: src/hub.cpp:1075 src/hub.cpp:1133
 #, max-length:16
 msgctxt "community.stat.creator"
 msgid "CREATOR"
 msgstr "제작자"
 
 #. the events' panel (MY EVENTS, COMMUNITY EVENTS): the event's details (circuit or sprint, its length, its objects)
-#: src/hub.cpp:1069 src/hub.cpp:1126
+#: src/hub.cpp:1077 src/hub.cpp:1134
 #, max-length:16
 msgctxt "hub.stat.details"
 msgid "DETAILS"
 msgstr "세부 사항"
 
 #. a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
-#: src/hub.cpp:1128
+#: src/hub.cpp:1136
 #, max-length:16
 msgctxt "community.stat.location"
 msgid "LOCATION"
 msgstr "위치"
 
 #. a stat label on the community events tabs: how many times it was downloaded
-#: src/hub.cpp:1132
+#: src/hub.cpp:1140
 #, max-length:16
 msgctxt "community.stat.downloads"
 msgid "DOWNLOADS"
 msgstr "다운로드"
 
 #. a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
-#: src/hub.cpp:1138
+#: src/hub.cpp:1146
 #, max-length:16
 msgctxt "community.stat.popularity"
 msgid "POPULARITY"
 msgstr "인지도"
 
 #. MY EVENTS with no events yet, in the middle of the page; CREATE EVENT is the hub's tile, Blueprint Builder EventLab's editor, EDIT BLUEPRINT a row of the event's page
-#: src/hub.cpp:1176
+#: src/hub.cpp:1184
 #, max-length:250
 msgctxt "hub.myevents.empty3"
 msgid "Your events show here. Make one with CREATE EVENT: drive its route, then put its objects in with the Blueprint Builder (EDIT BLUEPRINT on the event's page)."
 msgstr "여기에 이벤트가 표시됩니다. 이벤트 만들기로 경로를 주행해 이벤트를 만든 다음, 블루프린트 빌더(이벤트 페이지의 블루프린트 편집)에서 오브젝트를 배치하십시오."
 
 #. the help bar's Y prompt on MY EVENTS and PREFABS: rename the chosen layout or prefab
-#: src/hub.cpp:1199 src/hub.cpp:1665
+#: src/hub.cpp:1207 src/hub.cpp:1673
 #, max-length:20
 msgctxt "hub.prompt.rename"
 msgid "Rename"
 msgstr "이름 변경"
 
 #. the community events tabs' help bar: A races the chosen event
-#: src/hub.cpp:1206
+#: src/hub.cpp:1214
 #, max-length:20
 msgctxt "community.prompt.race"
 msgid "Race"
 msgstr "레이스"
 
 #. COMMUNITY's help bar: X reports the chosen one to the moderators
-#: src/hub.cpp:1207 src/hub.cpp:1216
+#: src/hub.cpp:1215 src/hub.cpp:1224
 #, max-length:20
 msgctxt "community.prompt.report"
 msgid "Report"
 msgstr "신고"
 
 #. the community events tabs' help bar: the Menu button picks the list's order
-#: src/hub.cpp:1210
+#: src/hub.cpp:1218
 #, max-length:20
 msgctxt "community.prompt.sort"
 msgid "Sort"
 msgstr "정렬"
 
 #. COMMUNITY's help bar: A downloads the chosen event or prefab
-#: src/hub.cpp:1214
+#: src/hub.cpp:1222
 #, max-length:20
 msgctxt "community.prompt.download"
 msgid "Download"
 msgstr "다운로드"
 
 #. COMMUNITY's help bar: Y removes one the player shared from the server
-#: src/hub.cpp:1218
+#: src/hub.cpp:1226
 #, max-length:24
 msgctxt "community.prompt.remove"
 msgid "Remove Mine"
 msgstr "내 공유 제거"
 
 #. the help bar's X prompt on MY EVENTS: delete the chosen layout
-#: src/hub.cpp:1223
+#: src/hub.cpp:1231
 #, max-length:20
 msgctxt "hub.prompt.delete"
 msgid "Delete"
 msgstr "삭제"
 
 #. PREFABS' help bar: X shares the chosen prefab on the community server
-#: src/hub.cpp:1229 src/hub.cpp:1662
+#: src/hub.cpp:1237 src/hub.cpp:1670
 #, max-length:20
 msgctxt "community.prompt.share"
 msgid "Share"
 msgstr "공유"
 
 #. a message box when EventLab's screens didn't load; platform.log is a file name
-#: src/hub.cpp:1246
+#: src/hub.cpp:1254
 #, max-length:200
 msgctxt "hub.box.screensoff"
 msgid "EventLab's screens didn't load this session (the mod platform's HUD layer isn't in the game's HUD; platform.log says why). Restart the game to create or edit events."
 msgstr "이번 세션에서 EventLab 화면을 불러오지 못했습니다(모드 플랫폼의 HUD 레이어가 게임 HUD에 없음, 원인은 platform.log 참조). 이벤트를 만들거나 편집하려면 게임을 다시 시작하십시오."
 
 #. a message box's title, after the hub's CREATE EVENT tile
-#: src/hub.cpp:1253
+#: src/hub.cpp:1261
 #, max-length:28
 msgctxt "hub.box.createevent.title"
 msgid "CREATE EVENT"
 msgstr "이벤트 만들기"
 
 #. a message box's title, over an event chosen in MY EVENTS
-#: src/hub.cpp:1257
+#: src/hub.cpp:1265
 #, max-length:28
 msgctxt "hub.box.myevents.title"
 msgid "MY EVENTS"
 msgstr "내 이벤트"
 
 #. an event's name with its file's name after it ({title} the event's, {file} the file's)
-#: src/hub.cpp:1263
+#: src/hub.cpp:1271
 #, max-length:60
 msgctxt "hub.box.eventandfile"
 msgid "{title} ({file})"
 msgstr "{title} ({file})"
 
 #. a choice in the box over one of the player's events (MY EVENTS): rename it
-#: src/hub.cpp:1268
+#: src/hub.cpp:1276
 #, max-length:28
 msgctxt "hub.box.renameevent"
 msgid "Rename Event"
 msgstr "이벤트 이름 변경"
 
-
 #. a choice in the box over an event: race it (the box's message names it too)
-#: src/hub.cpp:1277
+#: src/hub.cpp:1285
 #, max-length:20
 msgctxt "hub.box.enterevent"
 msgid "Enter Event"
 msgstr "이벤트 시작"
 
 #. a choice in the box over an event: open its event page (the box's message names it too)
-#: src/hub.cpp:1281
+#: src/hub.cpp:1289
 #, max-length:20
 msgctxt "hub.box.editevent"
 msgid "Edit Event"
 msgstr "이벤트 편집"
 
 #. a message box over an event when EventLab's screens didn't load; Enter Event and Edit Event are the box's choices (hub.box.enterevent, hub.box.editevent)
-#: src/hub.cpp:1285
+#: src/hub.cpp:1293
 #, max-length:200
 msgctxt "hub.box.editoff"
 msgid "Enter Event: the game's own race on this route. Edit Event comes back after a restart: EventLab's screens didn't load this session."
 msgstr "이벤트 시작: 이 경로에서 게임 자체 레이스를 진행합니다. 이벤트 편집은 다시 시작한 후에 사용할 수 있습니다: 이번 세션에서 EventLab 화면을 불러오지 못했습니다."
 
 #. a message box's only button
-#: src/hub.cpp:1326 src/hub.cpp:1432
+#: src/hub.cpp:1334 src/hub.cpp:1440
 #, max-length:20
 msgctxt "hub.box.ok"
 msgid "OK"
 msgstr "확인"
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1420
+#: src/hub.cpp:1428
 #, max-length:200
 msgctxt "hub.box.deletefailed.gone"
 msgid "Couldn't delete {name}: its file isn't there any more (it was deleted or moved)."
 msgstr "{name}을(를) 삭제할 수 없습니다: 파일이 더 이상 없습니다(삭제되었거나 이동됨)."
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1423
+#: src/hub.cpp:1431
 #, max-length:200
 msgctxt "hub.box.deletefailed.readonly"
 msgid "Couldn't delete {name}: its file is read-only, or Windows won't let it be changed."
 msgstr "{name}을(를) 삭제할 수 없습니다: 파일이 읽기 전용이거나 Windows에서 변경을 허용하지 않습니다."
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1426
+#: src/hub.cpp:1434
 #, max-length:200
 msgctxt "hub.box.deletefailed.inuse"
 msgid "Couldn't delete {name}: another program has its file open."
 msgstr "{name}을(를) 삭제할 수 없습니다: 다른 프로그램이 파일을 열고 있습니다."
 
 #. a message box when a layout can't be deleted; {name} is its file's name, {code} a Windows error number
-#: src/hub.cpp:1428
+#: src/hub.cpp:1436
 #, max-length:200
 msgctxt "hub.box.deletefailed.error"
 msgid "Couldn't delete {name}: Windows error {code}."
 msgstr "{name}을(를) 삭제할 수 없습니다: Windows 오류 {code}."
 
 #. the title of the box asking to delete a layout, or saying it couldn't be
-#: src/hub.cpp:1438 src/hub.cpp:1459
+#: src/hub.cpp:1446 src/hub.cpp:1467
 #, max-length:28
 msgctxt "hub.box.delete.title"
 msgid "DELETE LAYOUT"
 msgstr "배치 삭제"
 
 #. the box asking to delete a layout; {name} is the event's or file's name
-#: src/hub.cpp:1449
+#: src/hub.cpp:1457
 #, max-length:200
 msgctxt "hub.box.delete.message"
 msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
 msgstr "{name}을(를) 삭제하시겠습니까? 파일과 사진이 영구적으로 삭제됩니다."
 
 #. a choice in the box asking to delete a layout
-#: src/hub.cpp:1453 src/hub.cpp:2108
+#: src/hub.cpp:1461 src/hub.cpp:2122
 #, max-length:20
 msgctxt "hub.box.delete.yes"
 msgid "YES"
 msgstr "예"
 
 #. a choice in the box asking to delete a layout
-#: src/hub.cpp:1455 src/hub.cpp:2109
+#: src/hub.cpp:1463 src/hub.cpp:2123
 #, max-length:20
 msgctxt "hub.box.delete.no"
 msgid "NO"
 msgstr "아니요"
 
 #. the on-screen keyboard's title, renaming an event
-#: src/hub.cpp:1576
+#: src/hub.cpp:1584
 #, max-length:28
 msgctxt "hub.keyboard.renameevent.title"
 msgid "RENAME EVENT"
 msgstr "이벤트 이름 변경"
 
 #. the line under the keyboard's title, renaming an event
-#: src/hub.cpp:1578
+#: src/hub.cpp:1586
 #, max-length:90
 msgctxt "hub.keyboard.renameevent.description"
 msgid "Your event's name: the game's race shows it."
 msgstr "이벤트 이름: 게임의 레이스에 표시됩니다."
 
 #. the on-screen keyboard's title, renaming a layout's file
-#: src/hub.cpp:1583
+#: src/hub.cpp:1591
 #, max-length:28
 msgctxt "hub.keyboard.renamelayout.title"
 msgid "RENAME LAYOUT"
 msgstr "배치 이름 변경"
 
 #. the on-screen keyboard's title, renaming a prefab's file
-#: src/hub.cpp:1585
+#: src/hub.cpp:1593
 #, max-length:28
 msgctxt "hub.keyboard.renameprefab.title"
 msgid "RENAME PREFAB"
 msgstr "조립품 이름 변경"
 
 #. the line under the keyboard's title, renaming a file: only these characters are kept (- and _ are the characters themselves)
-#: src/hub.cpp:1587
+#: src/hub.cpp:1595
 #, max-length:90
 msgctxt "hub.keyboard.rename.description"
 msgid "Its file's new name: letters, digits, spaces, - and _."
 msgstr "파일의 새 이름: 글자, 0-9, 공백, - 및 _."
 
 #. in the PREFABS info panel when a search (name, creator, share code) finds nothing
-#: src/hub.cpp:1641
+#: src/hub.cpp:1649
 #, max-length:120
 msgctxt "hub.find.nothingfound2"
 msgid "No prefab has all of what you searched for."
 msgstr "검색한 조건에 모두 맞는 조립품이 없습니다."
 
 #. a choice in a prefab's menu (A on one in MY PREFABS): delete its file
-#: src/hub.cpp:1664
+#: src/hub.cpp:1672
 #, max-length:20
 msgctxt "hub.prefab.delete"
 msgid "Delete"
 msgstr "삭제"
 
 #. a YES / NO box's yes on the community tabs
-#: src/hub.cpp:1687
+#: src/hub.cpp:1695
 #, max-length:20
 msgctxt "community.box.yes"
 msgid "YES"
 msgstr "예"
 
 #. the title of the boxes on the community tabs
-#: src/hub.cpp:1696 src/hub.cpp:1955 src/hub.cpp:1960 src/hub.cpp:1999 src/hub.cpp:2072
+#: src/hub.cpp:1704 src/hub.cpp:1969 src/hub.cpp:1974 src/hub.cpp:2013 src/hub.cpp:2086
 #, max-length:28
 msgctxt "community.title"
 msgid "COMMUNITY"
 msgstr "커뮤니티"
 
 #. the community list's order: most popular first
-#: src/hub.cpp:1719
+#: src/hub.cpp:1727
 #, max-length:24
 msgctxt "community.sort.popularity"
 msgid "POPULARITY"
 msgstr "인지도"
 
 #. the community list's order: most downloaded first
-#: src/hub.cpp:1722
+#: src/hub.cpp:1730
 #, max-length:24
 msgctxt "community.sort.downloads"
 msgid "DOWNLOADS"
 msgstr "다운로드"
 
 #. the community list's order: newest first (the default)
-#: src/hub.cpp:1724
+#: src/hub.cpp:1732
 #, max-length:24
 msgctxt "community.sort.latest"
 msgid "LATEST"
 msgstr "최신 목록"
 
 #. an empty search field: type a name here
-#: src/hub.cpp:1732
+#: src/hub.cpp:1740
 #, max-length:20
 msgctxt "community.search.entertext"
 msgid "Enter text"
 msgstr "텍스트 입력"
 
 #. an empty search field: type a gamertag here
-#: src/hub.cpp:1733
+#: src/hub.cpp:1741
 #, max-length:20
 msgctxt "community.search.entergamertag"
 msgid "Enter Gamertag"
 msgstr "게이머태그 입력"
 
 #. an empty search field: type a share code here
-#: src/hub.cpp:1734
+#: src/hub.cpp:1742
 #, max-length:20
 msgctxt "community.search.entercode"
 msgid "Enter Code"
 msgstr "코드 입력"
 
 #. the title of the list picking the community list's order
-#: src/hub.cpp:1774
+#: src/hub.cpp:1782
 #, max-length:28
 msgctxt "community.sort.title"
 msgid "SORT SELECTION"
 msgstr "정렬 기준 선택"
 
 #. the search menu's row on COMMUNITY PREFABS: the prefab's name
-#: src/hub.cpp:1783 src/hub.cpp:1798 src/hub.cpp:1904
+#: src/hub.cpp:1791 src/hub.cpp:1806 src/hub.cpp:1916
 #, max-length:24
 msgctxt "community.search.prefabname"
 msgid "PREFAB NAME"
 msgstr "조립품 이름"
 
 #. the search menu's row on COMMUNITY EVENTS: the event's name
-#: src/hub.cpp:1786 src/hub.cpp:1800 src/hub.cpp:1905
+#: src/hub.cpp:1794 src/hub.cpp:1808 src/hub.cpp:1917
 #, max-length:24
 msgctxt "community.search.eventname"
 msgid "EVENT NAME"
 msgstr "이벤트 이름"
 
-#: src/hub.cpp:1803
+#: src/hub.cpp:1811
 msgctxt "community.search.title"
 msgid "SEARCH"
 msgstr "검색"
 
 #. the search menu's row: the creator's gamertag
-#: src/hub.cpp:1809 src/hub.cpp:1906
+#: src/hub.cpp:1817 src/hub.cpp:1918
 #, max-length:24
 msgctxt "community.search.creator"
 msgid "CREATOR"
 msgstr "제작자"
 
 #. the search menu's row: a share code (9 digits)
-#: src/hub.cpp:1811 src/hub.cpp:1906
+#: src/hub.cpp:1819 src/hub.cpp:1918
 #, max-length:24
 msgctxt "community.search.sharecode"
 msgid "SHARE CODE"
 msgstr "공유 코드"
 
 #. the search menu's last row: run the search
-#: src/hub.cpp:1813
+#: src/hub.cpp:1821
 #, max-length:24
 msgctxt "community.search.run"
 msgid "SEARCH"
 msgstr "검색"
 
 #. why a community event couldn't be raced: it didn't download
-#: src/hub.cpp:1837
+#: src/hub.cpp:1849
 #, max-length:90
 msgctxt "community.note.notfetched"
 msgid "It didn't download from the community server."
 msgstr "커뮤니티 서버에서 다운로드하지 못했습니다."
 
 #. under the keyboard's title, the search menu's name row
-#: src/hub.cpp:1909
+#: src/hub.cpp:1921
 #, max-length:90
 msgctxt "community.keyboard.name"
 msgid "Enter part of a name (nothing for any)."
 msgstr "이름의 일부를 입력하십시오(비워 두면 전체)."
 
 #. under the keyboard's title, the search menu's creator row
-#: src/hub.cpp:1911
+#: src/hub.cpp:1923
 #, max-length:90
 msgctxt "community.keyboard.gamertag"
 msgid "Enter part of a gamertag (nothing for any)."
 msgstr "게이머태그의 일부를 입력하십시오(비워 두면 전체)."
 
 #. under the keyboard's title, the search menu's share code row
-#: src/hub.cpp:1913
+#: src/hub.cpp:1925
 #, max-length:90
 msgctxt "community.keyboard.code"
 msgid "Enter the 9-digit share code (nothing for any)."
 msgstr "9자리 공유 코드를 입력하십시오(비워 두면 전체)."
 
 #. on COMMUNITY PREFABS while the chosen one downloads
-#: src/hub.cpp:1975
+#: src/hub.cpp:1989
 #, max-length:60
 msgctxt "community.status.downloading"
 msgid "Downloading..."
 msgstr "다운로드 중..."
 
 #. a choice in the box over a community event that's in the player's FAVORITES: take it out
-#: src/hub.cpp:1987
+#: src/hub.cpp:2001
 #, max-length:28
 msgctxt "community.box.unfavorite"
 msgid "Remove from Favorites"
 msgstr "즐겨찾기에서 제거"
 
 #. a choice in the box over a community event: put it in the player's FAVORITES
-#: src/hub.cpp:1989
+#: src/hub.cpp:2003
 #, max-length:28
 msgctxt "community.box.favorite"
 msgid "Add to Favorites"
 msgstr "즐겨찾기에 추가"
 
 #. a choice in the box over one of the player's own community events: take it off the server
-#: src/hub.cpp:1991
+#: src/hub.cpp:2005
 #, max-length:24
 msgctxt "community.box.removemine"
 msgid "Remove from Community"
 msgstr "커뮤니티에서 제거"
 
 #. X (Report) on one of the player's own shared events or prefabs
-#: src/hub.cpp:2023
+#: src/hub.cpp:2037
 #, max-length:90
 msgctxt "community.note.ownprefab"
 msgid "That's yours: Y takes it off COMMUNITY."
 msgstr "내가 공유한 것입니다: Y를 누르면 커뮤니티에서 제거됩니다."
 
 #. X (Report) on one of the player's own shared events
-#: src/hub.cpp:2025
+#: src/hub.cpp:2039
 #, max-length:90
 msgctxt "community.note.ownevent"
 msgid "That's yours: A, then Remove from Community, takes it off."
 msgstr "내가 공유한 것입니다: A를 누른 후 커뮤니티에서 제거를 선택하십시오."
 
 #. the box over Report on the community tabs; {name} is the event's or prefab's title
-#: src/hub.cpp:2032
+#: src/hub.cpp:2046
 #, max-length:200
 msgctxt "community.box.report"
 msgid "Report {name} to the moderators as offensive or broken?"
 msgstr "{name}을(를) 불쾌하거나 손상된 콘텐츠로 관리자에게 신고하시겠습니까?"
 
 #. the box over Remove Mine on COMMUNITY PREFABS; {name} is the title of the player's own shared prefab
-#: src/hub.cpp:2038
+#: src/hub.cpp:2052
 #, max-length:200
 msgctxt "community.box.remove"
 msgid "Remove {name} from COMMUNITY? Your own copy stays."
 msgstr "{name}을(를) 커뮤니티에서 제거하시겠습니까? 내 사본은 유지됩니다."
 
 #. the box over SHARE on a prefab in PREFABS; {name} is the prefab's name
-#: src/hub.cpp:2077
+#: src/hub.cpp:2091
 #, max-length:200
 msgctxt "community.box.sharefab"
 msgid "Share {name}? Everyone on the community server can download it."
 msgstr "{name}을(를) 공유하시겠습니까? 커뮤니티 서버의 모든 사람이 다운로드할 수 있습니다."
 
 #. the box asking to delete a prefab; {name} is its file's name
-#: src/hub.cpp:2105
+#: src/hub.cpp:2119
 #, max-length:200
 msgctxt "hub.box.deleteprefab.message"
 msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
 msgstr "{name}을(를) 삭제하시겠습니까? 파일과 사진이 영구적으로 삭제됩니다."
 
 #. the title of the box asking to delete a prefab
-#: src/hub.cpp:2114
+#: src/hub.cpp:2128
 #, max-length:28
 msgctxt "hub.box.deleteprefab.title"
 msgid "DELETE PREFAB"
 msgstr "조립품 삭제"
 
 #. in the PREFABS info panel when a prefab's file couldn't be deleted; {name} is its name
-#: src/hub.cpp:2131
+#: src/hub.cpp:2145
 #, max-length:120
 msgctxt "hub.find.deletefailed"
 msgid "Couldn't delete {name}: its file is read-only or in use."
 msgstr "{name}을(를) 삭제할 수 없습니다: 파일이 읽기 전용이거나 사용 중입니다."
 
 #. a message box after CREATE EVENT when the menus can't be closed for the player
-#: src/hub.cpp:2220
+#: src/hub.cpp:2235
 #, max-length:200
 msgctxt "hub.box.createroute.pressb"
 msgid "Press B twice to go back to the road and drive your route."
 msgstr "B를 두 번 눌러 도로로 돌아가 경로를 주행하십시오."
 
 #. the box over one of the player's events made on another map; {event} is its name, {map} where it is (STORM ISLAND, MAINLAND)
-#: src/hub.cpp:2260
+#: src/hub.cpp:2275
 #, max-length:160
 msgctxt "hub.box.othermap"
 msgid "{event} is on {map}: you'll travel there first."
 msgstr "{event}은(는) {map}에 있습니다: 먼저 그곳으로 이동합니다."
 
 #. a message box when a layout can't be loaded; {name} is its file's name, {error} why
-#: src/hub.cpp:2301
+#: src/hub.cpp:2316
 #, max-length:200
 msgctxt "hub.box.loadfailed"
 msgid "Couldn't load {name}: {error}"
 msgstr "{name}을(를) 불러올 수 없습니다: {error}"
 
 #. a message box after loading a layout with no route; {name} is its file's name
-#: src/hub.cpp:2315
+#: src/hub.cpp:2330
 #, max-length:200
 msgctxt "hub.box.inworld"
 msgid "{name} is in the world now."
 msgstr "{name}이(가) 이제 월드에 있습니다."
 
 #. a choice in the box over an event with no route: leave its objects in the world
-#: src/hub.cpp:2322
+#: src/hub.cpp:2337
 #, max-length:20
 msgctxt "hub.box.keepinworld"
 msgid "Keep in the World"
 msgstr "월드에 유지"
 
 #. {event} is the event's name; Edit Event and Keep in the World are the box's choices (hub.box.editevent, hub.box.keepinworld); CREATE/CHOOSE ROUTE is a button on the event page
-#: src/hub.cpp:2326
+#: src/hub.cpp:2341
 #, max-length:200
 msgctxt "hub.box.noroute"
 msgid "{event}: its objects, no route yet. Edit Event: the event page; CREATE/CHOOSE ROUTE there draws its route. Keep in the World: the objects stay where they are, to drive around."
 msgstr "{event}: 오브젝트만 있고 경로는 아직 없습니다. 이벤트 편집: 이벤트 페이지로 가서 경로 만들기/선택으로 경로를 그립니다. 월드에 유지: 오브젝트를 그대로 두고 주변을 주행합니다."
 
 #. the start of the box over an event; {event} is its name
-#: src/hub.cpp:2385
+#: src/hub.cpp:2400
 #, max-length:60
 msgctxt "hub.box.race.circuit"
 msgid "{event}: a circuit."
 msgstr "{event}: 서킷."
 
 #. the start of the box over an event; {event} is its name
-#: src/hub.cpp:2387
+#: src/hub.cpp:2402
 #, max-length:60
 msgctxt "hub.box.race.sprint"
 msgid "{event}: a sprint."
 msgstr "{event}: 포인트 투 포인트."
 
 #. a sentence in the box over an event; Enter Event is the box's choice (hub.box.enterevent)
-#: src/hub.cpp:2391
+#: src/hub.cpp:2406
 #, max-length:150
 msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "이벤트 시작: 이 경로에서 Drivatar와 함께 게임 자체 싱글 플레이 레이스를 진행합니다."
 
 #. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
-#: src/hub.cpp:2393
+#: src/hub.cpp:2408
 #, max-length:150
 msgctxt "hub.box.race.needsextra2"
 msgid "The full race needs the Extra Options mod."
 msgstr "전체 레이스를 하려면 Extra Options 모드가 필요합니다."
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
-#: src/hub.cpp:2397
+#: src/hub.cpp:2412
 #, max-length:170
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "이 경로는 EventLab이 주행 라인을 기록하기 전에 만들어져 Drivatar가 도로만 따라갑니다. 도로 밖까지 달리는 레이스를 하려면 이벤트 페이지의 경로 만들기/선택에서 다시 주행하십시오."
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
-#: src/hub.cpp:2403
+#: src/hub.cpp:2418
 #, max-length:120
 msgctxt "hub.box.race.edit2"
 msgid "Edit Event: its event page."
 msgstr "이벤트 편집: 이벤트 페이지."
 
 #. a hint on MY EVENTS when deleting a layout's file failed
-#: src/hub.cpp:2456
+#: src/hub.cpp:2471
 #, max-length:60
 msgctxt "hub.hint.deletefailed"
 msgid "Couldn't delete that layout's file"
 msgstr "해당 배치의 파일을 삭제할 수 없습니다"
 
 #. the hub page's description on EventLab's page under MODS
-#: src/hub.cpp:2499
+#: src/hub.cpp:2514
 #, max-length:120
 msgctxt "hub.page.description"
 msgid "Your events, layouts and prefabs."
@@ -2049,6 +2048,69 @@ msgstr "{name}(이)라는 조립품이 없습니다"
 msgctxt "misc.layout.no_layout"
 msgid "no layout called {name}"
 msgstr "{name}(이)라는 배치가 없습니다"
+
+#. a row of the game's EVENT OPTIONS page, EventLab's (as Extra Options' row): the race's car division (Hot Hatch, JDM Icons...)
+#: src/offline.cpp:344
+#, max-length:24
+msgctxt "offline.row.division"
+msgid "Car Division"
+msgstr ""
+
+#. a row of the game's EVENT OPTIONS page, EventLab's: how many Drivatars race (0 to 11)
+#: src/offline.cpp:351
+#, max-length:24
+msgctxt "offline.row.drivatars"
+msgid "Drivatar Count"
+msgstr ""
+
+#. a choice of EVENT OPTIONS' Grid Order row: the game's own order
+#: src/offline.cpp:355
+#, max-length:24
+msgctxt "offline.grid.default"
+msgid "Default"
+msgstr ""
+
+#. a choice of EVENT OPTIONS' Grid Order row
+#: src/offline.cpp:357
+#, max-length:24
+msgctxt "offline.grid.random"
+msgid "Random"
+msgstr ""
+
+#. a choice of EVENT OPTIONS' Grid Order row: the slowest cars (lowest Performance Index) at the front
+#: src/offline.cpp:359
+#, max-length:24
+msgctxt "offline.grid.lowest"
+msgid "Lowest PI First"
+msgstr ""
+
+#. a choice of EVENT OPTIONS' Grid Order row: the fastest cars (highest Performance Index) at the front
+#: src/offline.cpp:361
+#, max-length:24
+msgctxt "offline.grid.highest"
+msgid "Highest PI First"
+msgstr ""
+
+#. a row of the game's EVENT OPTIONS page, EventLab's: the order of the cars on the start grid
+#: src/offline.cpp:363
+#, max-length:24
+msgctxt "offline.row.grid"
+msgid "Grid Order"
+msgstr ""
+
+#. a row of the game's EVENT OPTIONS page, EventLab's: the Drivatars race stock cars of the class, not upgraded ones
+#: src/offline.cpp:371
+#, max-length:24
+msgctxt "offline.row.stock"
+msgid "Stock Cars Only"
+msgstr ""
+
+#. a row of the game's EVENT OPTIONS page, EventLab's (street races): traffic on the roads
+#: src/offline.cpp:373
+#, max-length:24
+msgctxt "offline.row.traffic"
+msgid "Traffic"
+msgstr ""
 
 #. a route's length in kilometres, in capitals (the event page and the route's save screen); {km} is the number, one decimal
 #: src/route.cpp:163

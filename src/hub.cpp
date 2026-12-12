@@ -142,6 +142,7 @@ struct Item {
     std::string code;      // its share code, once shared or downloaded (community.cpp keeps it in the file); "" none
     std::string route;     // an event's route: "CIRCUIT  3.9 KM" ("" none)
     std::string about;     // an event's description
+    std::string location;  // an event's map (MAINLAND, STORM ISLAND...)
     std::string shown() const { return title.empty() ? name : title; }   // what the page calls it
 };
 std::vector<Item> g_events, g_prefabs;   // as shown (the UI thread's)
@@ -220,6 +221,7 @@ void read_items() {
         it.title   = r.title;
         it.creator = file_creator(layouts_dir() + "\\" + n + ".json");
         it.about   = r.description;
+        if (const int track = layout_track(n); track > 0) it.location = community_location(track);
         if (r.type != kRouteNone)   // as the community tabs' details (community.cpp's info_line)
             it.route = fh2_fill(FH2_TR(g_api, g_mod, "community.info.event", "{type}, {km} KM, {n} OBJECTS"),
                                 {{"type", r.type == kRouteCircuit ? FH2_TR(g_api, g_mod, "community.info.circuit", "CIRCUIT")
@@ -1075,6 +1077,7 @@ std::string my_events_gallery(const std::vector<Item>& items, const char* empty,
                   gallery_info(FH2_TR(g_api, g_mod, "community.stat.creator", "CREATOR"), xml(it.creator.empty() ? "-" : it.creator)) +
                   // L10N(max=16): the events' panel (MY EVENTS, COMMUNITY EVENTS): the event's details (circuit or sprint, its length, its objects)
                   gallery_info(FH2_TR(g_api, g_mod, "hub.stat.details", "DETAILS"), xml(it.route.empty() ? "-" : it.route)) +
+                  gallery_info(FH2_TR(g_api, g_mod, "community.stat.location", "LOCATION"), xml(it.location.empty() ? "-" : it.location)) +
                   gallery_description(xml(it.about.empty() ? "-" : it.about)) + "</StackPanel>";
         const std::string tile = "<Button x:Name=\"V" + v + "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key +
                                  "}\" Template=\"{StaticResource EL_GalleryTile}\" Tag=\"" + name_text(view, i, false, it.shown(), true) + "\"" +

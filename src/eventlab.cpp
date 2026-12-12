@@ -14,6 +14,7 @@
 #include "art.hpp"
 #include "evoptions.hpp"
 #include "gamerace.hpp"
+#include "offline.hpp"
 #include "route.hpp"
 #include "smoke.hpp"
 #include "layout.hpp"
@@ -94,6 +95,7 @@ DWORD WINAPI game_thread(LPVOID) {
     if (world_install()) editor_install();
     drivatars_install();
     ai_install();
+    offline_install();   // EventLab's own offline race (before gamerace: whether there's a solo race)
     gamerace_install();
     evoptions_install();
     worldmodels_install();
@@ -295,6 +297,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     // the game's square photo tiles (StartRaceEvent, tried) leave it unreadable.
 
     gamerace_init();   // the full race's route files, there when the game starts
+    offline_install_files();   // EventLab's own offline race's flow files (without Extra Options; before the game reads them)
     smoke_init();      // the blue start/finish flare (particle files, there when the game starts)
     pictures_init();   // the hub's pictures of layouts and prefabs: their files, there when the game starts
     travel_init();     // the entity groups for the game's trips between the maps (travel.cpp)

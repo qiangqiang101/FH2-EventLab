@@ -11,6 +11,7 @@
 // The files go into the platform's override layer (set_file), not the game's own folders; the database isn't
 // touched. Stock race 201 (track 1003, route 4999: 11 Drivatars, its start at (5920, -5942)) is the one taken over.
 #include "gamerace.hpp"
+#include "offline.hpp"
 #include "evoptions.hpp"
 #include "intro.hpp"
 
@@ -558,7 +559,8 @@ void gamerace_start_when_driving() {
 // +0x6B8/+0x6D8/+0x6F8, IsOnIsland +0x718 (byte), RaceMode +0x738, RibbonConfig +0x758, copied from one of the game's
 // own mainland route start points (recorded as their RouteId is set, 0x7FFF10(?, component, id)); the race's route is
 // then EventLab's, as above.
-bool g_extra_options = false;   // Extra Options there (its ini beside azimuth.exe): the full race is the solo one
+bool g_extra_options = false;   // the solo race can run: Extra Options' (g_use_eo) or EventLab's own offline race (offline.cpp)
+bool g_use_eo        = false;   // Extra Options is there: its offline race (Show All Events borrowed while it's set up)
 std::mutex g_donor_mu;
 std::vector<uint8_t*> g_donors;   // the game's online route start points
 std::atomic<bool> g_solo_pending{false};
@@ -1368,6 +1370,7 @@ void solo_watch() {
     g_solo_phase = 0;
     eo_events_restore();
     if (!g_swapped.load()) {   // backed out (its options or car screen): no race
+        offline_race_over();
         g_armed      = false;
         g_host_track = -1;
         let_go_of_start_point();
@@ -1414,7 +1417,7 @@ void start_call(void* a) {
         else {
             const int ffa   = peek_or<int>(host, 0x698, 0);
             const int track = db_int("SELECT TrackId FROM AnthemOnlineEvents WHERE AnthemOnlineEventId=" + std::to_string(ffa), "TrackId");
-            if (!eo_events_on()) {
+            if (g_use_eo && !eo_events_on()) {
                 logf("gamerace: Extra Options' Show All Events can't be switched on for the race; nothing started");
                 return;
             }
@@ -1455,7 +1458,7 @@ void go_frame() {
     if (!editor_driving() || !g_armed.load()) return;
     g_go = 0;
     if (!g_extra_options) {
-        logf("gamerace: no solo race here (it needs Extra Options); nothing started");
+        logf("gamerace: no solo race here (neither Extra Options' nor EventLab's own offline race is ready); nothing started");
         return;
     }
     StartCall c{free_roam_r2r(), g_extra_options};
@@ -1473,7 +1476,7 @@ void go_frame() {
         return;
     }
     if (!call_guarded(start_call, &c)) logf("gamerace: starting the race crashed");
-    else if (c.solo) logf("gamerace: the solo race started (Extra Options' event options), on EventLab's route %d", g_route_id.load());
+    else if (c.solo) logf("gamerace: the solo race started (%s), on EventLab's route %d", g_use_eo ? "Extra Options' offline race" : "EventLab's own offline race", g_route_id.load());
 
 }
 
@@ -1584,6 +1587,7 @@ void gamerace_world_frame(const float player[3]) {
             route_race_over();
         }
         world_race_over();   // a layout loaded for the race goes
+        offline_race_over();
         g_armed = false;
         evoptions_lock(nullptr);
         g_free_roam_track = -1;
@@ -1687,9 +1691,11 @@ void gamerace_world_frame(const float player[3]) {
 
 void gamerace_install() {
     {
+        // the solo race: Extra Options' (its event options page, car screen and offline race setup) when it's there,
+        // else EventLab's own (offline.cpp); [Race] Solo=0 hides it
         const std::wstring ini = std::wstring(g_api->azimuth_dir) + L"\\FH2_ExtraOptions.ini";
-        // the solo race is Extra Options' (its event options page, car screen and offline race setup); [Race] Solo=0 hides it
-        g_extra_options = GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES && ini_int("Race", "Solo", 1) != 0;
+        g_use_eo        = offline_eo_present() && GetFileAttributesW(ini.c_str()) != INVALID_FILE_ATTRIBUTES;
+        g_extra_options = (g_use_eo || offline_ready()) && ini_int("Race", "Solo", 1) != 0;
     }
     FH2Hook* rid = g_api->hook_function(g_mod, "online route start point's RouteId (EventLab's solo race)", reinterpret_cast<void*>(g_base + 0x7FFF10),
                                         reinterpret_cast<void*>(&d_set_route_id), reinterpret_cast<void**>(&o_set_route_id));
@@ -1721,7 +1727,9 @@ void gamerace_install() {
         g_extra_options = false;
         logf("gamerace: the online route start points can't be used; full races are championship-style");
     }
-    logf("gamerace: full races %s", g_extra_options ? "on (solo, Extra Options' event options)" : "off (the solo race isn't ready, or no Extra Options)");
+    logf("gamerace: full races %s", !g_extra_options ? "off (the solo race isn't ready)"
+                                    : g_use_eo      ? "on (solo, Extra Options' offline race)"
+                                                    : "on (solo, EventLab's own offline race)");
     FH2Hook* c = g_api->hook_function(g_mod, "RaceToRaceComponent made (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x64EF30),
                                       reinterpret_cast<void*>(&d_r2r_ctor), reinterpret_cast<void**>(&o_r2r_ctor));
     FH2Hook* d = g_api->hook_function(g_mod, "RaceToRaceComponent gone (EventLab's full race)", reinterpret_cast<void*>(g_base + 0x657AD0),
