@@ -29,6 +29,7 @@
 #include "keyboard.hpp"
 #include "layout.hpp"
 #include "pictures.hpp"
+#include "evoptions.hpp"
 #include "gamerace.hpp"
 #include "smoke.hpp"
 #include "world.hpp"
@@ -62,7 +63,7 @@ constexpr float kCarHeight       = 0.45f;     // the car's middle above the grou
 constexpr float kCarWidth = 2.f;   // metres, about a car's width
 constexpr float kHalfDefault = 2.f * kCarWidth, kHalfMin = 1.5f, kHalfMax = 20.f;   // a gate's half width: 4 cars wide to start, at least a car's
 // XInput's bits
-constexpr uint16_t kUp = 0x1, kDown = 0x2, kStart = 0x10, kView = 0x20, kA = 0x1000, kB = 0x2000, kX = 0x4000;
+constexpr uint16_t kUp = 0x1, kDown = 0x2, kLeft = 0x4, kRight = 0x8, kStart = 0x10, kView = 0x20, kA = 0x1000, kB = 0x2000, kX = 0x4000;
 
 const FH2PadInterface* g_pad = nullptr;
 bool g_pad_latch             = false;   // version 2: latched layers
@@ -596,14 +597,16 @@ const char* ev_label(int row) {
         case 1: return FH2_TR(g_api, g_mod, "event.Description.label", "DESCRIPTION");
         // L10N(max=24): the event page's row (draws the event's route), in capitals; also its dialog's title
         case 2: return FH2_TR(g_api, g_mod, "event.Route.label", "CREATE/CHOOSE ROUTE");
+        // L10N(max=24): the event page's row (what racers' EVENT OPTIONS is locked at), in capitals; also its dialog's title
+        case 3: return FH2_TR(g_api, g_mod, "event.Settings.label", "EVENT SETTINGS");
         // L10N(max=24): the event page's row (the event's objects in Blueprint Builder), in capitals
-        case 3: return FH2_TR(g_api, g_mod, "event.Blueprint.label", "EDIT BLUEPRINT");
+        case 4: return FH2_TR(g_api, g_mod, "event.Blueprint.label", "EDIT BLUEPRINT");
         // L10N(max=24): the event page's row (takes the event's flyer photo), in capitals
-        case 4: return FH2_TR(g_api, g_mod, "event.Flyer.label", "CUSTOM FLYER");
+        case 5: return FH2_TR(g_api, g_mod, "event.Flyer.label", "CUSTOM FLYER");
         // L10N(max=24): the event page's row (drives the event as a race), in capitals; also its dialog's title
-        case 5: return FH2_TR(g_api, g_mod, "event.TestDrive.label", "TEST DRIVE");
+        case 6: return FH2_TR(g_api, g_mod, "event.TestDrive.label", "TEST DRIVE");
         // L10N(max=24): the event page's row, in capitals; also its dialog's title
-        case 6: return FH2_TR(g_api, g_mod, "event.Publish.label", "PUBLISH");
+        case 7: return FH2_TR(g_api, g_mod, "event.Publish.label", "PUBLISH");
     }
     return "";
 }
@@ -616,18 +619,20 @@ const char* ev_desc(int row) {
         case 1: return FH2_TR(g_api, g_mod, "event.Description.description", "Add a description of your Event.");
         // L10N(max=300): the CREATE/CHOOSE ROUTE row's description on the event page
         case 2: return FH2_TR(g_api, g_mod, "event.Route.description", "Drive your route again.");
-        case 3:
+        // L10N(max=300): the EVENT SETTINGS row's description on the event page; EVENT OPTIONS is the game's page before a race
+        case 3: return FH2_TR(g_api, g_mod, "event.Settings.description", "Change the weather conditions, time of day and other settings: what racers' EVENT OPTIONS is set to.");
+        case 4:
             // L10N(max=300): the EDIT BLUEPRINT row's description on the event page
             return FH2_TR(g_api, g_mod, "event.Blueprint.description",
                           "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it.");
         // L10N(max=300): the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
-        case 4: return FH2_TR(g_api, g_mod, "event.Flyer.description", "Take a photo for your Event's flyer: MY EVENTS shows it.");
-        case 5:
+        case 5: return FH2_TR(g_api, g_mod, "event.Flyer.description", "Take a photo for your Event's flyer: MY EVENTS shows it.");
+        case 6:
             // L10N(max=300): the TEST DRIVE row's description on the event page
             return FH2_TR(g_api, g_mod, "event.TestDrive.description",
                           "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish.");
         // L10N(max=300): the PUBLISH row's description on the event page; keep the folder name as it is
-        case 6: return FH2_TR(g_api, g_mod, "event.Publish.description", "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share.");
+        case 7: return FH2_TR(g_api, g_mod, "event.Publish.description", "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share.");
     }
     return "";
 }
@@ -728,6 +733,193 @@ std::string layout_file() {
     return g_layout_name;
 }
 
+// TEST DRIVE: the game's own race on the route, alone; the event page again after it (gamerace.cpp)
+void test_drive() {
+    if (!gamerace_available())
+        return ui::dialog_open(ev_label(6),
+                               // L10N(max=200): the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
+                               FH2_TR(g_api, g_mod, "event.TestDrive.needsExtraOptions2",
+                                      "The test drive is the game's own race, which needs the Extra Options mod."),
+                               // L10N(max=24): a dialog's only choice, in capitals
+                               {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
+    save_now("test drive");
+    stop("test drive", true);
+    g_testing = true;
+    world_unload_after_race(false);
+    gamerace_test_drive();
+}
+
+// EVENT SETTINGS: what the race's EVENT OPTIONS is set to and locked at (evoptions.cpp), a row each, d-pad left/right
+// to change it; ANY or CURRENT leaves the row to the racer
+std::string utf8_of(const std::wstring& w) {
+    if (w.empty()) return {};
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<size_t>(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+// L10N(max=24): EVENT SETTINGS' value of a setting left to the racer, in capitals
+const char* setting_any() { return FH2_TR(g_api, g_mod, "event.Settings.any", "ANY"); }
+std::string setting_value(int row) {
+    switch (row) {
+        case 0: {
+            static const char* const kClasses[] = {"D", "C", "B", "A", "S1", "S2"};
+            return g_r.car_class >= 0 && g_r.car_class < 6 ? kClasses[g_r.car_class] : setting_any();
+        }
+        case 1:
+            for (const EvDivision& d : evoptions_divisions())
+                if (d.id == g_r.car_division) {   // (in capitals, as the other values)
+                    std::wstring w = d.name;
+                    CharUpperBuffW(w.data(), static_cast<DWORD>(w.size()));
+                    return utf8_of(w);
+                }
+            return setting_any();
+        case 2: return g_r.race_drivatars >= 0 ? std::to_string(g_r.race_drivatars) : setting_any();
+        case 3:
+            switch (g_r.race_weather) {
+                // L10N(max=24): EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+                case 1: return FH2_TR(g_api, g_mod, "event.Settings.clear", "CLEAR");
+                // L10N(max=24): EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+                case 2: return FH2_TR(g_api, g_mod, "event.Settings.wet", "WET");
+                // L10N(max=24): EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+                case 3: return FH2_TR(g_api, g_mod, "event.Settings.rain", "RAIN");
+                // L10N(max=24): EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+                case 4: return FH2_TR(g_api, g_mod, "event.Settings.storm", "STORM");
+            }
+            // L10N(max=24): EVENT SETTINGS' weather or time of day left to the racer (the game's EVENT OPTIONS calls it Current), in capitals
+            return FH2_TR(g_api, g_mod, "event.Settings.current", "CURRENT");
+        case 4:
+            switch (g_r.race_tod) {
+                // L10N(max=24): EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+                case 1: return FH2_TR(g_api, g_mod, "event.Settings.sunrise", "SUNRISE");
+                // L10N(max=24): EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+                case 2: return FH2_TR(g_api, g_mod, "event.Settings.midday", "MIDDAY");
+                // L10N(max=24): EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+                case 3: return FH2_TR(g_api, g_mod, "event.Settings.sunset", "SUNSET");
+                // L10N(max=24): EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+                case 4: return FH2_TR(g_api, g_mod, "event.Settings.midnight", "MIDNIGHT");
+            }
+            return FH2_TR(g_api, g_mod, "event.Settings.current", "CURRENT");
+    }
+    return {};
+}
+// EVENT SETTINGS: MORE OPTIONS' list (canvas.cpp list()) over the event page, a row each: d-pad left/right changes it,
+// B closes it (and saves)
+constexpr int kSetRows = 5;
+bool g_settings_open   = false;
+int g_set_row          = 0;
+// The list's texts are the flyer's too (canvas.cpp fly_settings): whichever's hidden as they're set misses them, and
+// showing it again with the same values told it nothing (the list came up empty). For a moment after the list opens
+// or closes they're blanked, then set again, so the one coming up is told them.
+DWORD g_set_blank_until = 0;
+const char* setting_label(int row);
+void set_setting_texts() {
+    const bool blank = static_cast<int32_t>(g_set_blank_until - GetTickCount()) > 0;
+    for (int i = 0; i < kSetRows; ++i) {
+        ui::set_t(ui::list_lab_t(i), blank ? " " : setting_label(i));
+        ui::set_t(ui::list_val_t(i), blank ? " " : setting_value(i));
+    }
+}
+const char* setting_label(int row) {
+    switch (row) {
+        // L10N(max=20): EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+        case 0: return FH2_TR(g_api, g_mod, "event.Settings.class", "CAR CLASS");
+        // L10N(max=20): EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+        case 1: return FH2_TR(g_api, g_mod, "event.Settings.division", "CAR DIVISION");
+        // L10N(max=20): EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+        case 2: return FH2_TR(g_api, g_mod, "event.Settings.drivatars", "DRIVATAR COUNT");
+        // L10N(max=20): EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+        case 3: return FH2_TR(g_api, g_mod, "event.Settings.weather", "WEATHER");
+        // L10N(max=20): EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+        default: return FH2_TR(g_api, g_mod, "event.Settings.tod", "TIME OF DAY");
+    }
+}
+const char* setting_desc(int row) {
+    switch (row) {
+        // L10N(max=200): EVENT SETTINGS' description of CAR CLASS; EVENT OPTIONS is the game's page before a race, ANY the value that leaves it to racers
+        case 0: return FH2_TR(g_api, g_mod, "event.Settings.class.desc", "The class of car racers drive. It's locked on their EVENT OPTIONS; ANY lets them choose.");
+        // L10N(max=200): EVENT SETTINGS' description of CAR DIVISION; ANY the value that leaves it to racers
+        case 1: return FH2_TR(g_api, g_mod, "event.Settings.division.desc", "The car division racers drive: only its cars can enter. ANY lets them choose.");
+        // L10N(max=200): EVENT SETTINGS' description of DRIVATAR COUNT; ANY the value that leaves it to racers
+        case 2: return FH2_TR(g_api, g_mod, "event.Settings.drivatars.desc", "How many Drivatars race. ANY lets racers choose.");
+        // L10N(max=200): EVENT SETTINGS' description of WEATHER; CURRENT the value that leaves it to racers
+        case 3: return FH2_TR(g_api, g_mod, "event.Settings.weather.desc", "The weather the race is run in. CURRENT lets racers choose.");
+        // L10N(max=200): EVENT SETTINGS' description of TIME OF DAY; CURRENT the value that leaves it to racers
+        default: return FH2_TR(g_api, g_mod, "event.Settings.tod.desc", "The time of day the race is run at. CURRENT lets racers choose.");
+    }
+}
+void setting_change(int row, int dir) {
+    auto step = [dir](int v, int lo, int hi) { return v + dir < lo ? hi : v + dir > hi ? lo : v + dir; };
+    switch (row) {
+        case 0: g_r.car_class = step(g_r.car_class, -1, 5); break;
+        case 1: {
+            const std::vector<EvDivision>& ds = evoptions_divisions();
+            int at = -1;
+            for (size_t i = 0; i < ds.size(); ++i)
+                if (ds[i].id == g_r.car_division) at = static_cast<int>(i);
+            at = step(at, -1, static_cast<int>(ds.size()) - 1);
+            g_r.car_division = at < 0 ? 0 : ds[static_cast<size_t>(at)].id;
+            break;
+        }
+        case 2: g_r.race_drivatars = step(g_r.race_drivatars, -1, 11); break;
+        case 3: g_r.race_weather = step(g_r.race_weather, 0, 4); break;
+        case 4: g_r.race_tod = step(g_r.race_tod, 0, 4); break;
+    }
+}
+void event_settings() {
+    g_settings_open   = true;
+    g_set_row         = 0;
+    g_set_blank_until = GetTickCount() + 200;
+    play_sound(Sound::PopUpOpen);
+}
+void settings_close() {
+    g_settings_open   = false;
+    g_set_blank_until = GetTickCount() + 200;
+    ui::set_b(ui::bList, false);
+    ui::set_n(ui::nList, 0);
+    save_now("event settings");
+}
+void settings_frame(uint16_t press) {
+    // the mouse (kbm.cpp): the row under the cursor is chosen; a click on its value's left or right half changes it
+    if (const KbmPointer m = kbm_pointer(); m.shown && (m.moved || m.click)) {
+        int side    = 0;
+        const int r = ui::list_row_at(m.x, m.y, &side);
+        if (r >= 0 && r < kSetRows && r != g_set_row) g_set_row = r, play_sound(Sound::Move);
+        if (r >= 0 && r < kSetRows && m.click && side) press |= side < 0 ? kLeft : kRight;
+    }
+    if (press & (kUp | kDown)) play_sound(Sound::Move);
+    if (press & kUp) g_set_row = ui::menu_step(g_set_row, kSetRows, -1);
+    if (press & kDown) g_set_row = ui::menu_step(g_set_row, kSetRows, 1);
+    if (press & (kLeft | kRight)) setting_change(g_set_row, (press & kRight) ? 1 : -1), play_sound(Sound::Scroll);
+    if (press & kB) {
+        play_sound(Sound::Back);
+        return settings_close();
+    }
+    ui::set_n(ui::nList, 1);
+    ui::set_b(ui::bList, true);
+    ui::set_t(ui::tListTitle, FH2_TR(g_api, g_mod, "event.Settings.label", "EVENT SETTINGS"));
+    set_setting_texts();
+    for (int i = 0; i < ui::kListRows; ++i) ui::set_n(ui::list_row_n(i), i < kSetRows ? 1.f : 0.f);
+    ui::set_t(ui::tListDesc, setting_desc(g_set_row));
+    ui::rows_focus(ui::kGroupList, g_set_row);
+    ui::set_help({ui::hBack});
+}
+
+// EVENT SETTINGS' row value: the settings set, as FH5's ("B / JDM ICONS / SUNSET"); none: the racers choose
+std::string settings_summary() {
+    std::string out;
+    auto add = [&](int row) { out += (out.empty() ? "" : " / ") + setting_value(row); };
+    if (g_r.car_class >= 0) add(0);
+    if (g_r.car_division > 0) add(1);
+    if (g_r.race_drivatars >= 0)
+        // L10N(max=20): EVENT SETTINGS' row value part: a set number of Drivatars; {n} is the number
+        out += (out.empty() ? "" : " / ") + fh2_fill(FH2_TR(g_api, g_mod, "event.Settings.value.drivatars", "{n} DRIVATARS"), {{"n", std::to_string(g_r.race_drivatars)}});
+    if (g_r.race_weather > 0) add(3);
+    if (g_r.race_tod > 0) add(4);
+    // L10N(max=30): the EVENT SETTINGS row's value on the event page when every setting is left to the racers
+    return out.empty() ? std::string(FH2_TR(g_api, g_mod, "event.Settings.value.none", "Racers choose")) : out;
+}
+
 void event_action(int row) {
     switch (row) {
         case 0:
@@ -762,7 +954,9 @@ void event_action(int row) {
                                    [](int y) {
                                        if (y == 0) env_restore(), g_redraw_free = true, g_redraw_at = GetTickCount() + kDialogGone;
                                    });
-        case 3: {   // the Blueprint Builder on the event's objects, taken there first (the game's fast travel, as CREATE/CHOOSE
+        case 3:
+            return event_settings();
+        case 4: {   // the Blueprint Builder on the event's objects, taken there first (the game's fast travel, as CREATE/CHOOSE
                     // ROUTE); this page again when it's left (editor.cpp's ask_exit)
             save_now("edit blueprint");
             float at[3] = {g_r.gates.empty() ? 0.f : g_r.gates[0].pos[0], g_r.gates.empty() ? 0.f : g_r.gates[0].pos[1],
@@ -787,40 +981,28 @@ void event_action(int row) {
             g_travel_from  = GetTickCount();
             return;
         }
-        case 4:
+        case 5:
             save_now("flyer");
             return editor_take_photo(layout_file());   // PHOTO; the event page comes back after it
-        case 5: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
+        case 6: {   // the game's own race on the route, alone; the event page again after it (gamerace.cpp)
             if (g_r.type == kRouteNone)
-                return ui::dialog_open(ev_label(5),
+                return ui::dialog_open(ev_label(6),
                                        // L10N(max=200): the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
                                        FH2_TR(g_api, g_mod, "event.TestDrive.noRoute", "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."),
                                        // L10N(max=24): a dialog's only choice, in capitals
                                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
-            if (!gamerace_available())
-                return ui::dialog_open(ev_label(5),
-                                       // L10N(max=200): the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
-                                       FH2_TR(g_api, g_mod, "event.TestDrive.needsExtraOptions2",
-                                              "The test drive is the game's own race, which needs the Extra Options mod."),
-                                       // L10N(max=24): a dialog's only choice, in capitals
-                                       {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
-            save_now("test drive");
-            stop("test drive", true);
-            g_testing = true;
-            world_unload_after_race(false);
-            gamerace_test_drive();
-            return;
+            return test_drive();
         }
-        case 6:
+        case 7:
             if (!g_r.tested)
-                return ui::dialog_open(ev_label(6),
+                return ui::dialog_open(ev_label(7),
                                        // L10N(max=200): the PUBLISH dialog's message before a test drive's been completed
                                        FH2_TR(g_api, g_mod, "event.Publish.untested", "Complete a test drive of your Event before you publish it."),
                                        // L10N(max=24): a dialog's only choice, in capitals
                                        {FH2_TR(g_api, g_mod, "route.choice.ok", "OK")}, [](int) {}, false);
             // PUBLISH (the published folder) or SHARE (the community server, community.cpp): one row's box (an 8th row took
             // the HUD canvas over its 1024 bindings)
-            return ui::dialog_open(ev_label(6),
+            return ui::dialog_open(ev_label(7),
                                    // L10N(max=200): the PUBLISH dialog's message; PUBLISH and SHARE are its choices, CommunityGarage a mod's name
                                    FH2_TR(g_api, g_mod, "event.Publish.choose2", "PUBLISH puts your Event in fh2-mods\\EventLab\\published. SHARE puts it in COMMUNITY EVENTS for every EventLab player (sharing needs the CommunityGarage mod)."),
                                    // L10N(max=24): a dialog's choice, in capitals
@@ -838,6 +1020,7 @@ void event_action(int row) {
 
 void event_frame(uint16_t press) {
     if (g_redraw_at.load()) return;   // leaving for the start line: the page fades with the dialog first (g_redraw_at)
+    if (g_settings_open) return settings_frame(press);
     // the mouse (kbm.cpp): the row under the cursor is chosen, a click on one takes it (A, next frame)
     if (const KbmPointer m = kbm_pointer(); m.shown && (m.moved || m.click) && g_mode == Mode::Event && !ui::dialog_is_open()) {
         const int r = ui::ev_row_at(m.x, m.y);
@@ -845,8 +1028,8 @@ void event_frame(uint16_t press) {
         if (r >= 0 && m.click) kbm_press(kA);
     }
     if (press & (kUp | kDown)) play_sound(Sound::Move);   // the game's menu sounds
-    if (press & kUp) g_ev_row = (g_ev_row + ui::kEvRows - 1) % ui::kEvRows;
-    if (press & kDown) g_ev_row = (g_ev_row + 1) % ui::kEvRows;
+    if (press & kUp) g_ev_row = ui::menu_step(g_ev_row, ui::kEvRows, -1);
+    if (press & kDown) g_ev_row = ui::menu_step(g_ev_row, ui::kEvRows, 1);
     if (press & kA) play_sound(Sound::Select), event_action(g_ev_row);
     if (g_mode != Mode::Event || g_kb.load() == 1) return;
     if (press & kB) {
@@ -867,6 +1050,7 @@ void event_frame(uint16_t press) {
                   ? fh2_fill(FH2_TR(g_api, g_mod, "event.Route.value.circuit", "Circuit, {length}"), {{"length", km_text(g_r.length)}})
                   // L10N(max=30): the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
                   : fh2_fill(FH2_TR(g_api, g_mod, "event.Route.value.sprint", "Sprint, {length}"), {{"length", km_text(g_r.length)}}),
+        settings_summary(),
         // L10N(max=30): the EDIT BLUEPRINT row's value on the event page: how many objects the event has
         fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "event.Blueprint.value", "{n} object", "{n} objects", props), {{"n", std::to_string(props)}}),
         // L10N(max=30): the CUSTOM FLYER row's value on the event page
@@ -891,6 +1075,8 @@ void event_frame(uint16_t press) {
     // L10N(max=40): the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
     ui::set_t(ui::tFlyBy, fh2_fill(FH2_TR(g_api, g_mod, "event.flyer.presents", "{name} PRESENTS"), {{"name", upper(creator_name())}}));
     ui::set_t(ui::tFlyName, g_r.title.empty() ? default_title(g_r.type) : g_r.title);
+    // the flyer's EVENT SETTINGS: the list's label and value texts (canvas.cpp fly_settings), as EVENT SETTINGS has them
+    set_setting_texts();
     ui::set_t(ui::tFlyInfo, g_r.type == kRouteNone
                                 // L10N(max=30): the event page's flyer when the event has no route, in capitals
                                 ? std::string(FH2_TR(g_api, g_mod, "event.flyer.noRoute", "NO ROUTE YET"))
@@ -1008,7 +1194,7 @@ void frame(void*) {
                 g_travel_until = 0;
                 if (g_travel_blueprint) {   // EDIT BLUEPRINT: the event page under the Blueprint Builder
                     open_event();
-                    g_ev_row = 3;
+                    g_ev_row = 4;
                     editor_toggle();
                     logf("route: at the event's objects; the Blueprint Builder");
                 } else {
@@ -1056,8 +1242,10 @@ void frame(void*) {
     else kbm_poll(kUp, kDown, ui::dialog_is_open() || g_mode == Mode::Event);   // (a dialog and the event page take the mouse)
     const XPad p         = read_pad();
     // the pad, and FH2 Mouse & Keyboard's keys through kbm.cpp: EventLab reads no keys itself (the user's choice)
-    const uint16_t press = static_cast<uint16_t>(p.buttons & ~g_pad_was);
-    g_pad_was            = p.buttons;
+    uint16_t press = static_cast<uint16_t>(p.buttons & ~g_pad_was);
+    g_pad_was      = p.buttons;
+    // a menu's (a dialog, the event page, EVENT SETTINGS): the stick as the d-pad, a held direction repeating
+    if (ui::dialog_is_open() || g_mode == Mode::Event) press = ui::menu_press(static_cast<uint16_t>(p.buttons), press, p.lx, p.ly);
     const bool typing    = g_kb.load() == 1;
     if (g_ask == Ask::Rename) {   // only the keyboard
         hold_car(true);

@@ -10,6 +10,7 @@
 // and a prop that's been knocked over is put back once the player is 80 m away. Everything that touches the world
 // runs in the world update (0x384C00), on the game's own thread.
 #include "world.hpp"
+#include "evoptions.hpp"
 #include "worldmodels.hpp"
 
 #include "diag.hpp"
@@ -56,7 +57,9 @@ using BodyIntFn     = void (*)(void* body, int v);
 using BodyWakeFn    = void (*)(void* body, int a, int b);
 using MakeDynamicFn = void (*)(uint8_t* mgr, uint8_t* obj);
 
-constexpr float kSpawnRadius = 130.f; // spawned within this of the player (the game fades loose pieces at ~150 m)
+// Props are made within this of the player and kept on while they are ([Props] DrawDistance, 130 to 1000 m; 130 before
+// 1.0.1: ordinary props went again at the game's own switch-off, 60 to 150 m, and popped in and out ahead and behind)
+float g_spawn_radius = 250.f;
 bool g_wake = false;                   // [Props] Wake: props are woken when made (they fall and settle)
 float g_reset_radius = 80.f;           // a knocked prop is put back once the player is this far from it ([Props] ResetRadius)
 constexpr int kSpawnsPerFrame = 4;
@@ -592,9 +595,8 @@ void keep_body_limit(uint8_t* mgr) {
         if (now < 1 || now > 100000) return;
         g_body_limit = now;
     }
-    int copies = 0;
-    for (const Prop& p : g_layout)
-        if (world_model_of(p.name) >= 0) ++copies;
+    // (every prop of the layout: with the draw distance, many more than the game's own loose pieces can be on at once)
+    const int copies = static_cast<int>(g_layout.size());
     const int want = g_body_limit + copies + static_cast<int>(kMaxGhostsForLimit);
     if (now != want) {
         poke<int32_t>(mgr, 0x268, want);
@@ -650,7 +652,7 @@ void keep_layout(uint8_t* mgr) {
             const float d    = std::sqrt(d2);
             float edge       = std::max(0.f, d - rad);
             if (have_cam) edge = std::min(edge, std::max(0.f, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]) - rad));
-            if (edge < kSpawnRadius) {
+            if (edge < g_spawn_radius) {
                 if (p.obj && alive(mgr, p) && rd > 100.f) {
                     const float s = (rd - 100.f) / rd;
                     const float bx = p.pos[0] - rx * s, bz = p.pos[2] - rz * s;
@@ -661,11 +663,24 @@ void keep_layout(uint8_t* mgr) {
                 if (have_cam) need_on = std::max(need_on, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]));
             }
             d2 = edge * edge;
+        } else if (k < g_layout.size()) {
+            // an ordinary prop, kept on the same way within the draw distance: its fade point 100 m from the player
+            // toward it, and the switch-off distance taking it in (left to the game, it went at 60 to 150 m)
+            const float d = std::sqrt(d2);
+            if (d < g_spawn_radius) {
+                if (p.obj && alive(mgr, p) && rd > 100.f) {
+                    const float s = (rd - 100.f) / rd;
+                    const float bx = p.pos[0] - rx * s, bz = p.pos[2] - rz * s;
+                    std::memcpy(p.obj + off::kObjBrokeX, &bx, 4);
+                    std::memcpy(p.obj + off::kObjBrokeZ, &bz, 4);
+                }
+                need_on = std::max(need_on, d);
+            }
         }
         // A copy that's kept (in reach, or anywhere in CREATION MODE) the game has started fading anyway: the fade
         // stopped. (The fade point above didn't hold for copies 350 m and more from the car: the game faded them, the
         // layout made each again 2 s later while the faded one was still there, and the two blinked against each other.)
-        if (k < g_layout.size() && p.obj && d2 <= kSpawnRadius * kSpawnRadius && slot_obj(mgr, p.slot) == p.obj &&
+        if (k < g_layout.size() && p.obj && d2 <= g_spawn_radius * g_spawn_radius && slot_obj(mgr, p.slot) == p.obj &&
             peek_or<uint32_t>(p.obj, off::kObjDefId, 0) == p.id) {
             if (const uint16_t f = peek_or<uint16_t>(p.obj, off::kObjFade, 0); f != 0) {
                 static int told = 0;
@@ -738,7 +753,7 @@ void keep_layout(uint8_t* mgr) {
         // (gone: not taken off the lists here: the pool hands the same object to the next copy spawned, and taking it off
         // for the old one left the new one a loose piece's body; it fell through the map, its collision left behind)
         p.obj = nullptr;
-        if (d2 > kSpawnRadius * kSpawnRadius || budget <= 0 || g_spawn_off) continue;
+        if (d2 > g_spawn_radius * g_spawn_radius || budget <= 0 || g_spawn_off) continue;
         if (p.failed_at && now - p.failed_at < 5000) continue;
         // a prop that keeps vanishing (the game taking its slot, say) is tried at most every 2 s
         if (p.spawns && now - p.spawned_at < 2000) continue;
@@ -948,6 +963,7 @@ void d_world_update(uint8_t* mgr, float a, float b) {
         if (float cur; peek(mgr, 0x4E0, &cur) && cur < want) poke(mgr, 0x4E0, want);
     }
     o_world_update(mgr, a, b);
+    evoptions_frame();
     diag_beat();
     g_mgr.store(mgr, std::memory_order_relaxed);
     static bool crashed = false;
@@ -996,6 +1012,7 @@ void on_fault() {
 bool world_install() {
     read_names();
     g_reset_radius = ini_float("Props", "ResetRadius", 80.f);
+    g_spawn_radius = std::clamp(ini_float("Props", "DrawDistance", 250.f), 130.f, 1000.f);
     g_wake         = ini_int("Props", "Wake", 0) != 0;
     FH2Hook* h = g_api->hook_function(g_mod, "CWorldCollObjMan::Update", reinterpret_cast<void*>(g_base + rva::kWorldUpdate),
                                       reinterpret_cast<void*>(d_world_update), reinterpret_cast<void**>(&o_world_update));

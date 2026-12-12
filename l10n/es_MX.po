@@ -135,7 +135,7 @@ msgstr "Cabeceo"
 
 #. a button's words in the help bar along the bottom of the editor's screens
 #. photo mode's help bar: the d-pad leans the camera to the side
-#: src/canvas.cpp:198 src/canvas.cpp:691
+#: src/canvas.cpp:198 src/canvas.cpp:701
 #, max-length:26
 msgctxt "help.Roll"
 msgid "Roll"
@@ -268,70 +268,70 @@ msgid "SAVE ROUTE"
 msgstr "GUARDAR RUTA"
 
 #. the event page, over the small outline of the event's route
-#: src/canvas.cpp:600
+#: src/canvas.cpp:610
 #, max-length:24
 msgctxt "hud.RoutePreview"
 msgid "ROUTE PREVIEW"
 msgstr "VISTA PREVIA DE RUTA"
 
 #. photo mode's camera panel, top left: the camera's height above the ground (shrunk to fit)
-#: src/canvas.cpp:658
+#: src/canvas.cpp:668
 #, max-length:14
 msgctxt "hud.photo.Altitude"
 msgid "ALTITUDE"
 msgstr "ALTITUD"
 
 #. photo mode's camera panel: the camera's zoom (shrunk to fit)
-#: src/canvas.cpp:660
+#: src/canvas.cpp:670
 #, max-length:14
 msgctxt "hud.photo.Zoom"
 msgid "ZOOM"
 msgstr "ZOOM"
 
 #. photo mode's camera panel: the camera's tilt up and down (beside its value; shrunk to fit)
-#: src/canvas.cpp:662
+#: src/canvas.cpp:672
 #, max-length:8
 msgctxt "hud.photo.Pitch"
 msgid "Pitch"
 msgstr "Cabeceo"
 
 #. photo mode's camera panel: the camera's turn left and right (beside its value; shrunk to fit)
-#: src/canvas.cpp:664
+#: src/canvas.cpp:674
 #, max-length:8
 msgctxt "hud.photo.Yaw"
 msgid "Yaw"
 msgstr "Guiñada"
 
 #. photo mode's camera panel: the camera's lean to the side (beside its value; shrunk to fit)
-#: src/canvas.cpp:666
+#: src/canvas.cpp:676
 #, max-length:8
 msgctxt "hud.photo.Roll"
 msgid "Roll"
 msgstr "Balanceo"
 
 #. photo mode's help bar: A takes the photo
-#: src/canvas.cpp:685
+#: src/canvas.cpp:695
 #, max-length:26
 msgctxt "help.TakePhoto"
 msgid "Take photo"
 msgstr "Tomar foto"
 
 #. photo mode's help bar: B leaves photo mode
-#: src/canvas.cpp:687
+#: src/canvas.cpp:697
 #, max-length:26
 msgctxt "help.Exit"
 msgid "Exit"
 msgstr "Salir"
 
 #. photo mode's help bar: LB and RB zoom the camera
-#: src/canvas.cpp:689
+#: src/canvas.cpp:699
 #, max-length:26
 msgctxt "help.Zoom"
 msgid "Zoom"
 msgstr "Zoom"
 
 #. photo mode's help bar: View hides the panel, help bar and reticle
-#: src/canvas.cpp:693
+#: src/canvas.cpp:703
 #, max-length:26
 msgctxt "help.HideUI"
 msgid "Hide UI"
@@ -506,21 +506,21 @@ msgid "The community server had a problem ({code})."
 msgstr "El servidor de la comunidad tuvo un problema ({code})."
 
 #. an event's type on its tile in COMMUNITY (capitals)
-#: src/community.cpp:490
+#: src/community.cpp:490 src/hub.cpp:218
 #, max-length:12
 msgctxt "community.info.circuit"
 msgid "CIRCUIT"
 msgstr "CIRCUITO"
 
 #. an event's type on its tile in COMMUNITY (capitals)
-#: src/community.cpp:492
+#: src/community.cpp:492 src/hub.cpp:219
 #, max-length:12
 msgctxt "community.info.sprint"
 msgid "SPRINT"
 msgstr "SPRINT"
 
 #. an event's details on its tile in COMMUNITY; {type} is CIRCUIT or SPRINT, {km} its length, {n} its objects
-#: src/community.cpp:494
+#: src/community.cpp:494 src/hub.cpp:217
 #, max-length:40
 msgctxt "community.info.event"
 msgid "{type}, {km} KM, {n} OBJECTS"
@@ -588,7 +588,6 @@ msgstr "Aún no tiene imagen: vuelve a guardarlo para tomar una."
 msgctxt "community.note.updated"
 msgid "{name} is updated in COMMUNITY. Its share code is still {code}."
 msgstr "{name} se actualizó en la comunidad. Su código sigue siendo {code}."
-
 
 #. a note when an event or prefab was shared; {name} is its title
 #: src/community.cpp:896
@@ -1192,186 +1191,140 @@ msgctxt "misc.weather.storm"
 msgid "STORM"
 msgstr "TORMENTA"
 
-#: src/eventlab.cpp:277
+#: src/eventlab.cpp:279
 #, max-length:450
 msgctxt "mod.description"
 msgid "Build your own events: place props, design race routes and race them against Drivatars."
 msgstr "Crea tus propios eventos: coloca objetos, diseña rutas de carreras y compite en ellas contra Drivatars."
 
+#. the switch for the frosted tiles in the empty places of EVENTLAB > EVENTS' grid of events
+#: src/eventlab.cpp:313
+#, max-length:30
+msgctxt "setting.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Fichas vacías"
+
+#. the description of the Empty tile placeholders switch
+#: src/eventlab.cpp:315
+#, max-length:200
+msgctxt "setting.Placeholders.description"
+msgid "EVENTLAB's grid of events shows a frosted tile in its empty places. Turning it on can cost some frame rate."
+msgstr "Las casillas vacías de la cuadrícula de eventos de EVENTLAB muestran una ficha esmerilada. Activarlo puede reducir la fluidez."
+
 #. the race intro's title panel, under the event's creator's gamertag ("<GAMERTAG> PRESENTS"), in capitals. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1238
+#: src/gamerace.cpp:1239
 #, max-length:24
 msgctxt "race.intro.presents"
 msgid "PRESENTS"
 msgstr "PRESENTA"
 
 #. a circuit race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1616
+#: src/gamerace.cpp:1619
 #, max-length:24
 msgctxt "race.title.circuit"
 msgid "EVENTLAB CIRCUIT"
 msgstr "CIRCUITO EVENTLAB"
 
 #. a sprint race's name when its maker gave it none (the race's own menus and HUD), in capitals; EVENTLAB is the mod's name. Shown in English where the PC's Windows code page lacks a letter of it
-#: src/gamerace.cpp:1618
+#: src/gamerace.cpp:1621
 #, max-length:24
 msgctxt "race.title.sprint"
 msgid "EVENTLAB SPRINT"
 msgstr "SPRINT EVENTLAB"
 
 #. the hub's big tile heading, opening the events page (community events, the player's own, favorites, history); Blueprint as in Blueprint Builder (EventLab's editor)
-#: src/hub.cpp:306
+#: src/hub.cpp:384
 #, max-length:22
 msgctxt "hub.tile.blueprintevents"
 msgid "BLUEPRINT EVENTS"
 msgstr "EVENTOS DE PLANO"
 
 #. a tile heading on the hub page: the events page (not shown at present)
-#: src/hub.cpp:308
+#: src/hub.cpp:386
 #, max-length:18
 msgctxt "hub.tile.events"
 msgid "EVENTS"
 msgstr "EVENTOS"
 
 #. a tile heading on the hub page (the prefabs grid)
-#: src/hub.cpp:310
+#: src/hub.cpp:388
 #, max-length:18
 msgctxt "hub.tile.prefabs"
 msgid "PREFABS"
 msgstr "PREFABRICADOS"
 
 #. a tile heading on the hub page: starts a new event (its route is driven first, then its objects placed)
-#: src/hub.cpp:312
+#: src/hub.cpp:390
 #, max-length:18
 msgctxt "hub.tile.createevent"
 msgid "CREATE EVENT"
 msgstr "CREAR EVENTO"
 
 #. a tile heading on the hub page (not shown at present)
-#: src/hub.cpp:314
+#: src/hub.cpp:392
 #, max-length:18
 msgctxt "hub.tile.findprefabs"
 msgid "FIND PREFABS"
 msgstr "BUSCAR PREFABS"
 
 #. the small heading over the hub page's title EVENTLAB: the pause menu tab it's under
-#: src/hub.cpp:560
+#: src/hub.cpp:638
 #, max-length:22
 msgctxt "hub.title.community"
 msgid "COMMUNITY"
 msgstr "COMUNIDAD"
 
 #. the events page's tab of events other players shared on the community server
-#: src/hub.cpp:585
+#: src/hub.cpp:663
 #, max-length:24
 msgctxt "community.tab.events"
 msgid "COMMUNITY EVENTS"
 msgstr "EVENTOS DE LA COMUNIDAD"
 
 #. the events page's tab of the player's own events
-#: src/hub.cpp:587
+#: src/hub.cpp:665
 #, max-length:24
 msgctxt "community.tab.myevents"
 msgid "MY EVENTS"
 msgstr "MIS EVENTOS"
 
 #. the prefabs page's tab of prefabs other players shared on the community server
-#: src/hub.cpp:589
+#: src/hub.cpp:667
 #, max-length:24
 msgctxt "community.tab.prefabs"
 msgid "COMMUNITY PREFABS"
 msgstr "PREFABS DE LA COMUNIDAD"
 
 #. the prefabs page's tab of the player's own prefabs
-#: src/hub.cpp:591
+#: src/hub.cpp:669
 #, max-length:24
 msgctxt "community.tab.myprefabs"
 msgid "MY PREFABS"
 msgstr "MIS PREFABRICADOS"
 
 #. the events page's title (both tabs)
-#: src/hub.cpp:593
+#: src/hub.cpp:671
 #, max-length:22
 msgctxt "community.title.events"
 msgid "EVENTS"
 msgstr "EVENTOS"
 
 #. the events page's tab of community events the player marked as favorites (Y)
-#: src/hub.cpp:595
+#: src/hub.cpp:673
 #, max-length:24
 msgctxt "community.tab.favorites"
 msgid "FAVORITES"
 msgstr "FAVORITOS"
 
 #. the events page's tab of community events the player has raced
-#: src/hub.cpp:597
+#: src/hub.cpp:675
 #, max-length:24
 msgctxt "community.tab.history"
 msgid "HISTORY"
 msgstr "HISTORIAL"
 
-#. a prefab's size in metres; {metres} is the number
-#: src/hub.cpp:613
-#, max-length:12
-msgctxt "hub.prefabs.metres"
-msgid "{metres} m"
-msgstr "{metres} m"
-
-#. MY EVENTS' description panel for the chosen layout; {n} is how many props it has
-#: src/hub.cpp:617
-#, max-length:250
-msgctxt "hub.myevents.description"
-msgid "A layout of {n} prop. Press A to put it in the world; it replaces the props there now. Press X to delete it."
-msgid_plural "A layout of {n} props. Press A to put it in the world; it replaces the props there now. Press X to delete it."
-msgstr[0] "Un diseño de {n} objeto. Presiona A para ponerlo en el mundo; reemplaza a los objetos que hay ahora. Presiona X para eliminarlo."
-msgstr[1] "Un diseño de {n} objetos. Presiona A para ponerlo en el mundo; reemplaza a los objetos que hay ahora. Presiona X para eliminarlo."
-
-#. PREFABS' description panel for the chosen prefab; {n} is how many props it has, {size} its size ("12 m")
-#: src/hub.cpp:623
-#, max-length:250
-msgctxt "hub.prefabs.description"
-msgid "A prefab of {n} prop, {size} across. Press A to put it down with the editor's A."
-msgid_plural "A prefab of {n} props, {size} across. Press A to put it down with the editor's A."
-msgstr[0] "Un prefabricado de {n} objeto, de {size} de ancho. Presiona A para colocarlo con la A del editor."
-msgstr[1] "Un prefabricado de {n} objetos, de {size} de ancho. Presiona A para colocarlo con la A del editor."
-
-#. a stat label in MY EVENTS / PREFABS' stats panel: how many props the layout has
-#: src/hub.cpp:640
-#, max-length:16
-msgctxt "hub.stat.props"
-msgid "PROPS"
-msgstr "OBJETOS"
-
-#. a stat label in the stats panel: how many different props the layout uses
-#: src/hub.cpp:642
-#, max-length:16
-msgctxt "hub.stat.kinds"
-msgid "KINDS OF PROP"
-msgstr "TIPOS DE OBJETO"
-
-#. a stat label in the stats panel: the prop the layout has most of (its name stays English)
-#: src/hub.cpp:644
-#, max-length:16
-msgctxt "hub.stat.mostused"
-msgid "MOST USED"
-msgstr "MÁS USADO"
-
-#. the heading of MY EVENTS' stats panel
-#: src/hub.cpp:667
-#, max-length:22
-msgctxt "hub.myevents.stats"
-msgid "LAYOUT STATS"
-msgstr "DATOS DEL DISEÑO"
-
-#. the heading of PREFABS' stats panel
-#: src/hub.cpp:669
-#, max-length:22
-msgctxt "hub.prefabs.stats"
-msgid "PREFAB STATS"
-msgstr "DATOS DEL PREFABRICADO"
-
 #. the second line on a prefab's tile in the PREFABS grid; {n} is how many props it has
-#: src/hub.cpp:699
+#: src/hub.cpp:691
 #, max-length:20
 msgctxt "hub.find.tile.props"
 msgid "{n} PROP"
@@ -1380,838 +1333,839 @@ msgstr[0] "{n} OBJETO"
 msgstr[1] "{n} OBJETOS"
 
 #. a prefab's size in the PREFABS info panel; {metres} is the number
-#: src/hub.cpp:701
+#: src/hub.cpp:693
 #, max-length:30
 msgctxt "hub.find.size"
 msgid "{metres} m across"
 msgstr "{metres} m de ancho"
 
 #. a label in the PREFABS info panel, over the prefab's file name
-#: src/hub.cpp:710
+#: src/hub.cpp:702
 #, max-length:16
 msgctxt "hub.find.row.filename"
 msgid "FILENAME"
 msgstr "ARCHIVO"
 
 #. a label in the PREFABS info panel, over the name of who made the prefab
-#: src/hub.cpp:712
+#: src/hub.cpp:704
 #, max-length:16
 msgctxt "hub.find.row.creator"
 msgid "CREATOR"
 msgstr "CREADOR"
 
 #. a label in the PREFABS info panel, over how many props the prefab has
-#: src/hub.cpp:714
+#: src/hub.cpp:706
 #, max-length:16
 msgctxt "hub.find.row.props"
 msgid "PROPS"
 msgstr "OBJETOS"
 
 #. a label in the PREFABS info panel, over the prefab's size
-#: src/hub.cpp:716
+#: src/hub.cpp:708
 #, max-length:16
 msgctxt "hub.find.row.size"
 msgid "SIZE"
 msgstr "TAMAÑO"
 
 #. a label in the PREFABS info panel, over the prop it has most of (its name stays English)
-#: src/hub.cpp:718
+#: src/hub.cpp:710
 #, max-length:16
 msgctxt "hub.find.row.mostused"
 msgid "MOST USED"
 msgstr "MÁS USADO"
 
 #. PREFABS with no prefabs yet, in the middle of the page; SAVE PREFAB is the editor menu's item; {folder} is a folder name
-#: src/hub.cpp:732
+#: src/hub.cpp:724
 #, max-length:250
 msgctxt "hub.find.empty"
 msgid "Your prefabs show here. In the editor, select props with X, then save them with SAVE PREFAB in its menu. Prefabs others have shared go in {folder}."
 msgstr "Aquí aparecen tus prefabricados. En el editor, selecciona objetos con X y guárdalos con GUARDAR COMO PREFABRICADO en su menú. Los prefabricados que otros compartieron van en {folder}."
 
 #. under the PREFABS info panel; {folder} is a folder name
-#: src/hub.cpp:741
+#: src/hub.cpp:733
 #, max-length:120
 msgctxt "hub.find.shared2"
 msgid "Press X to share one in COMMUNITY PREFABS. They're .json files in {folder}."
 msgstr "Presiona X para compartir uno en PREFABS DE LA COMUNIDAD. Son archivos .json en {folder}."
 
 #. the PREFABS grid page's title
-#: src/hub.cpp:750 src/hub.cpp:948 src/hub.cpp:1547
+#: src/hub.cpp:742 src/hub.cpp:949 src/hub.cpp:1676
 #, max-length:22
 msgctxt "hub.prefabs.title"
 msgid "PREFABS"
 msgstr "PREFABRICADOS"
 
 #. on the chosen community event or prefab: its share code; {code} is 9 digits in threes (482 913 057)
-#: src/hub.cpp:819
+#: src/hub.cpp:814 src/hub.cpp:1995
 #, max-length:40
 msgctxt "community.panel.code"
 msgid "SHARE CODE {code}"
 msgstr "CÓDIGO PARA COMPARTIR {code}"
 
 #. on the chosen community event or prefab: the player shared it
-#: src/hub.cpp:824
+#: src/hub.cpp:819
 #, max-length:40
 msgctxt "community.panel.mine"
 msgid "SHARED BY YOU"
 msgstr "COMPARTIDO POR TI"
 
 #. on the chosen community event: it's one of the player's favorites
-#: src/hub.cpp:827
+#: src/hub.cpp:822
 #, max-length:40
 msgctxt "community.panel.favorite"
 msgid "IN YOUR FAVORITES"
 msgstr "EN TUS FAVORITOS"
 
 #. on the community tabs while a list is coming
-#: src/hub.cpp:860
+#: src/hub.cpp:855
 #, max-length:60
 msgctxt "community.status.loading"
 msgid "Loading..."
 msgstr "Cargando..."
 
 #. COMMUNITY PREFABS with none
-#: src/hub.cpp:867
+#: src/hub.cpp:862
 #, max-length:120
 msgctxt "community.status.noprefabs"
 msgid "No shared prefabs here yet."
 msgstr "Aún no hay prefabricados compartidos."
 
 #. FAVORITES with none
-#: src/hub.cpp:870
+#: src/hub.cpp:865
 #, max-length:160
 msgctxt "community.status.nofavorites"
 msgid "No favorites yet. Press Y on a community event to add it here."
 msgstr "Aún no hay favoritos. Presiona Y en un evento de la comunidad para agregarlo aquí."
 
 #. HISTORY with none
-#: src/hub.cpp:873
+#: src/hub.cpp:868
 #, max-length:160
 msgctxt "community.status.nohistory"
 msgid "The community events you race show here."
 msgstr "Aquí aparecen los eventos de la comunidad que corras."
 
 #. COMMUNITY EVENTS with none
-#: src/hub.cpp:876
+#: src/hub.cpp:871
 #, max-length:120
 msgctxt "community.status.noevents"
 msgid "No shared events here yet."
 msgstr "Aún no hay eventos compartidos."
 
-#. a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
-#: src/hub.cpp:999
-#, max-length:16
-msgctxt "community.stat.popularity"
-msgid "POPULARITY"
-msgstr "POPULARIDAD"
-
-#. the heading of the stats panel on the community events tabs
-#: src/hub.cpp:1023
-#, max-length:22
-msgctxt "community.stats"
-msgid "EVENT STATS"
-msgstr "DATOS DEL EVENTO"
-
-#. a stat label on the community events tabs: who shared the event
-#: src/hub.cpp:1028
+#. MY EVENTS' panel: who made the event
+#: src/hub.cpp:1067 src/hub.cpp:1125
 #, max-length:16
 msgctxt "community.stat.creator"
 msgid "CREATOR"
 msgstr "CREADOR"
 
-#. a stat label on the community events tabs: how many times it was downloaded
-#: src/hub.cpp:1030
+#. the events' panel (MY EVENTS, COMMUNITY EVENTS): the event's details (circuit or sprint, its length, its objects)
+#: src/hub.cpp:1069 src/hub.cpp:1126
 #, max-length:16
-msgctxt "community.stat.downloads"
-msgid "DOWNLOADS"
-msgstr "DESCARGAS"
+msgctxt "hub.stat.details"
+msgid "DETAILS"
+msgstr "DETALLES"
 
 #. a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
-#: src/hub.cpp:1032
+#: src/hub.cpp:1128
 #, max-length:16
 msgctxt "community.stat.location"
 msgid "LOCATION"
 msgstr "UBICACIÓN"
 
+#. a stat label on the community events tabs: how many times it was downloaded
+#: src/hub.cpp:1132
+#, max-length:16
+msgctxt "community.stat.downloads"
+msgid "DOWNLOADS"
+msgstr "DESCARGAS"
+
+#. a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
+#: src/hub.cpp:1138
+#, max-length:16
+msgctxt "community.stat.popularity"
+msgid "POPULARITY"
+msgstr "POPULARIDAD"
+
 #. MY EVENTS with no events yet, in the middle of the page; CREATE EVENT is the hub's tile, Blueprint Builder EventLab's editor, EDIT BLUEPRINT a row of the event's page
-#: src/hub.cpp:1055
+#: src/hub.cpp:1176
 #, max-length:250
 msgctxt "hub.myevents.empty3"
 msgid "Your events show here. Make one with CREATE EVENT: drive its route, then put its objects in with the Blueprint Builder (EDIT BLUEPRINT on the event's page)."
 msgstr "Aquí aparecen tus eventos. Crea uno con CREAR EVENTO: conduce su ruta y luego coloca sus objetos con el constructor de planos (EDITAR PLANO en la página del evento)."
 
 #. the help bar's Y prompt on MY EVENTS and PREFABS: rename the chosen layout or prefab
-#: src/hub.cpp:1078 src/hub.cpp:1536
+#: src/hub.cpp:1199 src/hub.cpp:1665
 #, max-length:20
 msgctxt "hub.prompt.rename"
 msgid "Rename"
 msgstr "Cambiar nombre"
 
 #. the community events tabs' help bar: A races the chosen event
-#: src/hub.cpp:1085
+#: src/hub.cpp:1206
 #, max-length:20
 msgctxt "community.prompt.race"
 msgid "Race"
 msgstr "Correr"
 
 #. COMMUNITY's help bar: X reports the chosen one to the moderators
-#: src/hub.cpp:1086 src/hub.cpp:1097
+#: src/hub.cpp:1207 src/hub.cpp:1216
 #, max-length:20
 msgctxt "community.prompt.report"
 msgid "Report"
 msgstr "Denunciar"
 
-#. the community events tabs' help bar: Y adds the chosen event to FAVORITES or takes it out
-#: src/hub.cpp:1088
-#, max-length:24
-msgctxt "community.prompt.favorite"
-msgid "Favorite"
-msgstr "Favorito"
-
 #. the community events tabs' help bar: the Menu button picks the list's order
-#: src/hub.cpp:1091
+#: src/hub.cpp:1210
 #, max-length:20
 msgctxt "community.prompt.sort"
 msgid "Sort"
 msgstr "Ordenar"
 
 #. COMMUNITY's help bar: A downloads the chosen event or prefab
-#: src/hub.cpp:1095
+#: src/hub.cpp:1214
 #, max-length:20
 msgctxt "community.prompt.download"
 msgid "Download"
 msgstr "Descargar"
 
 #. COMMUNITY's help bar: Y removes one the player shared from the server
-#: src/hub.cpp:1099
+#: src/hub.cpp:1218
 #, max-length:24
 msgctxt "community.prompt.remove"
 msgid "Remove Mine"
 msgstr "Quitar el mío"
 
 #. the help bar's X prompt on MY EVENTS: delete the chosen layout
-#: src/hub.cpp:1104
+#: src/hub.cpp:1223
 #, max-length:20
 msgctxt "hub.prompt.delete"
 msgid "Delete"
 msgstr "Eliminar"
 
 #. PREFABS' help bar: X shares the chosen prefab on the community server
-#: src/hub.cpp:1111 src/hub.cpp:1533
+#: src/hub.cpp:1229 src/hub.cpp:1662
 #, max-length:20
 msgctxt "community.prompt.share"
 msgid "Share"
 msgstr "Compartir"
 
 #. a message box when EventLab's screens didn't load; platform.log is a file name
-#: src/hub.cpp:1128
+#: src/hub.cpp:1246
 #, max-length:200
 msgctxt "hub.box.screensoff"
 msgid "EventLab's screens didn't load this session (the mod platform's HUD layer isn't in the game's HUD; platform.log says why). Restart the game to create or edit events."
 msgstr "Las pantallas de EventLab no se cargaron en esta sesión (la capa HUD de la plataforma de mods no está en el HUD del juego; consulta platform.log). Reinicia el juego para crear o editar eventos."
 
 #. a message box's title, after the hub's CREATE EVENT tile
-#: src/hub.cpp:1135
+#: src/hub.cpp:1253
 #, max-length:28
 msgctxt "hub.box.createevent.title"
 msgid "CREATE EVENT"
 msgstr "CREAR EVENTO"
 
 #. a message box's title, over an event chosen in MY EVENTS
-#: src/hub.cpp:1139
+#: src/hub.cpp:1257
 #, max-length:28
 msgctxt "hub.box.myevents.title"
 msgid "MY EVENTS"
 msgstr "MIS EVENTOS"
 
 #. an event's name with its file's name after it ({title} the event's, {file} the file's)
-#: src/hub.cpp:1145
+#: src/hub.cpp:1263
 #, max-length:60
 msgctxt "hub.box.eventandfile"
 msgid "{title} ({file})"
 msgstr "{title} ({file})"
 
+#. a choice in the box over one of the player's events (MY EVENTS): rename it
+#: src/hub.cpp:1268
+#, max-length:28
+msgctxt "hub.box.renameevent"
+msgid "Rename Event"
+msgstr "Cambiar nombre del evento"
+
+
 #. a choice in the box over an event: race it (the box's message names it too)
-#: src/hub.cpp:1149
+#: src/hub.cpp:1277
 #, max-length:20
 msgctxt "hub.box.enterevent"
 msgid "Enter Event"
 msgstr "Entrar al evento"
 
 #. a choice in the box over an event: open its event page (the box's message names it too)
-#: src/hub.cpp:1153
+#: src/hub.cpp:1281
 #, max-length:20
 msgctxt "hub.box.editevent"
 msgid "Edit Event"
 msgstr "Editar evento"
 
 #. a message box over an event when EventLab's screens didn't load; Enter Event and Edit Event are the box's choices (hub.box.enterevent, hub.box.editevent)
-#: src/hub.cpp:1157
+#: src/hub.cpp:1285
 #, max-length:200
 msgctxt "hub.box.editoff"
 msgid "Enter Event: the game's own race on this route. Edit Event comes back after a restart: EventLab's screens didn't load this session."
 msgstr "Entrar al evento: la carrera del propio juego en esta ruta. Editar evento vuelve tras reiniciar: las pantallas de EventLab no se cargaron en esta sesión."
 
 #. a message box's only button
-#: src/hub.cpp:1198 src/hub.cpp:1303
+#: src/hub.cpp:1326 src/hub.cpp:1432
 #, max-length:20
 msgctxt "hub.box.ok"
 msgid "OK"
 msgstr "ACEPTAR"
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1291
+#: src/hub.cpp:1420
 #, max-length:200
 msgctxt "hub.box.deletefailed.gone"
 msgid "Couldn't delete {name}: its file isn't there any more (it was deleted or moved)."
 msgstr "No se pudo eliminar {name}: su archivo ya no está (se eliminó o se movió)."
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1294
+#: src/hub.cpp:1423
 #, max-length:200
 msgctxt "hub.box.deletefailed.readonly"
 msgid "Couldn't delete {name}: its file is read-only, or Windows won't let it be changed."
 msgstr "No se pudo eliminar {name}: su archivo es de solo lectura o Windows no permite cambiarlo."
 
 #. a message box when a layout can't be deleted; {name} is its file's name
-#: src/hub.cpp:1297
+#: src/hub.cpp:1426
 #, max-length:200
 msgctxt "hub.box.deletefailed.inuse"
 msgid "Couldn't delete {name}: another program has its file open."
 msgstr "No se pudo eliminar {name}: otro programa tiene abierto su archivo."
 
 #. a message box when a layout can't be deleted; {name} is its file's name, {code} a Windows error number
-#: src/hub.cpp:1299
+#: src/hub.cpp:1428
 #, max-length:200
 msgctxt "hub.box.deletefailed.error"
 msgid "Couldn't delete {name}: Windows error {code}."
 msgstr "No se pudo eliminar {name}: error de Windows {code}."
 
 #. the title of the box asking to delete a layout, or saying it couldn't be
-#: src/hub.cpp:1309 src/hub.cpp:1330
+#: src/hub.cpp:1438 src/hub.cpp:1459
 #, max-length:28
 msgctxt "hub.box.delete.title"
 msgid "DELETE LAYOUT"
 msgstr "ELIMINAR DISEÑO"
 
 #. the box asking to delete a layout; {name} is the event's or file's name
-#: src/hub.cpp:1320
+#: src/hub.cpp:1449
 #, max-length:200
 msgctxt "hub.box.delete.message"
 msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
 msgstr "¿Seguro que quieres eliminar {name}? Su archivo y su imagen se eliminarán para siempre."
 
 #. a choice in the box asking to delete a layout
-#: src/hub.cpp:1324 src/hub.cpp:1980
+#: src/hub.cpp:1453 src/hub.cpp:2108
 #, max-length:20
 msgctxt "hub.box.delete.yes"
 msgid "YES"
 msgstr "SÍ"
 
 #. a choice in the box asking to delete a layout
-#: src/hub.cpp:1326 src/hub.cpp:1981
+#: src/hub.cpp:1455 src/hub.cpp:2109
 #, max-length:20
 msgctxt "hub.box.delete.no"
 msgid "NO"
 msgstr "NO"
 
 #. the on-screen keyboard's title, renaming an event
-#: src/hub.cpp:1447
+#: src/hub.cpp:1576
 #, max-length:28
 msgctxt "hub.keyboard.renameevent.title"
 msgid "RENAME EVENT"
 msgstr "RENOMBRAR EVENTO"
 
 #. the line under the keyboard's title, renaming an event
-#: src/hub.cpp:1449
+#: src/hub.cpp:1578
 #, max-length:90
 msgctxt "hub.keyboard.renameevent.description"
 msgid "Your event's name: the game's race shows it."
 msgstr "El nombre de tu evento: lo muestra la carrera del juego."
 
 #. the on-screen keyboard's title, renaming a layout's file
-#: src/hub.cpp:1454
+#: src/hub.cpp:1583
 #, max-length:28
 msgctxt "hub.keyboard.renamelayout.title"
 msgid "RENAME LAYOUT"
 msgstr "RENOMBRAR DISEÑO"
 
 #. the on-screen keyboard's title, renaming a prefab's file
-#: src/hub.cpp:1456
+#: src/hub.cpp:1585
 #, max-length:28
 msgctxt "hub.keyboard.renameprefab.title"
 msgid "RENAME PREFAB"
 msgstr "RENOMBRAR PREFABRICADO"
 
 #. the line under the keyboard's title, renaming a file: only these characters are kept (- and _ are the characters themselves)
-#: src/hub.cpp:1458
+#: src/hub.cpp:1587
 #, max-length:90
 msgctxt "hub.keyboard.rename.description"
 msgid "Its file's new name: letters, digits, spaces, - and _."
 msgstr "El nuevo nombre del archivo: letras, cifras, espacios, - y _."
 
 #. in the PREFABS info panel when a search (name, creator, share code) finds nothing
-#: src/hub.cpp:1512
+#: src/hub.cpp:1641
 #, max-length:120
 msgctxt "hub.find.nothingfound2"
 msgid "No prefab has all of what you searched for."
 msgstr "Ningún prefabricado coincide con toda tu búsqueda."
 
 #. a choice in a prefab's menu (A on one in MY PREFABS): delete its file
-#: src/hub.cpp:1535
+#: src/hub.cpp:1664
 #, max-length:20
 msgctxt "hub.prefab.delete"
 msgid "Delete"
 msgstr "Eliminar"
 
 #. a YES / NO box's yes on the community tabs
-#: src/hub.cpp:1558
+#: src/hub.cpp:1687
 #, max-length:20
 msgctxt "community.box.yes"
 msgid "YES"
 msgstr "SÍ"
 
 #. the title of the boxes on the community tabs
-#: src/hub.cpp:1567 src/hub.cpp:1826 src/hub.cpp:1831 src/hub.cpp:1863 src/hub.cpp:1944
+#: src/hub.cpp:1696 src/hub.cpp:1955 src/hub.cpp:1960 src/hub.cpp:1999 src/hub.cpp:2072
 #, max-length:28
 msgctxt "community.title"
 msgid "COMMUNITY"
 msgstr "COMUNIDAD"
 
 #. the community list's order: most popular first
-#: src/hub.cpp:1590
+#: src/hub.cpp:1719
 #, max-length:24
 msgctxt "community.sort.popularity"
 msgid "POPULARITY"
 msgstr "POPULARIDAD"
 
 #. the community list's order: most downloaded first
-#: src/hub.cpp:1593
+#: src/hub.cpp:1722
 #, max-length:24
 msgctxt "community.sort.downloads"
 msgid "DOWNLOADS"
 msgstr "DESCARGAS"
 
 #. the community list's order: newest first (the default)
-#: src/hub.cpp:1595
+#: src/hub.cpp:1724
 #, max-length:24
 msgctxt "community.sort.latest"
 msgid "LATEST"
 msgstr "MÁS RECIENTES"
 
 #. an empty search field: type a name here
-#: src/hub.cpp:1603
+#: src/hub.cpp:1732
 #, max-length:20
 msgctxt "community.search.entertext"
 msgid "Enter text"
 msgstr "Introducir texto"
 
 #. an empty search field: type a gamertag here
-#: src/hub.cpp:1604
+#: src/hub.cpp:1733
 #, max-length:20
 msgctxt "community.search.entergamertag"
 msgid "Enter Gamertag"
 msgstr "Ingresar gamertag"
 
 #. an empty search field: type a share code here
-#: src/hub.cpp:1605
+#: src/hub.cpp:1734
 #, max-length:20
 msgctxt "community.search.entercode"
 msgid "Enter Code"
 msgstr "Ingresar código"
 
 #. the title of the list picking the community list's order
-#: src/hub.cpp:1645
+#: src/hub.cpp:1774
 #, max-length:28
 msgctxt "community.sort.title"
 msgid "SORT SELECTION"
 msgstr "ORDENAR SELECCIÓN"
 
 #. the search menu's row on COMMUNITY PREFABS: the prefab's name
-#: src/hub.cpp:1654 src/hub.cpp:1669 src/hub.cpp:1775
+#: src/hub.cpp:1783 src/hub.cpp:1798 src/hub.cpp:1904
 #, max-length:24
 msgctxt "community.search.prefabname"
 msgid "PREFAB NAME"
 msgstr "NOMBRE DEL PREFABRICADO"
 
 #. the search menu's row on COMMUNITY EVENTS: the event's name
-#: src/hub.cpp:1657 src/hub.cpp:1671 src/hub.cpp:1776
+#: src/hub.cpp:1786 src/hub.cpp:1800 src/hub.cpp:1905
 #, max-length:24
 msgctxt "community.search.eventname"
 msgid "EVENT NAME"
 msgstr "NOMBRE DEL EVENTO"
 
-#: src/hub.cpp:1674
+#: src/hub.cpp:1803
 msgctxt "community.search.title"
 msgid "SEARCH"
 msgstr "BÚSQUEDA"
 
 #. the search menu's row: the creator's gamertag
-#: src/hub.cpp:1680 src/hub.cpp:1777
+#: src/hub.cpp:1809 src/hub.cpp:1906
 #, max-length:24
 msgctxt "community.search.creator"
 msgid "CREATOR"
 msgstr "CREADOR"
 
 #. the search menu's row: a share code (9 digits)
-#: src/hub.cpp:1682 src/hub.cpp:1777
+#: src/hub.cpp:1811 src/hub.cpp:1906
 #, max-length:24
 msgctxt "community.search.sharecode"
 msgid "SHARE CODE"
 msgstr "CÓDIGO PARA COMPARTIR"
 
 #. the search menu's last row: run the search
-#: src/hub.cpp:1684
+#: src/hub.cpp:1813
 #, max-length:24
 msgctxt "community.search.run"
 msgid "SEARCH"
 msgstr "BUSCAR"
 
 #. why a community event couldn't be raced: it didn't download
-#: src/hub.cpp:1708
+#: src/hub.cpp:1837
 #, max-length:90
 msgctxt "community.note.notfetched"
 msgid "It didn't download from the community server."
 msgstr "No se descargó del servidor de la comunidad."
 
 #. under the keyboard's title, the search menu's name row
-#: src/hub.cpp:1780
+#: src/hub.cpp:1909
 #, max-length:90
 msgctxt "community.keyboard.name"
 msgid "Enter part of a name (nothing for any)."
 msgstr "Ingresa parte de un nombre (vacío para todos)."
 
 #. under the keyboard's title, the search menu's creator row
-#: src/hub.cpp:1782
+#: src/hub.cpp:1911
 #, max-length:90
 msgctxt "community.keyboard.gamertag"
 msgid "Enter part of a gamertag (nothing for any)."
 msgstr "Ingresa parte de un gamertag (vacío para todos)."
 
 #. under the keyboard's title, the search menu's share code row
-#: src/hub.cpp:1784
+#: src/hub.cpp:1913
 #, max-length:90
 msgctxt "community.keyboard.code"
 msgid "Enter the 9-digit share code (nothing for any)."
 msgstr "Ingresa el código para compartir de 9 dígitos (vacío para todos)."
 
 #. on COMMUNITY PREFABS while the chosen one downloads
-#: src/hub.cpp:1846
+#: src/hub.cpp:1975
 #, max-length:60
 msgctxt "community.status.downloading"
 msgid "Downloading..."
 msgstr "Descargando..."
 
+#. a choice in the box over a community event that's in the player's FAVORITES: take it out
+#: src/hub.cpp:1987
+#, max-length:28
+msgctxt "community.box.unfavorite"
+msgid "Remove from Favorites"
+msgstr "Quitar de favoritos"
+
+#. a choice in the box over a community event: put it in the player's FAVORITES
+#: src/hub.cpp:1989
+#, max-length:28
+msgctxt "community.box.favorite"
+msgid "Add to Favorites"
+msgstr "Agregar a favoritos"
+
 #. a choice in the box over one of the player's own community events: take it off the server
-#: src/hub.cpp:1857
+#: src/hub.cpp:1991
 #, max-length:24
 msgctxt "community.box.removemine"
 msgid "Remove from Community"
 msgstr "Quitar de la comunidad"
 
 #. X (Report) on one of the player's own shared events or prefabs
-#: src/hub.cpp:1881
+#: src/hub.cpp:2023
 #, max-length:90
 msgctxt "community.note.ownprefab"
 msgid "That's yours: Y takes it off COMMUNITY."
 msgstr "Es tuyo: Y lo quita de COMUNIDAD."
 
 #. X (Report) on one of the player's own shared events
-#: src/hub.cpp:1883
+#: src/hub.cpp:2025
 #, max-length:90
 msgctxt "community.note.ownevent"
 msgid "That's yours: A, then Remove from Community, takes it off."
 msgstr "Es tuyo: A y luego Quitar de la comunidad lo retira."
 
 #. the box over Report on the community tabs; {name} is the event's or prefab's title
-#: src/hub.cpp:1890
+#: src/hub.cpp:2032
 #, max-length:200
 msgctxt "community.box.report"
 msgid "Report {name} to the moderators as offensive or broken?"
 msgstr "¿Denunciar {name} a los moderadores por ofensivo o defectuoso?"
 
-#. after Y on a community event: it's in FAVORITES now; {name} is its title
-#: src/hub.cpp:1900
-#, max-length:90
-msgctxt "community.note.favorited"
-msgid "{name} is in your FAVORITES."
-msgstr "{name} está en tus FAVORITOS."
-
-#. after Y on a community event that was a favorite; {name} is its title
-#: src/hub.cpp:1902
-#, max-length:90
-msgctxt "community.note.unfavorited"
-msgid "{name} is out of your FAVORITES."
-msgstr "{name} ya no está en tus FAVORITOS."
-
 #. the box over Remove Mine on COMMUNITY PREFABS; {name} is the title of the player's own shared prefab
-#: src/hub.cpp:1910
+#: src/hub.cpp:2038
 #, max-length:200
 msgctxt "community.box.remove"
 msgid "Remove {name} from COMMUNITY? Your own copy stays."
 msgstr "¿Quitar {name} de COMUNIDAD? Tu propia copia se conserva."
 
 #. the box over SHARE on a prefab in PREFABS; {name} is the prefab's name
-#: src/hub.cpp:1949
+#: src/hub.cpp:2077
 #, max-length:200
 msgctxt "community.box.sharefab"
 msgid "Share {name}? Everyone on the community server can download it."
 msgstr "¿Compartir {name}? Todos en el servidor de la comunidad podrán descargarlo."
 
 #. the box asking to delete a prefab; {name} is its file's name
-#: src/hub.cpp:1977
+#: src/hub.cpp:2105
 #, max-length:200
 msgctxt "hub.box.deleteprefab.message"
 msgid "Are you sure you want to delete {name}? Its file and picture are deleted for good."
 msgstr "¿Seguro que quieres eliminar {name}? Su archivo y su imagen se eliminarán para siempre."
 
 #. the title of the box asking to delete a prefab
-#: src/hub.cpp:1986
+#: src/hub.cpp:2114
 #, max-length:28
 msgctxt "hub.box.deleteprefab.title"
 msgid "DELETE PREFAB"
 msgstr "ELIMINAR PREFABRICADO"
 
 #. in the PREFABS info panel when a prefab's file couldn't be deleted; {name} is its name
-#: src/hub.cpp:2003
+#: src/hub.cpp:2131
 #, max-length:120
 msgctxt "hub.find.deletefailed"
 msgid "Couldn't delete {name}: its file is read-only or in use."
 msgstr "No se pudo eliminar {name}: su archivo es de solo lectura o está en uso."
 
 #. a message box after CREATE EVENT when the menus can't be closed for the player
-#: src/hub.cpp:2092
+#: src/hub.cpp:2220
 #, max-length:200
 msgctxt "hub.box.createroute.pressb"
 msgid "Press B twice to go back to the road and drive your route."
 msgstr "Presiona B dos veces para volver a la carretera y conducir tu ruta."
 
 #. the box over one of the player's events made on another map; {event} is its name, {map} where it is (STORM ISLAND, MAINLAND)
-#: src/hub.cpp:2132
+#: src/hub.cpp:2260
 #, max-length:160
 msgctxt "hub.box.othermap"
 msgid "{event} is on {map}: you'll travel there first."
 msgstr "{event} está en {map}: primero viajarás allí."
 
 #. a message box when a layout can't be loaded; {name} is its file's name, {error} why
-#: src/hub.cpp:2173
+#: src/hub.cpp:2301
 #, max-length:200
 msgctxt "hub.box.loadfailed"
 msgid "Couldn't load {name}: {error}"
 msgstr "No se pudo cargar {name}: {error}"
 
 #. a message box after loading a layout with no route; {name} is its file's name
-#: src/hub.cpp:2187
+#: src/hub.cpp:2315
 #, max-length:200
 msgctxt "hub.box.inworld"
 msgid "{name} is in the world now."
 msgstr "{name} ya está en el mundo."
 
 #. a choice in the box over an event with no route: leave its objects in the world
-#: src/hub.cpp:2193
+#: src/hub.cpp:2322
 #, max-length:20
 msgctxt "hub.box.keepinworld"
 msgid "Keep in the World"
 msgstr "Dejar en el mundo"
 
 #. {event} is the event's name; Edit Event and Keep in the World are the box's choices (hub.box.editevent, hub.box.keepinworld); CREATE/CHOOSE ROUTE is a button on the event page
-#: src/hub.cpp:2197
+#: src/hub.cpp:2326
 #, max-length:200
 msgctxt "hub.box.noroute"
 msgid "{event}: its objects, no route yet. Edit Event: the event page; CREATE/CHOOSE ROUTE there draws its route. Keep in the World: the objects stay where they are, to drive around."
 msgstr "{event}: sus objetos, aún sin ruta. Editar evento: la página del evento; allí CREAR/ELEGIR RUTA traza su ruta. Dejar en el mundo: los objetos se quedan donde están, para conducir."
 
 #. the start of the box over an event; {event} is its name
-#: src/hub.cpp:2253
+#: src/hub.cpp:2385
 #, max-length:60
 msgctxt "hub.box.race.circuit"
 msgid "{event}: a circuit."
 msgstr "{event}: un circuito."
 
 #. the start of the box over an event; {event} is its name
-#: src/hub.cpp:2255
+#: src/hub.cpp:2387
 #, max-length:60
 msgctxt "hub.box.race.sprint"
 msgid "{event}: a sprint."
 msgstr "{event}: un sprint."
 
 #. a sentence in the box over an event; Enter Event is the box's choice (hub.box.enterevent)
-#: src/hub.cpp:2259
+#: src/hub.cpp:2391
 #, max-length:150
 msgctxt "hub.box.race.enter2"
 msgid "Enter Event: the game's own solo race on this route, with Drivatars."
 msgstr "Entrar al evento: la carrera individual del juego en esta ruta, con Drivatars."
 
 #. a sentence in the box over an event, when the Extra Options mod isn't installed; Extra Options is the mod's name
-#: src/hub.cpp:2261
+#: src/hub.cpp:2393
 #, max-length:150
 msgctxt "hub.box.race.needsextra2"
 msgid "The full race needs the Extra Options mod."
 msgstr "La carrera completa necesita el mod Extra Options."
 
 #. a sentence in the box over an old event; CREATE/CHOOSE ROUTE is a row of the event's page (Edit Event)
-#: src/hub.cpp:2265
+#: src/hub.cpp:2397
 #, max-length:170
 msgctxt "hub.box.race.oldroute2"
 msgid "This route was made before EventLab recorded the line driven: its Drivatars only follow roads, so drive it again (CREATE/CHOOSE ROUTE on the event's page) for a full race off the road."
 msgstr "Ruta creada antes de que EventLab grabara la trazada: sus Drivatars solo siguen carreteras. Recórrela (CREAR/ELEGIR RUTA en la página del evento) para correr fuera de ellas."
 
 #. the last sentence in the box over an event; Edit Event is the box's choice (hub.box.editevent)
-#: src/hub.cpp:2271
+#: src/hub.cpp:2403
 #, max-length:120
 msgctxt "hub.box.race.edit2"
 msgid "Edit Event: its event page."
 msgstr "Editar evento: la página del evento."
 
 #. a hint on MY EVENTS when deleting a layout's file failed
-#: src/hub.cpp:2323
+#: src/hub.cpp:2456
 #, max-length:60
 msgctxt "hub.hint.deletefailed"
 msgid "Couldn't delete that layout's file"
 msgstr "No se pudo eliminar el archivo de ese diseño"
 
 #. the hub page's description on EventLab's page under MODS
-#: src/hub.cpp:2364
+#: src/hub.cpp:2499
 #, max-length:120
 msgctxt "hub.page.description"
 msgid "Your events, layouts and prefabs."
 msgstr "Tus eventos, diseños y prefabricados."
 
 #. why an event or prefab couldn't be saved or loaded: its name has other characters (after "Couldn't load <name>:")
-#: src/layout.cpp:269 src/layout.cpp:339
+#: src/layout.cpp:278 src/layout.cpp:355
 #, max-length:90
 msgctxt "misc.layout.bad_name"
 msgid "a name is letters, digits, spaces, - and _ (up to 64)"
 msgstr "un nombre lleva letras, cifras, espacios, - y _ (hasta 64)"
 
 #. why a prefab couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the prefab's name
-#: src/layout.cpp:345
+#: src/layout.cpp:361
 #, max-length:90
 msgctxt "misc.layout.no_prefab"
 msgid "no prefab called {name}"
 msgstr "no hay ningún prefabricado llamado {name}"
 
 #. why an event couldn't be loaded (after "Couldn't load <name>:"): its file isn't there; {name} is the event's file name
-#: src/layout.cpp:347
+#: src/layout.cpp:363
 #, max-length:90
 msgctxt "misc.layout.no_layout"
 msgid "no layout called {name}"
 msgstr "no hay ningún diseño llamado {name}"
 
 #. a route's length in kilometres, in capitals (the event page and the route's save screen); {km} is the number, one decimal
-#: src/route.cpp:162
+#: src/route.cpp:163
 #, max-length:12
 msgctxt "route.length.km"
 msgid "{km} KM"
 msgstr "{km} KM"
 
 #. a message at the bottom of the screen in route mode
-#: src/route.cpp:220
+#: src/route.cpp:221
 #, max-length:90
 msgctxt "route.toast.saveFailed"
 msgid "The route couldn't be saved"
 msgstr "No se pudo guardar la ruta"
 
 #. a message at the bottom of the screen as route mode starts; X is the pad's X button
-#: src/route.cpp:385
+#: src/route.cpp:386
 #, max-length:90
 msgctxt "route.toast.driveToStart"
 msgid "Drive to where your route starts and press X to place the start line"
 msgstr "Conduce hasta donde empieza tu ruta y presiona X para colocar la línea de salida"
 
 #. a message at the bottom of the screen; X is the pad's X button
-#: src/route.cpp:392
+#: src/route.cpp:393
 #, max-length:90
 msgctxt "route.toast.startFirst"
 msgid "Place the start line first (X)"
 msgstr "Coloca primero la línea de salida (X)"
 
 #. a message at the bottom of the screen, when the finish line is asked for too soon
-#: src/route.cpp:395
+#: src/route.cpp:396
 #, max-length:90
 msgctxt "route.toast.tooShort"
 msgid "Place a checkpoint or drive on a little first"
 msgstr "Coloca un punto de control o avanza un poco primero"
 
 #. a dialog's title, in capitals
-#: src/route.cpp:397
+#: src/route.cpp:398
 #, max-length:28
 msgctxt "route.finish.title"
 msgid "FINISH ROUTE"
 msgstr "FINALIZAR RUTA"
 
 #. the FINISH ROUTE dialog's message; Blueprint Builder is EventLab's object editor
-#: src/route.cpp:399
+#: src/route.cpp:400
 #, max-length:200
 msgctxt "route.finish.message"
 msgid "Are you sure you want to place the finish line and continue? You can edit your route later, including any objects added in Blueprint Builder."
 msgstr "¿Seguro que quieres colocar la línea de meta y continuar? Puedes editar tu ruta más tarde, incluidos los objetos agregados en el constructor de planos."
 
 #. a dialog's choice, in capitals
-#: src/route.cpp:403 src/route.cpp:529 src/route.cpp:543 src/route.cpp:681 src/route.cpp:747 src/route.cpp:759
+#: src/route.cpp:404 src/route.cpp:530 src/route.cpp:544 src/route.cpp:686 src/route.cpp:939 src/route.cpp:951
 #, max-length:12, max-length:24
 msgctxt "route.choice.yes"
 msgid "YES"
 msgstr "SÍ"
 
 #. a dialog's choice, in capitals
-#: src/route.cpp:405 src/route.cpp:531 src/route.cpp:545 src/route.cpp:681 src/route.cpp:749 src/route.cpp:761
+#: src/route.cpp:406 src/route.cpp:532 src/route.cpp:546 src/route.cpp:686 src/route.cpp:941 src/route.cpp:953
 #, max-length:12, max-length:24
 msgctxt "route.choice.no"
 msgid "NO"
 msgstr "NO"
 
 #. a message at the bottom of the screen (REDRAW ROUTE with no start line); X is the pad's X button
-#: src/route.cpp:445
+#: src/route.cpp:446
 #, max-length:90
 msgctxt "route.toast.noStartLine"
 msgid "There's no start line yet: drive there and press X"
 msgstr "Aún no hay línea de salida: conduce hasta allí y presiona X"
 
 #. a message at the bottom of the screen (QUIT, SAVE AND QUIT)
-#: src/route.cpp:482
+#: src/route.cpp:483
 #, max-length:90
 msgctxt "route.toast.objectsSaveFailed"
 msgid "The objects couldn't be saved"
 msgstr "No se pudieron guardar los objetos"
 
 #. the route mode menu's title (Start button), in capitals
-#: src/route.cpp:503
+#: src/route.cpp:504
 #, max-length:28
 msgctxt "route.options.title"
 msgid "ROUTE OPTIONS"
 msgstr "OPCIONES DE RUTA"
 
 #. a choice in ROUTE OPTIONS, in capitals
-#: src/route.cpp:505
+#: src/route.cpp:506
 #, max-length:24
 msgctxt "route.options.finish"
 msgid "PLACE FINISH LINE"
 msgstr "COLOCAR LÍNEA DE META"
 
 #. a choice in ROUTE OPTIONS (opens the game's map), in capitals
-#: src/route.cpp:507
+#: src/route.cpp:508
 #, max-length:24
 msgctxt "route.options.map"
 msgid "VIEW MAP"
 msgstr "VER MAPA"
 
 #. a choice in ROUTE OPTIONS (EventLab's object editor), in capitals
-#: src/route.cpp:509
+#: src/route.cpp:510
 #, max-length:24
 msgctxt "route.options.builder"
 msgid "BLUEPRINT BUILDER"
 msgstr "CONSTRUCTOR DE PLANOS"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
-#: src/route.cpp:511 src/route.cpp:524
+#: src/route.cpp:512 src/route.cpp:525
 #, max-length:24
 msgctxt "route.options.deleteAll"
 msgid "DELETE ALL OBJECTS"
 msgstr "BORRAR TODOS LOS OBJETOS"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
-#: src/route.cpp:513 src/route.cpp:538
+#: src/route.cpp:514 src/route.cpp:539
 #, max-length:24
 msgctxt "route.options.redraw"
 msgid "REDRAW ROUTE"
@@ -2219,126 +2173,133 @@ msgstr "REDIBUJAR RUTA"
 
 #. a choice in ROUTE OPTIONS and its dialog's title, in capitals
 #. a choice in ROUTE CREATION COMPLETE, in capitals
-#: src/route.cpp:515 src/route.cpp:551 src/route.cpp:580
+#: src/route.cpp:516 src/route.cpp:552 src/route.cpp:581
 #, max-length:24
 msgctxt "route.options.quit"
 msgid "QUIT"
 msgstr "SALIR"
 
 #. the DELETE ALL OBJECTS dialog's message
-#: src/route.cpp:526
+#: src/route.cpp:527
 #, max-length:200
 msgctxt "route.deleteAll.message"
 msgid "Are you sure you want to delete all of the objects placed in Blueprint Builder?"
 msgstr "¿Seguro que quieres borrar todos los objetos colocados en el constructor de planos?"
 
 #. a message at the bottom of the screen
-#: src/route.cpp:534
+#: src/route.cpp:535
 #, max-length:90
 msgctxt "route.toast.allDeleted"
 msgid "All objects deleted"
 msgstr "Se borraron todos los objetos"
 
 #. the REDRAW ROUTE dialog's message
-#: src/route.cpp:540
+#: src/route.cpp:541
 #, max-length:200
 msgctxt "route.redraw.message"
 msgid "Are you sure you want to redraw your route? You'll go back to the start line."
 msgstr "¿Seguro que quieres redibujar tu ruta? Volverás a la línea de salida."
 
 #. the QUIT dialog's message; MY EVENTS and Edit Event are EventLab's menu and its choice
-#: src/route.cpp:553
+#: src/route.cpp:554
 #, max-length:200
 msgctxt "route.quit.message"
 msgid "Do you want to save your objects before you quit? A route that isn't finished isn't saved: MY EVENTS keeps the objects, and Edit Event there draws the route later."
 msgstr "¿Quieres guardar tus objetos antes de salir? Una ruta sin terminar no se guarda: MIS EVENTOS conserva los objetos, y allí Editar evento traza la ruta más tarde."
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:557
+#: src/route.cpp:558
 #, max-length:24
 msgctxt "route.quit.save"
 msgid "SAVE AND QUIT"
 msgstr "GUARDAR Y SALIR"
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:559
+#: src/route.cpp:560
 #, max-length:24
 msgctxt "route.quit.discard"
 msgid "QUIT WITHOUT SAVING"
 msgstr "SALIR SIN GUARDAR"
 
 #. a choice in the QUIT dialog, in capitals
-#: src/route.cpp:561
+#: src/route.cpp:562
 #, max-length:24
 msgctxt "route.quit.cancel"
 msgid "CANCEL"
 msgstr "CANCELAR"
 
 #. a dialog's title once the finish line's placed and the route named, in capitals
-#: src/route.cpp:572
+#: src/route.cpp:573
 #, max-length:28
 msgctxt "route.complete.title"
 msgid "ROUTE CREATION COMPLETE"
 msgstr "CREACIÓN DE RUTA COMPLETADA"
 
 #. the ROUTE CREATION COMPLETE dialog's message
-#: src/route.cpp:574
+#: src/route.cpp:575
 #, max-length:200
 msgctxt "route.complete.message"
 msgid "What would you like to do next?"
 msgstr "¿Qué quieres hacer ahora?"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals (opens the event page); keep it as short as you can
-#: src/route.cpp:576
+#: src/route.cpp:577
 #, max-length:32
 msgctxt "route.complete.createEvent"
 msgid "CREATE EVENT WITH THIS ROUTE"
 msgstr "CREAR EVENTO CON ESTA RUTA"
 
 #. a choice in ROUTE CREATION COMPLETE, in capitals
-#: src/route.cpp:578
+#: src/route.cpp:579
 #, max-length:24
 msgctxt "route.complete.edit"
 msgid "EDIT ROUTE"
 msgstr "EDITAR RUTA"
 
 #. the event page's row (renames the event), in capitals; also the name keyboard's title
-#: src/route.cpp:594
+#: src/route.cpp:595
 #, max-length:24
 msgctxt "event.Name.label"
 msgid "EDIT NAME"
 msgstr "EDITAR NOMBRE"
 
 #. the event page's row, in capitals; also the description keyboard's title
-#: src/route.cpp:596
+#: src/route.cpp:597
 #, max-length:24
 msgctxt "event.Description.label"
 msgid "DESCRIPTION"
 msgstr "DESCRIPCIÓN"
 
 #. the event page's row (draws the event's route), in capitals; also its dialog's title
-#: src/route.cpp:598
+#: src/route.cpp:599
 #, max-length:24
 msgctxt "event.Route.label"
 msgid "CREATE/CHOOSE ROUTE"
 msgstr "CREAR/ELEGIR RUTA"
 
+#. the event page's row (what racers' EVENT OPTIONS is locked at), in capitals; also its dialog's title
+#: src/route.cpp:601 src/route.cpp:900
+#, max-length:24, max-length:30
+msgctxt "event.Settings.label"
+msgid "EVENT SETTINGS"
+msgstr "AJUSTES DEL EVENTO"
+
 #. the event page's row (the event's objects in Blueprint Builder), in capitals
-#: src/route.cpp:600
+#: src/route.cpp:603
 #, max-length:24
 msgctxt "event.Blueprint.label"
 msgid "EDIT BLUEPRINT"
 msgstr "EDITAR PLANO"
 
 #. the event page's row (takes the event's flyer photo), in capitals
-#: src/route.cpp:602
+#: src/route.cpp:605
 #, max-length:24
 msgctxt "event.Flyer.label"
 msgid "CUSTOM FLYER"
 msgstr "CARTEL PERSONALIZADO"
 
 #. the event page's row (drives the event as a race), in capitals; also its dialog's title
-#: src/route.cpp:604
+#: src/route.cpp:607
 #, max-length:24
 msgctxt "event.TestDrive.label"
 msgid "TEST DRIVE"
@@ -2346,238 +2307,399 @@ msgstr "PRUEBA DE MANEJO"
 
 #. the event page's row, in capitals; also its dialog's title
 #. a dialog's choice, in capitals
-#: src/route.cpp:606 src/route.cpp:827
+#: src/route.cpp:609 src/route.cpp:1009
 #, max-length:24
 msgctxt "event.Publish.label"
 msgid "PUBLISH"
 msgstr "PUBLICAR"
 
 #. the EDIT NAME row's description on the event page
-#: src/route.cpp:614
+#: src/route.cpp:617
 #, max-length:300
 msgctxt "event.Name.description"
 msgid "Change the name of your Event."
 msgstr "Cambia el nombre de tu evento."
 
 #. the DESCRIPTION row's description on the event page
-#: src/route.cpp:616
+#: src/route.cpp:619
 #, max-length:300
 msgctxt "event.Description.description"
 msgid "Add a description of your Event."
 msgstr "Agrega una descripción de tu evento."
 
 #. the CREATE/CHOOSE ROUTE row's description on the event page
-#: src/route.cpp:618
+#: src/route.cpp:621
 #, max-length:300
 msgctxt "event.Route.description"
 msgid "Drive your route again."
 msgstr "Vuelve a conducir tu ruta."
 
+#. the EVENT SETTINGS row's description on the event page; EVENT OPTIONS is the game's page before a race
+#: src/route.cpp:623
+#, max-length:300
+msgctxt "event.Settings.description"
+msgid "Change the weather conditions, time of day and other settings: what racers' EVENT OPTIONS is set to."
+msgstr "Cambia el clima, la hora del día y otros ajustes: cómo quedan las OPCIONES DE EVENTOS de los pilotos."
+
 #. the EDIT BLUEPRINT row's description on the event page
-#: src/route.cpp:621
+#: src/route.cpp:626
 #, max-length:300
 msgctxt "event.Blueprint.description"
 msgid "Add, move or remove your Event's objects in Blueprint Builder. You come back here when you leave it."
 msgstr "Agrega, mueve o quita los objetos de tu evento en el constructor de planos. Volverás aquí al salir."
 
 #. the CUSTOM FLYER row's description on the event page; MY EVENTS is EventLab's list of events
-#: src/route.cpp:624
+#: src/route.cpp:629
 #, max-length:300
 msgctxt "event.Flyer.description"
 msgid "Take a photo for your Event's flyer: MY EVENTS shows it."
 msgstr "Toma una foto para el cartel de tu evento: MIS EVENTOS la muestra."
 
 #. the TEST DRIVE row's description on the event page
-#: src/route.cpp:627
+#: src/route.cpp:632
 #, max-length:300
 msgctxt "event.TestDrive.description"
 msgid "Drive your Event, to make sure it can be finished. You have to complete a test drive before you can publish."
 msgstr "Conduce tu evento para comprobar que se puede terminar. Tienes que completar una prueba de manejo antes de publicarlo."
 
 #. the PUBLISH row's description on the event page; keep the folder name as it is
-#: src/route.cpp:630
+#: src/route.cpp:635
 #, max-length:300
 msgctxt "event.Publish.description"
 msgid "Publish your Event: it's put in fh2-mods\\EventLab\\published, ready to share."
 msgstr "Publica tu evento: se guarda en fh2-mods\\EventLab\\published, listo para compartir."
 
 #. the PUBLISH dialog's choice that uploads the event to the community server, in capitals
-#: src/route.cpp:643 src/route.cpp:648 src/route.cpp:657 src/route.cpp:678 src/route.cpp:829
+#: src/route.cpp:648 src/route.cpp:653 src/route.cpp:662 src/route.cpp:683 src/route.cpp:1011
 #, max-length:24, max-length:30
 msgctxt "event.Share.label"
 msgid "SHARE"
 msgstr "COMPARTIR"
 
 #. the SHARE dialog's message before a test drive's been completed
-#: src/route.cpp:645
+#: src/route.cpp:650
 #, max-length:200
 msgctxt "event.Share.untested"
 msgid "Complete a test drive of your Event before you share it."
 msgstr "Completa una prueba de manejo de tu evento antes de compartirlo."
 
 #. a dialog's only choice, in capitals
-#: src/route.cpp:646 src/route.cpp:648 src/route.cpp:716 src/route.cpp:723 src/route.cpp:799 src/route.cpp:806 src/route.cpp:820
+#: src/route.cpp:651 src/route.cpp:653 src/route.cpp:721 src/route.cpp:728 src/route.cpp:744 src/route.cpp:993 src/route.cpp:1002
 #, max-length:12, max-length:24
 msgctxt "route.choice.ok"
 msgid "OK"
 msgstr "ACEPTAR"
 
 #. the SHARE dialog's message when the player shared this Event before; {code} is its share code (9 digits: 482 913 057); UPDATE and SHARE AS NEW are its choices
-#: src/route.cpp:659
+#: src/route.cpp:664
 #, max-length:200
 msgctxt "event.Share.again"
 msgid "You shared this Event before (share code {code}). UPDATE replaces it in COMMUNITY EVENTS, keeping its share code, downloads and favorites. SHARE AS NEW shares it again as another Event."
 msgstr "Ya compartiste este evento (código {code}). ACTUALIZAR lo reemplaza en EVENTOS DE LA COMUNIDAD con su código, descargas y favoritos. COMPARTIR COMO NUEVO lo comparte como otro."
 
 #. the SHARE dialog's choice that replaces the player's shared Event with this version, in capitals
-#: src/route.cpp:662
+#: src/route.cpp:667
 #, max-length:24
 msgctxt "event.Share.update"
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
 
 #. the SHARE dialog's choice that shares the Event again as a new one, in capitals
-#: src/route.cpp:664
+#: src/route.cpp:669
 #, max-length:24
 msgctxt "event.Share.asnew"
 msgid "SHARE AS NEW"
 msgstr "COMPARTIR COMO NUEVO"
 
 #. a dialog's choice, in capitals
-#: src/route.cpp:665 src/route.cpp:831
+#: src/route.cpp:670 src/route.cpp:1013
 #, max-length:12, max-length:24
 msgctxt "route.choice.cancel"
 msgid "CANCEL"
 msgstr "CANCELAR"
 
 #. a note at the bottom of the screen while SHARE uploads the event
-#: src/route.cpp:675 src/route.cpp:692
+#: src/route.cpp:680 src/route.cpp:697
 #, max-length:90
 msgctxt "event.Share.sending"
 msgid "Sharing your Event..."
 msgstr "Compartiendo tu evento..."
 
 #. the SHARE dialog's message
-#: src/route.cpp:680
+#: src/route.cpp:685
 #, max-length:200
 msgctxt "event.Share.confirm"
 msgid "Share your Event? Everyone on the community server can download and drive it."
 msgstr "¿Compartir tu evento? Todos en el servidor de la comunidad podrán descargarlo y correrlo."
 
 #. a dialog's title after PUBLISH, in capitals
-#: src/route.cpp:711
+#: src/route.cpp:716
 #, max-length:28
 msgctxt "event.published.title"
 msgid "EVENT PUBLISHED"
 msgstr "EVENTO PUBLICADO"
 
 #. the EVENT PUBLISHED dialog's message; keep the folder and file names (.json, .swatchbin, layouts) as they are
-#: src/route.cpp:713
+#: src/route.cpp:718
 #, max-length:200
 msgctxt "event.published.message"
 msgid "Your Event is in fh2-mods\\EventLab\\published. Share its .json and .swatchbin files; others put them in their layouts folder."
 msgstr "Tu evento está en fh2-mods\\EventLab\\published. Comparte sus archivos .json y .swatchbin; los demás los ponen en su carpeta layouts."
 
 #. a dialog's title when PUBLISH fails, in capitals
-#: src/route.cpp:719
+#: src/route.cpp:724
 #, max-length:28
 msgctxt "event.publishFailed.title"
 msgid "COULDN'T PUBLISH"
 msgstr "NO SE PUDO PUBLICAR"
 
 #. the COULDN'T PUBLISH dialog's message; keep the folder name as it is
-#: src/route.cpp:721
+#: src/route.cpp:726
 #, max-length:200
 msgctxt "event.publishFailed.message"
 msgid "The Event's file couldn't be copied to fh2-mods\\EventLab\\published."
 msgstr "No se pudo copiar el archivo del evento a fh2-mods\\EventLab\\published."
 
+#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
+#: src/route.cpp:741
+#, max-length:200
+msgctxt "event.TestDrive.needsExtraOptions2"
+msgid "The test drive is the game's own race, which needs the Extra Options mod."
+msgstr "La prueba de manejo es la carrera del propio juego, que necesita el mod Extra Options."
+
+#. EVENT SETTINGS' value of a setting left to the racer, in capitals
+#: src/route.cpp:762
+#, max-length:24
+msgctxt "event.Settings.any"
+msgid "ANY"
+msgstr "CUALQUIERA"
+
+#. EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:781
+#, max-length:24
+msgctxt "event.Settings.clear"
+msgid "CLEAR"
+msgstr "DESPEJADO"
+
+#. EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:783
+#, max-length:24
+msgctxt "event.Settings.wet"
+msgid "WET"
+msgstr "MOJADO"
+
+#. EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:785
+#, max-length:24
+msgctxt "event.Settings.rain"
+msgid "RAIN"
+msgstr "LLUVIA"
+
+#. EVENT SETTINGS' weather (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:787
+#, max-length:24
+msgctxt "event.Settings.storm"
+msgid "STORM"
+msgstr "TORMENTA"
+
+#. EVENT SETTINGS' weather or time of day left to the racer (the game's EVENT OPTIONS calls it Current), in capitals
+#: src/route.cpp:790 src/route.cpp:802
+#, max-length:24
+msgctxt "event.Settings.current"
+msgid "CURRENT"
+msgstr "ACTUAL"
+
+#. EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:794
+#, max-length:24
+msgctxt "event.Settings.sunrise"
+msgid "SUNRISE"
+msgstr "AMANECER"
+
+#. EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:796
+#, max-length:24
+msgctxt "event.Settings.midday"
+msgid "MIDDAY"
+msgstr "MEDIODÍA"
+
+#. EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:798
+#, max-length:24
+msgctxt "event.Settings.sunset"
+msgid "SUNSET"
+msgstr "ATARDECER"
+
+#. EVENT SETTINGS' time of day (as the game's EVENT OPTIONS has them), in capitals
+#: src/route.cpp:800
+#, max-length:24
+msgctxt "event.Settings.midnight"
+msgid "MIDNIGHT"
+msgstr "MEDIANOCHE"
+
+#. EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+#: src/route.cpp:826
+#, max-length:20
+msgctxt "event.Settings.class"
+msgid "CAR CLASS"
+msgstr "CLASE DE AUTO"
+
+#. EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+#: src/route.cpp:828
+#, max-length:20
+msgctxt "event.Settings.division"
+msgid "CAR DIVISION"
+msgstr "DIVISIÓN DE AUTOS"
+
+#. EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+#: src/route.cpp:830
+#, max-length:20
+msgctxt "event.Settings.drivatars"
+msgid "DRIVATAR COUNT"
+msgstr "NÚMERO DE DRIVATARS"
+
+#. EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+#: src/route.cpp:832
+#, max-length:20
+msgctxt "event.Settings.weather"
+msgid "WEATHER"
+msgstr "CLIMA"
+
+#. EVENT SETTINGS' row (the game's EVENT OPTIONS row of that name), in capitals
+#: src/route.cpp:834
+#, max-length:20
+msgctxt "event.Settings.tod"
+msgid "TIME OF DAY"
+msgstr "HORA DEL DÍA"
+
+#. EVENT SETTINGS' description of CAR CLASS; EVENT OPTIONS is the game's page before a race, ANY the value that leaves it to racers
+#: src/route.cpp:840
+#, max-length:200
+msgctxt "event.Settings.class.desc"
+msgid "The class of car racers drive. It's locked on their EVENT OPTIONS; ANY lets them choose."
+msgstr "La clase de auto de los pilotos. Queda fija en sus OPCIONES DE EVENTOS; CUALQUIERA les deja elegir."
+
+#. EVENT SETTINGS' description of CAR DIVISION; ANY the value that leaves it to racers
+#: src/route.cpp:842
+#, max-length:200
+msgctxt "event.Settings.division.desc"
+msgid "The car division racers drive: only its cars can enter. ANY lets them choose."
+msgstr "La división de autos de los pilotos: solo pueden participar sus autos. CUALQUIERA les deja elegir."
+
+#. EVENT SETTINGS' description of DRIVATAR COUNT; ANY the value that leaves it to racers
+#: src/route.cpp:844
+#, max-length:200
+msgctxt "event.Settings.drivatars.desc"
+msgid "How many Drivatars race. ANY lets racers choose."
+msgstr "Cuántos Drivatars compiten. CUALQUIERA deja elegir a los pilotos."
+
+#. EVENT SETTINGS' description of WEATHER; CURRENT the value that leaves it to racers
+#: src/route.cpp:846
+#, max-length:200
+msgctxt "event.Settings.weather.desc"
+msgid "The weather the race is run in. CURRENT lets racers choose."
+msgstr "El clima de la carrera. ACTUAL deja elegir a los pilotos."
+
+#. EVENT SETTINGS' description of TIME OF DAY; CURRENT the value that leaves it to racers
+#: src/route.cpp:848
+#, max-length:200
+msgctxt "event.Settings.tod.desc"
+msgid "The time of day the race is run at. CURRENT lets racers choose."
+msgstr "La hora del día de la carrera. ACTUAL deja elegir a los pilotos."
+
+#. EVENT SETTINGS' row value part: a set number of Drivatars; {n} is the number
+#: src/route.cpp:916
+#, max-length:20
+msgctxt "event.Settings.value.drivatars"
+msgid "{n} DRIVATARS"
+msgstr "{n} DRIVATARS"
+
+#. the EVENT SETTINGS row's value on the event page when every setting is left to the racers
+#: src/route.cpp:920
+#, max-length:30
+msgctxt "event.Settings.value.none"
+msgid "Racers choose"
+msgstr "Eligen los pilotos"
+
 #. the on-screen keyboard's description when renaming the event (EDIT NAME)
-#: src/route.cpp:736
+#: src/route.cpp:928
 #, max-length:200
 msgctxt "event.Name.keyboard"
 msgid "The game's race shows this name."
 msgstr "La carrera del juego muestra este nombre."
 
 #. the on-screen keyboard's description when typing the event's description
-#: src/route.cpp:740
+#: src/route.cpp:932
 #, max-length:200
 msgctxt "event.Description.keyboard"
 msgid "What your Event is about."
 msgstr "De qué trata tu evento."
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with no route yet
-#: src/route.cpp:745
+#: src/route.cpp:937
 #, max-length:200
 msgctxt "event.Route.create"
 msgid "Create your route? Drive to where it starts and place its start line."
 msgstr "¿Crear tu ruta? Conduce hasta donde empieza y coloca su línea de salida."
 
 #. the CREATE/CHOOSE ROUTE dialog's message on an event with a route; X is the pad's X button
-#: src/route.cpp:755
+#: src/route.cpp:947
 #, max-length:200
 msgctxt "event.Route.recreate"
 msgid "Create your route again? Its start/finish line and checkpoints are taken away, and you're taken to where it started: place the new start line with X."
 msgstr "¿Volver a crear tu ruta? Se quitan su línea de salida/meta y sus puntos de control, y vuelves a donde empezaba: coloca la nueva línea de salida con X."
 
 #. the TEST DRIVE dialog's message on an event with no route; CREATE/CHOOSE ROUTE is the event page's row
-#: src/route.cpp:797
+#: src/route.cpp:991
 #, max-length:200
 msgctxt "event.TestDrive.noRoute"
 msgid "Your Event has no route yet: create it first (CREATE/CHOOSE ROUTE)."
 msgstr "Tu evento aún no tiene ruta: créala primero (CREAR/ELEGIR RUTA)."
 
-#. the TEST DRIVE dialog's message, when the Extra Options mod isn't installed; Extra Options is the mod's name
-#: src/route.cpp:803
-#, max-length:200
-msgctxt "event.TestDrive.needsExtraOptions2"
-msgid "The test drive is the game's own race, which needs the Extra Options mod."
-msgstr "La prueba de manejo es la carrera del propio juego, que necesita el mod Extra Options."
-
 #. the PUBLISH dialog's message before a test drive's been completed
-#: src/route.cpp:818
+#: src/route.cpp:1000
 #, max-length:200
 msgctxt "event.Publish.untested"
 msgid "Complete a test drive of your Event before you publish it."
 msgstr "Completa una prueba de manejo de tu evento antes de publicarlo."
 
 #. the PUBLISH dialog's message; PUBLISH and SHARE are its choices, CommunityGarage a mod's name
-#: src/route.cpp:825
+#: src/route.cpp:1007
 #, max-length:200
 msgctxt "event.Publish.choose2"
 msgid "PUBLISH puts your Event in fh2-mods\\EventLab\\published. SHARE puts it in COMMUNITY EVENTS for every EventLab player (sharing needs the CommunityGarage mod)."
 msgstr "PUBLICAR pone tu evento en fh2-mods\\EventLab\\published. COMPARTIR lo pone en EVENTOS DE LA COMUNIDAD para todos los jugadores de EventLab (compartir necesita el mod CommunityGarage)."
 
 #. the DESCRIPTION row's value on the event page when there's none
-#: src/route.cpp:861
+#: src/route.cpp:1044
 #, max-length:30
 msgctxt "event.Description.value.none"
 msgid "No description"
 msgstr "Sin descripción"
 
 #. the CREATE/CHOOSE ROUTE row's value on the event page when the event has no route
-#: src/route.cpp:864
+#: src/route.cpp:1047
 #, max-length:30
 msgctxt "event.Route.value.none"
 msgid "No route yet"
 msgstr "Aún sin ruta"
 
 #. the CREATE/CHOOSE ROUTE row's value for a circuit (laps); {length} is its length, as 1.2 KM
-#: src/route.cpp:867
+#: src/route.cpp:1050
 #, max-length:30
 msgctxt "event.Route.value.circuit"
 msgid "Circuit, {length}"
 msgstr "Circuito, {length}"
 
 #. the CREATE/CHOOSE ROUTE row's value for a sprint (start to finish); {length} is its length, as 1.2 KM
-#: src/route.cpp:869
+#: src/route.cpp:1052
 #, max-length:30
 msgctxt "event.Route.value.sprint"
 msgid "Sprint, {length}"
 msgstr "Sprint, {length}"
 
 #. the EDIT BLUEPRINT row's value on the event page: how many objects the event has
-#: src/route.cpp:871
+#: src/route.cpp:1055
 #, max-length:30
 msgctxt "event.Blueprint.value"
 msgid "{n} object"
@@ -2586,134 +2708,135 @@ msgstr[0] "{n} objeto"
 msgstr[1] "{n} objetos"
 
 #. the CUSTOM FLYER row's value on the event page
-#: src/route.cpp:873
+#: src/route.cpp:1057
 #, max-length:30
 msgctxt "event.Flyer.value"
 msgid "Photo"
 msgstr "Foto"
 
 #. the TEST DRIVE row's value: a test drive's been completed / not yet
-#: src/route.cpp:875
+#: src/route.cpp:1059
 #, max-length:30
 msgctxt "event.TestDrive.value.done"
 msgid "Completed"
 msgstr "Completada"
 
 #. the TEST DRIVE row's value: no test drive completed yet
-#: src/route.cpp:877
+#: src/route.cpp:1061
 #, max-length:30
 msgctxt "event.TestDrive.value.notYet"
 msgid "Not driven yet"
 msgstr "Aún no realizada"
 
 #. the PUBLISH row's value once published
-#: src/route.cpp:879
+#: src/route.cpp:1063
 #, max-length:30
 msgctxt "event.Publish.value.published"
 msgid "Published"
 msgstr "Publicado"
 
 #. the PUBLISH row's value: test driven, can be published
-#: src/route.cpp:881
+#: src/route.cpp:1065
 #, max-length:30
 msgctxt "event.Publish.value.ready"
 msgid "Ready"
 msgstr "Listo"
 
 #. the PUBLISH row's value: can't be published before a test drive
-#: src/route.cpp:883
+#: src/route.cpp:1067
 #, max-length:30
 msgctxt "event.Publish.value.locked"
 msgid "Locked"
 msgstr "Bloqueado"
 
 #. the event page's flyer, above the event's name, in capitals; {name} is the player's (creator's) name
-#: src/route.cpp:892
+#: src/route.cpp:1076
 #, max-length:40
 msgctxt "event.flyer.presents"
 msgid "{name} PRESENTS"
 msgstr "{name} PRESENTA"
 
 #. the event page's flyer when the event has no route, in capitals
-#: src/route.cpp:896
+#: src/route.cpp:1082
 #, max-length:30
 msgctxt "event.flyer.noRoute"
 msgid "NO ROUTE YET"
 msgstr "AÚN SIN RUTA"
 
 #. the event page's flyer for a circuit, in capitals; {length} is its length, as 1.2 KM
-#: src/route.cpp:899
+#: src/route.cpp:1085
 #, max-length:30
 msgctxt "event.flyer.circuit"
 msgid "CIRCUIT  {length}"
 msgstr "CIRCUITO  {length}"
 
 #. the event page's flyer for a sprint, in capitals; {length} is its length, as 1.2 KM
-#: src/route.cpp:901
+#: src/route.cpp:1087
 #, max-length:30
 msgctxt "event.flyer.sprint"
 msgid "SPRINT  {length}"
 msgstr "SPRINT  {length}"
 
 #. the route's save screen (after the finish line), its name before it has one, in capitals
-#: src/route.cpp:951
+#: src/route.cpp:1137
 #, max-length:30
 msgctxt "route.save.newFile"
 msgid "NEW FILE"
 msgstr "ARCHIVO NUEVO"
 
 #. the route's save screen, in capitals; {length} is the route's length, as 1.2 KM
-#: src/route.cpp:953
+#: src/route.cpp:1139
 #, max-length:30
 msgctxt "route.save.length"
 msgid "ROUTE LENGTH  {length}"
 msgstr "LONGITUD DE RUTA  {length}"
 
 #. route mode's HUD, the route's length so far out of the most it can be; {km} and {max} are kilometres, one decimal
-#: src/route.cpp:966
+#: src/route.cpp:1152
 #, max-length:20
 msgctxt "route.hud.length"
 msgid "{km}/{max} km"
 msgstr "{km}/{max} km"
 
 #. the on-screen keyboard's title for MY EVENTS' Rename race, in capitals
-#: src/route.cpp:1030
+#: src/route.cpp:1216
 #, max-length:28
 msgctxt "route.rename.title"
 msgid "NAME YOUR RACE"
 msgstr "NOMBRA TU CARRERA"
 
 #. the on-screen keyboard's description for Rename race; Enter and Esc are keyboard keys
-#: src/route.cpp:1032
+#: src/route.cpp:1218
 #, max-length:200
 msgctxt "route.rename.description"
 msgid "The game's race shows this name. Enter saves it; Esc keeps the one it had."
 msgstr "La carrera del juego muestra este nombre. Enter lo guarda; Esc mantiene el que tenía."
 
 #. a message at the bottom of the screen when the car crosses the start line with no checkpoint; X is the pad's X button
-#: src/route.cpp:1126
+#: src/route.cpp:1314
 #, max-length:90
 msgctxt "route.toast.circuitNeedsCheckpoint"
 msgid "Place a checkpoint (X) before you come back to the start line: a circuit needs one"
 msgstr "Coloca un punto de control (X) antes de volver a la salida: un circuito lo necesita"
 
 #. a message at the bottom of the screen when there's no room for another checkpoint
-#: src/route.cpp:1140
+#: src/route.cpp:1328
 #, max-length:90
 msgctxt "route.toast.maxCheckpoints"
 msgid "That's the most checkpoints a route can have"
 msgstr "Una ruta no admite más puntos de control"
 
 #. the on-screen keyboard's title after the finish line, in capitals
-#: src/route.cpp:1206
+#: src/route.cpp:1394
 #, max-length:28
 msgctxt "route.name.title"
 msgid "NAME YOUR ROUTE"
 msgstr "NOMBRA TU RUTA"
 
 #. the on-screen keyboard's description after the finish line
-#: src/route.cpp:1208
+#: src/route.cpp:1396
 #, max-length:200
 msgctxt "route.name.description"
 msgid "Your Event's name: the game's race shows it."
 msgstr "El nombre de tu evento: lo muestra la carrera del juego."
+

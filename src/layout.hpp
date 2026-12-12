@@ -51,6 +51,12 @@ struct Route {
     int drivatars = 5;         // Drivatars racing it (0 to 11)
     bool tested = false;       // its test drive was finished (PUBLISH needs it)
     bool published = false;    // published: shared in fh2-mods\EventLab\published
+    // EVENT SETTINGS: what the race's EVENT OPTIONS is locked at (evoptions.cpp); the defaults leave a row to the player
+    int car_class      = -1;   // -1 free, 0-5 D C B A S1 S2
+    int car_division   = 0;    // 0 free, else the game's division (CarBuckets.Id)
+    int race_drivatars = -1;   // -1 free, 0-11
+    int race_weather   = 0;    // 0 free, 1-4 Clear Wet Rain Storm
+    int race_tod       = 0;    // 0 free, 1-4 Sunrise Midday Sunset Midnight
     std::string creator;       // who made it: the file's "creator" (its top level, read with the route; saving writes creator_name())
 };
 

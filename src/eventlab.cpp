@@ -12,6 +12,7 @@
 #include "hub.hpp"
 #include "ai.hpp"
 #include "art.hpp"
+#include "evoptions.hpp"
 #include "gamerace.hpp"
 #include "route.hpp"
 #include "smoke.hpp"
@@ -94,6 +95,7 @@ DWORD WINAPI game_thread(LPVOID) {
     drivatars_install();
     ai_install();
     gamerace_install();
+    evoptions_install();
     worldmodels_install();
     return 0;
 }
@@ -301,6 +303,21 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     art_init();        // EventLab's own tile pictures (EVENTLAB, MY EVENTS): there before the pages are written
     art_props_init();  // the props' pictures for the Blueprint Builder's library (a thread)
     hub_register();
+    // MODS > EventLab: the events galleries' empty cells (GridCarMenu's "Empty tile placeholders"); the hub reads it
+    // each time it opens ([Hub] Placeholders)
+    {
+        FH2Setting e{};
+        e.size  = sizeof e;
+        e.key   = "Placeholders";
+        // L10N(row-label): the switch for the frosted tiles in the empty places of EVENTLAB > EVENTS' grid of events
+        e.label = FH2_TR(api, g_mod, "setting.Placeholders.label", "Empty tile placeholders");
+        // L10N(max=200): the description of the Empty tile placeholders switch
+        e.description = FH2_TR(api, g_mod, "setting.Placeholders.description",
+                               "EVENTLAB's grid of events shows a frosted tile in its empty places. Turning it on can cost some frame rate.");
+        e.value     = ini_int("Hub", "Placeholders", 0) != 0 ? 1 : 0;
+        e.on_change = +[](void*, const char*, int value) { WritePrivateProfileStringA("Hub", "Placeholders", value ? "1" : "0", g_ini.c_str()); };
+        api->add_setting(g_mod, &e);
+    }
     kbm_install();     // keyboard and mouse on EventLab's screens, given by FH2 Mouse & Keyboard (kbm.cpp)
     editor_init_hud();
     route_init();
@@ -500,6 +517,22 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                              const bool put = std::sscanf(args, "%f %f %f %f", &a[0], &a[1], &a[2], &a[3]) == 4;
                              world_carput(put ? 2 : 1, a);
                              reply_text(reply, size, "see platform.log");
+                         }, nullptr);
+        api->add_command(g_mod, "evopts", "evopts: research: the EVENT OPTIONS page's rows (platform.log)",
+                         [](void*, const char*, const char*, char* reply, size_t size) {
+                             const std::string d = evoptions_dump();
+                             logf("evopts:\n%s", d.c_str());
+                             reply_text(reply, size, d);
+                         }, nullptr);
+        api->add_command(g_mod, "evlock", "evlock <class> <division> <drivatars> <weather> <time> | off: testing: EVENT OPTIONS' rows locked (indices; -1 free)",
+                         [](void*, const char*, const char* args, char* reply, size_t size) {
+                             int v[kEvOptCount];
+                             if (std::sscanf(args, "%d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]) != 5) {
+                                 evoptions_lock(nullptr);
+                                 return reply_text(reply, size, "unlocked");
+                             }
+                             evoptions_lock(v);
+                             reply_text(reply, size, "locked the next time EVENT OPTIONS opens");
                          }, nullptr);
         api->add_command(g_mod, "padprobe", "padprobe: logs the controller's buttons as the platform reads them, for 3 s",
                          [](void*, const char*, const char*, char* reply, size_t size) {

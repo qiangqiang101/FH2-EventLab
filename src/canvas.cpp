@@ -545,7 +545,7 @@ std::string outline_xaml() {
     for (int gx = 0; gx <= 1680; gx += 60) grid += " M " + num(gx) + " 0 L " + num(gx) + " 660";
     for (int gy = 0; gy <= 660; gy += 60) grid += " M 0 " + num(gy) + " L 1680 " + num(gy);
     x += "<Path Stroke=\"#40FFFFFF\" StrokeThickness=\"1\" Data=\"" + grid + "\" />";
-    for (int i = 0; i < kSegs; ++i) {
+    for (int i = 0; i < kSegsDrawn; ++i) {
         const int sg = nSeg0 + 4 * i;
         x += "<Grid Width=\"1\" Height=\"10\">" + box(kWhite) +
              "<Grid.RenderTransform><TransformGroup><TranslateTransform Y=\"-5\" X=\"0\" /><ScaleTransform ScaleX=\"" + N(sg + 2) +
@@ -570,6 +570,16 @@ std::string save_route() {
     return x + "</Canvas>";
 }
 
+// The flyer's EVENT SETTINGS, a setting a line: the list's own label and value texts (MORE OPTIONS' list, which
+// EVENT SETTINGS uses; the event page isn't up while it is, so the route sets them to the settings for both)
+std::string fly_settings() {
+    std::string x = "<StackPanel Margin=\"0,24,0,0\">";
+    for (int i = 0; i < 5; ++i)
+        x += "<Grid Margin=\"0,0,0,6\">" + text("A_Style_FZTextBlock_HudSmall", "#FFC8CDD2", T(list_lab_t(i))) +
+             text("A_Style_FZTextBlock_HudSmall", kWhite, T(list_val_t(i)), "HorizontalAlignment=\"Right\"") + "</Grid>";
+    return x + "</StackPanel>";
+}
+
 // The event page (FH5's EVENTLAB): its rows on the left, the route's preview and the row's description in the middle,
 // the flyer on the right.
 std::string event_page() {
@@ -583,17 +593,17 @@ std::string event_page() {
             return text("A_Style_FZTextBlock_Heading_Small_Tight", c, T(ev_lab_t(i)), "Margin=\"20,12,0,0\" VerticalAlignment=\"Top\"") +
                    text("A_Style_FZTextBlock_Body_Tight", c2, T(ev_val_t(i)), "Margin=\"20,0,60,10\" VerticalAlignment=\"Bottom\"");
         };
-        x += row(kGroupEv, i, "Height=\"" + num(h) + "\" Margin=\"0,0,0," + num(i == 4 ? 6 + kEvGap : 6) + "\"", look(kDark, "#FF5A6470"),
+        x += row(kGroupEv, i, "Height=\"" + num(h) + "\" Margin=\"0,0,0," + num(i == 5 ? 6 + kEvGap : 6) + "\"", look(kDark, "#FF5A6470"),
                  look(kWhite, kWhite));
     }
     x += "</StackPanel>";
     // TEST DRIVE's tick, PUBLISH's padlock and tick
-    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(5) + 30) +
+    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 30) +
          "\" Data=\"M 0 12 L 10 22 L 30 0\" Stroke=\"#FF3CB43C\" StrokeThickness=\"6\" Opacity=\"" + N(nEvTick) + "\" />";
-    x += "<Canvas Canvas.Left=\"562\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 22) + "\" Opacity=\"" + N(nEvLock) + "\">" +
+    x += "<Canvas Canvas.Left=\"562\" Canvas.Top=\"" + num(170 + ev_row_y(7) + 22) + "\" Opacity=\"" + N(nEvLock) + "\">" +
          "<Path Data=\"M 4 14 L 4 8 A 10 10 0 0 1 24 8 L 24 14\" Stroke=\"#FF5A6470\" StrokeThickness=\"4\" />" +
          "<Grid Width=\"28\" Height=\"22\" Canvas.Top=\"14\">" + box("#FF5A6470") + "</Grid></Canvas>";
-    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(6) + 30) +
+    x += "<Path Canvas.Left=\"560\" Canvas.Top=\"" + num(170 + ev_row_y(7) + 30) +
          "\" Data=\"M 0 12 L 10 22 L 30 0\" Stroke=\"#FF3CB43C\" StrokeThickness=\"6\" Opacity=\"" + N(nEvPub) + "\" />";
     // the middle: ROUTE PREVIEW, the outline goes in its box (outline_at 680, 220, 1/3), the description under it
     // L10N(max=24): the event page, over the small outline of the event's route
@@ -605,7 +615,7 @@ std::string event_page() {
          "<Grid Height=\"200\" VerticalAlignment=\"Top\">" + box(kOrange) + "</Grid>" +
          "<StackPanel Margin=\"30,40,30,30\">" + text("A_Style_FZTextBlock_HudSmall", kWhite, T(tFlyBy)) +
          text("A_Style_FZTextBlock_HudVeryLarge", kWhite, T(tFlyName), "TextWrapping=\"Wrap\" Margin=\"0,10,0,0\"") +
-         "<Grid Height=\"110\" />" + text("A_Style_FZTextBlock_HudMedium", kWhite, T(tFlyInfo)) +
+         "<Grid Height=\"110\" />" + text("A_Style_FZTextBlock_HudMedium", kWhite, T(tFlyInfo)) + fly_settings() +
          text("A_Style_FZTextBlock_Body_Tight", "#FFC8CDD2", T(tFlyDesc), "TextWrapping=\"Wrap\" Margin=\"0,20,0,0\"") + "</StackPanel></Grid>";
     return x + "</Canvas>";
 }
@@ -838,6 +848,30 @@ void dialog_open(const std::string& title, const std::string& message, std::vect
     play_sound(Sound::PopUpOpen);   // the game's pop-up menu opening
     tracef("dialog: %s", title.c_str());
 }
+bool g_menu_repeat = false;   // this frame's step is a held direction's repeat
+int menu_step(int sel, int n, int dir) {
+    if (n <= 0) return 0;
+    const int to = sel + dir;
+    if (to < 0) return g_menu_repeat ? 0 : n - 1;
+    if (to >= n) return g_menu_repeat ? n - 1 : 0;
+    return to;
+}
+uint16_t menu_press(uint16_t held, uint16_t press, int16_t lx, int16_t ly) {
+    constexpr uint16_t kDirs = 0x1 | 0x2 | 0x4 | 0x8;   // d-pad up, down, left, right
+    uint16_t dirs            = held & kDirs;
+    // the stick: its stronger axis past half way (so a diagonal is one direction)
+    const int ax = lx, ay = ly;
+    if (std::abs(ax) > 16000 || std::abs(ay) > 16000) dirs = std::abs(ay) >= std::abs(ax) ? (ay > 0 ? 0x1 : 0x2) : (ax < 0 ? 0x4 : 0x8);
+    static uint16_t was  = 0;
+    static DWORD since   = 0, last = 0;
+    const DWORD now      = GetTickCount();
+    uint16_t step        = (dirs & ~was) | (press & kDirs);
+    if (step || !dirs) since = now, last = now;
+    else if (now - since > 400 && now - last > 80) step = dirs, last = now;
+    g_menu_repeat = step && !(dirs & ~was) && !(press & kDirs);
+    was           = dirs;
+    return static_cast<uint16_t>((press & ~kDirs) | step);
+}
 bool dialog_is_open() {
     std::scoped_lock lk{g_dlg_mu};
     return g_dlg.open;
@@ -875,8 +909,8 @@ bool dialog_frame(uint16_t press) {
                 if (m.click) kbm_press(0x1000);
             }
         }
-        if (n && (press & 0x1)) g_dlg.sel = (g_dlg.sel + n - 1) % n;   // d-pad up
-        if (n && (press & 0x2)) g_dlg.sel = (g_dlg.sel + 1) % n;       // d-pad down
+        if (n && (press & 0x1)) g_dlg.sel = menu_step(g_dlg.sel, n, -1);   // d-pad up
+        if (n && (press & 0x2)) g_dlg.sel = menu_step(g_dlg.sel, n, 1);    // d-pad down
         if (n && (press & 0x1000)) chosen = g_dlg.sel;                  // A
         else if (g_dlg.back && (press & 0x2000)) chosen = -1;           // B
         // the game's pop-up menu sounds: a row move, A, B
@@ -917,17 +951,17 @@ void toast_frame() {
     if (g_toast_until && static_cast<int32_t>(GetTickCount() - g_toast_until) >= 0) g_toast_until = 0, set_n(nToast, 0);
 }
 
-const char* const kEvLabels[kEvRows] = {"EDIT NAME", "DESCRIPTION", "CREATE/CHOOSE ROUTE", "EDIT BLUEPRINT", "CUSTOM FLYER", "TEST DRIVE", "PUBLISH"};
+const char* const kEvLabels[kEvRows] = {"EDIT NAME", "DESCRIPTION", "CREATE/CHOOSE ROUTE", "EVENT SETTINGS", "EDIT BLUEPRINT", "CUSTOM FLYER", "TEST DRIVE", "PUBLISH"};
 
 // The line fitted into the 1680 x 660 box (60 px of margin), north up: x east to the right, z north up. Its points are
-// thinned to kSegs segments, each a bar from one point to the next.
+// thinned to kSegsDrawn segments, each a bar from one point to the next.
 void outline(const std::vector<float>& line, const std::vector<float>& gates_xz) {
     std::vector<float> xz;   // x, z pairs
     for (size_t i = 0; i + 2 < line.size(); i += 3) xz.push_back(line[i]), xz.push_back(line[i + 2]);
     if (xz.size() < 4) xz = gates_xz;
     const size_t n = xz.size() / 2;
     if (n < 2) {
-        for (int i = 0; i < kSegs; ++i) set_n(nSeg0 + 4 * i + 2, 0);
+        for (int i = 0; i < kSegsDrawn; ++i) set_n(nSeg0 + 4 * i + 2, 0);
         set_n(nOutStart, -100), set_n(nOutStartY, -100);
         return;
     }
@@ -938,8 +972,8 @@ void outline(const std::vector<float>& line, const std::vector<float>& gates_xz)
     const float sc = std::min(1560.f / w, 540.f / h);
     const float ox = 840 - (lo[0] + w / 2) * sc, oz = 330 + (lo[1] + h / 2) * sc;
     auto at = [&](size_t i, float* px, float* py) { *px = ox + xz[2 * i] * sc, *py = oz - xz[2 * i + 1] * sc; };
-    for (int k = 0; k < kSegs; ++k) {
-        const size_t a = k * (n - 1) / kSegs, b = (k + 1) * (n - 1) / kSegs;
+    for (int k = 0; k < kSegsDrawn; ++k) {
+        const size_t a = k * (n - 1) / kSegsDrawn, b = (k + 1) * (n - 1) / kSegsDrawn;
         const int sg = nSeg0 + 4 * k;
         if (b <= a) {
             set_n(sg + 2, 0);

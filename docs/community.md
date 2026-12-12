@@ -64,7 +64,8 @@ payload: the JSON; preview: the picture; `favoritedBy`, `downloadedBy`), so repo
   [A-Za-z0-9_:. -], pos: 3 finite numbers within ±20000, rot: 3 finite numbers within ±720, solid?: bool}`; `route`
   with `type` "circuit"/"sprint", `title` / `description` (as above), `gates` 2..100 (`pos` 3 numbers, `yaw` number,
   `half` 0.5..50), `line` 0..60000 numbers (a multiple of 3, each finite within ±20000), `laps` 1..50, `drivatars`
-  0..11, `tod` / `weather` small integers, `tested` must be 1; `track` a map id. Unknown keys are dropped; strings are
+  0..11, `tod` / `weather` small integers, EVENT SETTINGS (each optional: `car_class` -1..5,
+  `car_division` 0..100000, `race_drivatars` -1..11, `race_weather` / `race_tod` 0..4), `tested` must be 1; `track` a map id. Unknown keys are dropped; strings are
   length-limited.
 - `data`, a prefab (`"format": "EventLab prefab"`, version 1): `props` 1..400 as above, positions within ±500 of 0.
 - New accounts: the same daily limit as other uploads (`accounts.checkUpload`).

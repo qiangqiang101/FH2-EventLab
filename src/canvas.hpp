@@ -56,14 +56,18 @@ constexpr int nOrbit       = 65, nNoOrbit = 66;     // ORBIT CAM: the camera tag
 constexpr int nSelect      = 67, nNoSelect = 68;    // selection mode: the crosshair's ball green
 constexpr int nListRow7    = 69;                    // the list's 8th row's opacity (N55..N61 are the first 7)
 constexpr int nSeg0        = 72;   // the outline: segments of 4 numbers (x, y, length, angle) in its box
-constexpr int kSegs        = 64;
+constexpr int kSegs        = 64;   // their slots (the selection outlines share them)
+constexpr int kSegsDrawn   = 56;   // the outline's segments drawn: 8 fewer than slots, so the event page's 8th row (EVENT SETTINGS)
+                                   // and the flyer's settings have the bindings they need (the canvas's 1024 were all but used)
 // focusable rows, as FH2's menu tiles: each has 3 numbers (its focus colour shown, the unfocused look shown, its scale)
 constexpr int nRows0       = nSeg0 + 4 * kSegs;   // 328
 enum RowGroup { kGroupDlg, kGroupList, kGroupEv, kGroups };
-constexpr int kGroupRows[kGroups] = {8, 8, 7};
+constexpr int kGroupRows[kGroups]  = {8, 8, 8};
+constexpr int kGroupSlots[kGroups] = {8, 8, 7};   // their numbers' run; the event page's 8th row's are spare ones (N38, N39, N70)
 constexpr int row_n(int group, int row, int k) {
+    if (group == kGroupEv && row == 7) return k == 0 ? 38 : k == 1 ? 39 : 70;
     int base = nRows0;
-    for (int g = 0; g < group; ++g) base += 3 * kGroupRows[g];
+    for (int g = 0; g < group; ++g) base += 3 * kGroupSlots[g];
     return base + 3 * row + k;
 }
 // the library's strip, as FH2's tile rows (RECOMMENDED DESIGNS): the whole row slides a tile at each step
@@ -134,7 +138,7 @@ constexpr int tLibCount    = 45;   // the library's "3 / 41"
 constexpr int tListLab0    = 46;   // the list's labels (T46..T52)
 constexpr int tListTitle   = 53;   // MORE OPTIONS, EVENT SETTINGS
 constexpr int tEvVal0      = 54;   // the event page's values (T54..T60)
-constexpr int kEvRows      = 7;   // EDIT NAME .. PUBLISH (no EVENT SETTINGS: the game's EVENT OPTIONS has them). An 8th row (SHARE)
+constexpr int kEvRows      = 8;   // EDIT NAME .. PUBLISH. (An 8th row, SHARE, once
                                   // took the canvas to 1030 bindings, over the 1024 a canvas may have: the platform left the
                                   // whole canvas out (every EventLab screen unseen, route mode's menus taking the pad unseen)
 constexpr int tEvLab7      = 61;   // the 8th row's (SHARE's) label and value: the texts run out at 96
@@ -228,6 +232,13 @@ struct Dialog {
 void dialog_open(const std::string& title, const std::string& message, std::vector<std::string> choices, std::function<void(int)> done,
                  bool back = true);
 bool dialog_is_open();
+// A menu's presses (a dialog, a list, the event page), as FH2's own menus take them: the left stick as the d-pad, and a
+// direction held repeats (after 0.4 s, then every 80 ms). `held` the buttons down now, `press` those newly down; the
+// d-pad's bits of the result are the steps to take this frame.
+uint16_t menu_press(uint16_t held, uint16_t press, int16_t lx, int16_t ly);
+// The row after `sel` (dir -1 up, +1 down) of n: a press goes round from the last to the first (and back); a held
+// direction's repeats stop at the ends.
+int menu_step(int sel, int n, int dir);
 // Each frame while one's open: its buttons (XInput bits newly pressed) and drawing. True while it's open.
 bool dialog_frame(uint16_t press);
 void dialog_close();
@@ -248,7 +259,7 @@ void outline(const std::vector<float>& line, const std::vector<float>& gates_xz)
 void outline_at(float x, float y, float scale);
 
 constexpr float kEvStep = 90, kEvGap = 18;   // the event page's rows: a row's height and its gap, and the gap before TEST DRIVE
-inline float ev_row_y(int row) { return row * kEvStep + (row >= 5 ? kEvGap : 0); }
+inline float ev_row_y(int row) { return row * kEvStep + (row >= 6 ? kEvGap : 0); }
 
 // ---- the mouse (kbm.cpp's pointer, in the canvas's 1920 x 1080) ----
 // The point of a tilted screen (a dialog, MORE OPTIONS, the event page) under the cursor at (X, Y).

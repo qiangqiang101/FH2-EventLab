@@ -1715,8 +1715,8 @@ void options_frame(uint16_t press) {
         if (r >= 0 && m.click && side) kbm_press(side < 0 ? kLeft : kRight);
     }
     if (press & (kUp | kDown)) play_sound(Sound::Move);   // the game's menu sounds: a row move, a value's change, B
-    if (press & kUp) e.opt_row = (e.opt_row + ui::kListRows - 1) % ui::kListRows;
-    if (press & kDown) e.opt_row = (e.opt_row + 1) % ui::kListRows;
+    if (press & kUp) e.opt_row = ui::menu_step(e.opt_row, ui::kListRows, -1);
+    if (press & kDown) e.opt_row = ui::menu_step(e.opt_row, ui::kListRows, 1);
     if (press & (kLeft | kRight)) options_change(e.opt_row, (press & kRight) ? 1 : -1), play_sound(Sound::Scroll);
     if (press & (kB | kView)) e.screen = Screen::World, play_sound(Sound::Back);
     ui::set_n(ui::nList, e.screen == Screen::Options ? 1.f : 0.f);
@@ -2476,8 +2476,10 @@ void frame(void* camera, float dt) {
     else kbm_poll(kLeft, kRight);
     Pad p;
     read_pad(&p);
-    const uint16_t press = p.buttons & ~f.buttons;
-    f.buttons            = p.buttons;
+    uint16_t press = p.buttons & ~f.buttons;
+    f.buttons      = p.buttons;
+    // a menu's (a dialog, MORE OPTIONS): the stick as the d-pad, a held direction repeating
+    if (ui::dialog_is_open() || g_edit.screen == Screen::Options) press = ui::menu_press(p.buttons, press, p.lx, p.ly);
 
     // looking round, and flying (the sticks are the menus' while one's up)
     const float spd  = kSpeeds[e.speed];

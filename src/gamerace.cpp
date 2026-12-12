@@ -11,6 +11,7 @@
 // The files go into the platform's override layer (set_file), not the game's own folders; the database isn't
 // touched. Stock race 201 (track 1003, route 4999: 11 Drivatars, its start at (5920, -5942)) is the one taken over.
 #include "gamerace.hpp"
+#include "evoptions.hpp"
 #include "intro.hpp"
 
 #include "ai.hpp"
@@ -1584,11 +1585,13 @@ void gamerace_world_frame(const float player[3]) {
         }
         world_race_over();   // a layout loaded for the race goes
         g_armed = false;
+        evoptions_lock(nullptr);
         g_free_roam_track = -1;
         return;
     }
     if (want == 2) {
         g_armed = false;
+        evoptions_lock(nullptr);
         g_swapped = false;
         g_free_roam_track = -1;
         logf("gamerace: race 201's own route is back");
@@ -1669,6 +1672,17 @@ void gamerace_world_frame(const float player[3]) {
          b ? "written" : "NOT written");
     g_event_race = r.type == kRouteCircuit ? kCircuitEvent : kSprintEvent;
     if (a && b) g_armed = true;
+    // EVENT SETTINGS: the race's EVENT OPTIONS set to the event's and locked (evoptions.cpp); free ones left to the racer
+    {
+        // (a test drive has no Drivatars, whatever's set: its row says so)
+        const int v[kEvOptCount] = {r.car_class, -1, g_test.load() ? 0 : r.race_drivatars, r.race_weather > 0 ? r.race_weather : -1,
+                                    r.race_tod > 0 ? r.race_tod : -1};
+        std::wstring division;
+        if (r.car_division > 0)
+            for (const EvDivision& d : evoptions_divisions())
+                if (d.id == r.car_division) division = d.name;
+        evoptions_lock(v, division);
+    }
 }
 
 void gamerace_install() {

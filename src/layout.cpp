@@ -174,6 +174,15 @@ struct Reader {
                 if (!string(&r->title)) return false;
             } else if (key == "description") {
                 if (!string(&r->description)) return false;
+            } else if (key == "car_class" || key == "car_division" || key == "race_drivatars" || key == "race_weather" || key == "race_tod") {
+                float v = 0;
+                if (!number(&v)) return false;
+                const int i = static_cast<int>(v);
+                if (key == "car_class") r->car_class = std::clamp(i, -1, 5);
+                else if (key == "car_division") r->car_division = std::max(0, i);
+                else if (key == "race_drivatars") r->race_drivatars = std::clamp(i, -1, 11);
+                else if (key == "race_weather") r->race_weather = std::clamp(i, 0, 4);
+                else r->race_tod = std::clamp(i, 0, 4);
             } else if (key == "tod" || key == "weather" || key == "drivatars" || key == "tested" || key == "published") {
                 float v = 0;
                 if (!number(&v)) return false;
@@ -299,10 +308,17 @@ std::string save_props(const std::string& dir, const char* format, const std::st
     // a route; or an event with none yet (objects placed, the route not drawn): its name and description, type "none"
     if (route && (route->type != kRouteNone || !route->title.empty() || !route->description.empty())) {
         std::fprintf(f, "  \"route\": {\"type\": \"%s\", \"title\": \"%s\", \"description\": \"%s\", \"length\": %.1f, \"laps\": %d, \"best\": %.3f, "
-                        "\"tod\": %d, \"weather\": %d, \"drivatars\": %d, \"tested\": %d, \"published\": %d, \"gates\": [",
+                        "\"tod\": %d, \"weather\": %d, \"drivatars\": %d, \"tested\": %d, \"published\": %d, ",
                      route->type == kRouteCircuit ? "circuit" : route->type == kRouteSprint ? "sprint" : "none", json_escape(route->title).c_str(), json_escape(route->description).c_str(),
                      route->length, route->laps, route->best, route->tod, route->weather, route->drivatars, route->tested ? 1 : 0,
                      route->published ? 1 : 0);
+        // EVENT SETTINGS (only those set: an older EventLab skips keys it doesn't know)
+        if (route->car_class >= 0) std::fprintf(f, "\"car_class\": %d, ", route->car_class);
+        if (route->car_division > 0) std::fprintf(f, "\"car_division\": %d, ", route->car_division);
+        if (route->race_drivatars >= 0) std::fprintf(f, "\"race_drivatars\": %d, ", route->race_drivatars);
+        if (route->race_weather > 0) std::fprintf(f, "\"race_weather\": %d, ", route->race_weather);
+        if (route->race_tod > 0) std::fprintf(f, "\"race_tod\": %d, ", route->race_tod);
+        std::fprintf(f, "\"gates\": [");
         for (size_t i = 0; i < route->gates.size(); ++i) {
             const Gate& g = route->gates[i];
             std::fprintf(f, "%s\n    {\"pos\": [%.3f, %.3f, %.3f], \"yaw\": %.2f, \"half\": %.2f}", i ? "," : "", g.pos[0], g.pos[1], g.pos[2], g.yaw,

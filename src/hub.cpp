@@ -55,6 +55,27 @@ constexpr size_t kMaxItems = 48;   // per view (each item adds its own panels)
 // the community tabs' search menu: its chosen row, open or not; the events tabs switched to (no slide in); the chosen
 // community event's popularity (0..5 stars)
 constexpr int kSlotSearchRow = 19, kSlotTabSwitch = 20, kSlotStars = 21, kSlotSearchOpen = 22, kSlotSortRow = 23;
+// the events galleries' first column shown (MY EVENTS, the community events tabs): gallery_page slides the grid to it
+constexpr int kSlotGalleryMine = 26, kSlotGalleryComm = 27;
+// GridCarMenu's car grid: three rows of 289 x 223 tiles, in 298 x 232 cells (the same 9 px gap across as down)
+constexpr int kGalleryRows = 3, kGalleryCellW = 298, kGalleryCellH = 232;
+// As GridCarMenu's: at the start, columns 0 to 4 beside the panel; scrolled, the grid sits kGalleryNudge further left,
+// the column at place 0 partly under the glass panel, the chosen one in places 1 to 4 and a sliver of the next at the
+// screen's edge. The slot: 0 not scrolled, v the column at place 0 + 1.
+constexpr int kGalleryColumns = 5;    // columns in view at the start
+constexpr int kGalleryNudge   = 82;
+int gallery_slot(int view) { return view == kViewMyEvents ? kSlotGalleryMine : view == kViewCommEvents ? kSlotGalleryComm : -1; }
+// keep the chosen tile's column in view (as a ScrollViewer does: the grid moves only when it would leave)
+void gallery_follow(const char* key, int view, int item) {
+    const int slot = gallery_slot(view);
+    if (slot < 0 || item < 0) return;
+    const int col = item / kGalleryRows, v = g_api->get_page_slot(g_mod, key, slot);
+    const int lo = v == 0 ? 0 : v, hi = v == 0 ? kGalleryColumns - 1 : v + kGalleryColumns - 2;   // the chosen column's room
+    int to = v;
+    if (col > hi) to = col - kGalleryColumns + 2;   // in the last place
+    else if (col < lo) to = col <= 1 ? 0 : col;      // in place 1 (back at the start for the first two)
+    if (to != v) g_api->set_page_slot(g_mod, key, slot, to);
+}
 // kSlotSearchOpen: 0 closed, 1 the search menu, 2 its SORT SELECTION
 
 // Text for a XAML attribute: escaped, and letters beyond ASCII (UTF-8: translations, names) as the hex character
@@ -119,6 +140,8 @@ struct Item {
     std::string creator;   // its file's "creator", if it has one (prefabs)
     std::string title;     // an event's name (its route's title: the game's race shows it); "" for none
     std::string code;      // its share code, once shared or downloaded (community.cpp keeps it in the file); "" none
+    std::string route;     // an event's route: "CIRCUIT  3.9 KM" ("" none)
+    std::string about;     // an event's description
     std::string shown() const { return title.empty() ? name : title; }   // what the page calls it
 };
 std::vector<Item> g_events, g_prefabs;   // as shown (the UI thread's)
@@ -193,8 +216,16 @@ void read_items() {
         std::vector<Prop> props;
         Route r;
         layout_load(n, &props, &r);
-        Item it  = describe(n, props);
-        it.title = r.title;
+        Item it    = describe(n, props);
+        it.title   = r.title;
+        it.creator = file_creator(layouts_dir() + "\\" + n + ".json");
+        it.about   = r.description;
+        if (r.type != kRouteNone)   // as the community tabs' details (community.cpp's info_line)
+            it.route = fh2_fill(FH2_TR(g_api, g_mod, "community.info.event", "{type}, {km} KM, {n} OBJECTS"),
+                                {{"type", r.type == kRouteCircuit ? FH2_TR(g_api, g_mod, "community.info.circuit", "CIRCUIT")
+                                                                  : FH2_TR(g_api, g_mod, "community.info.sprint", "SPRINT")},
+                                 {"km", fh2_number(g_api, r.length / 1000.0, 1)},
+                                 {"n", std::to_string(props.size())}});
         g_events.push_back(it);
     }
     g_prefabs.clear();
@@ -294,6 +325,60 @@ const char* const kResources = R"XAML(
                         <WrapPanel IsItemsHost="True" Orientation="Vertical" Height="696"/>
                     </ScrollViewer>
                 </Grid>
+            </ControlTemplate>
+            <!-- MY EVENTS and the community events tabs: GridCarMenu's Photo Gallery (A_PhotoCuration.xaml): two rows of
+                 289 x 223 tiles (its car grid's three rows), a faint tile where a deleted event was. GridCarMenu makes its rows by hooking the game's
+                 VirtualizingScrollPanel (one row on its own), so here they're a WrapPanel the page slides (gallery_page) -->
+            <Color x:Key="EL_Color_SubText">#FF6A747D</Color>
+            <Style x:Key="EL_GalleryEmpty" TargetType="{x:Type Control}">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Panel.ZIndex" Value="-10"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileEmpty_Background}" Width="289" Height="223" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,4,5,5"/>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <ControlTemplate x:Key="EL_Gallery" TargetType="{x:Type local:CommonListBox}">
+                <!-- a Canvas: nothing clips the tiles (a ScrollViewer's always does), they run under the glass panel and off the
+                     screen's edge as GridCarMenu's; gallery_page slides them a column at a time -->
+                <Canvas HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,12,0,0">
+                    <WrapPanel IsItemsHost="True" Orientation="Vertical" Height="696"/>
+                </Canvas>
+            </ControlTemplate>
+            <!-- a gallery tile: the frame (the tile, its growing and its outline when chosen); what's on it is the button's Content -->
+            <ControlTemplate x:Key="EL_GalleryTile" TargetType="{x:Type Button}">
+                <ControlTemplate.Resources>
+                    <Storyboard x:Key="EL_GTileUp">
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Scaled" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.065"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Scaled" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.065"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Highlight" Storyboard.TargetProperty="(UIElement.Opacity)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1"/></DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                    <Storyboard x:Key="EL_GTileDown">
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Scaled" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.0"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Scaled" Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.0"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Highlight" Storyboard.TargetProperty="(UIElement.Opacity)"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="0"/></DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                </ControlTemplate.Resources>
+                <Canvas Width="289" Height="223" Margin="4,4,5,5" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource A_Style_FrameworkElement_DefaultTransition}" local:UIPageTransitionManager.TransitionIndex="{Binding (local:UIPageTransitionManager.TransitionIndex), RelativeSource={RelativeSource TemplatedParent}}">
+                    <Grid x:Name="Scaled" Width="289" Height="223" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform><TransformGroup><ScaleTransform/><SkewTransform/><RotateTransform/><TranslateTransform/></TransformGroup></Grid.RenderTransform>
+                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_Tile_Background}"/>
+                        <ContentPresenter/>
+                        <Border x:Name="Highlight" Opacity="0" BorderThickness="5" IsHitTestVisible="False">
+                            <Border.BorderBrush><SolidColorBrush Color="{StaticResource A_Color_TileSelected_Background}"/></Border.BorderBrush>
+                        </Border>
+                    </Grid>
+                </Canvas>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsFocused" Value="True">
+                        <Setter Property="Panel.ZIndex" Value="20"/>
+                        <Trigger.EnterActions><BeginStoryboard HandoffBehavior="SnapshotAndReplace" Storyboard="{StaticResource EL_GTileUp}"/></Trigger.EnterActions>
+                        <Trigger.ExitActions><BeginStoryboard HandoffBehavior="SnapshotAndReplace" Storyboard="{StaticResource EL_GTileDown}"/></Trigger.ExitActions>
+                    </Trigger>
+                </ControlTemplate.Triggers>
             </ControlTemplate>
 )XAML";
 // the hub's tiles (their headings in the game's language): between kResources and kResourcesTiles
@@ -600,92 +685,6 @@ constexpr int kEvTabs = 4;
 std::string events_tabs(int active) { return tab_bar({tab_comm_events(), tab_my_events(), tab_favorites(), tab_history()}, active); }
 std::string prefab_tabs(int active) { return tab_bar({tab_comm_prefabs(), tab_my_prefabs()}, active); }
 
-// MY EVENTS (layouts) or PREFABS: the Showcases' layout.
-std::string showcase_view(int view, const std::vector<Item>& items, const char* name, [[maybe_unused]] const char* icon, const char* empty, std::string* res) {
-    const std::string v = std::to_string(view);
-    std::string panels_l, panels_m, panels_r, tiles;
-    for (size_t i = 0; i < items.size(); ++i) {
-        const Item& it = items[i];
-        const std::string key = "EL_V" + v + "_" + std::to_string(i);
-        *res += data_item(key, it.name, own_picture(view, it.name, i));   // the tile shows the big picture's photo too
-        const std::string props = fh2_number(g_api, static_cast<double>(it.props)), kinds = fh2_number(g_api, static_cast<double>(it.kinds));
-        // L10N(max=12): a prefab's size in metres; {metres} is the number
-        const std::string size = fh2_fill(FH2_TR(g_api, g_mod, "hub.prefabs.metres", "{metres} m"), {{"metres", fh2_number(g_api, it.size)}});
-        const std::string desc =
-            view == kViewMyEvents
-                // L10N(max=250): MY EVENTS' description panel for the chosen layout; {n} is how many props it has
-                ? fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "hub.myevents.description",
-                                         "A layout of {n} prop. Press A to put it in the world; it replaces the props there now. Press X to delete it.",
-                                         "A layout of {n} props. Press A to put it in the world; it replaces the props there now. Press X to delete it.",
-                                         static_cast<int64_t>(it.props)),
-                           {{"n", props}})
-                // L10N(max=250): PREFABS' description panel for the chosen prefab; {n} is how many props it has, {size} its size ("12 m")
-                : fh2_fill(FH2_TR_PLURAL(g_api, g_mod, "hub.prefabs.description",
-                                         "A prefab of {n} prop, {size} across. Press A to put it down with the editor's A.",
-                                         "A prefab of {n} props, {size} across. Press A to put it down with the editor's A.",
-                                         static_cast<int64_t>(it.props)),
-                           {{"n", props}, {"size", size}});
-        panels_l += "<local:FZTextBlock Visibility=\"" + item_shown(i) + "\" Text=\"" + xml(desc) +
-                    "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" TextWrapping=\"Wrap\"/>";
-        panels_m += "<Grid Visibility=\"" + item_shown(i) + "\"><local:FZMaterial MinWidth=\"1010\" Height=\"516\" ClipToBounds=\"True\" Stretch=\"UniformToFill\" ImageSource=\"" +
-                    own_picture(view, it.name, i) + "\"/><local:FZTextBlock Text=\"" + name_text(view, i, true, it.shown()) +
-                    "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"90\" TextWrapping=\"Wrap\" Margin=\"30,8,30,3\"/></Grid>";
-        auto stat = [](const char* label, const std::string& value) {
-            return std::string("<local:FZTextBlock Text=\"") + xml(label) + "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlockSmallInactive}\" Margin=\"30,8\"/>"
-                   "<local:FZTextBlock Text=\"" + xml(value) + "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\""
-                   " FontSize=\"54\" Margin=\"30,-18,30,0\"/><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Panel_HorizontalDivider}\"/>";
-        };
-        panels_r += "<StackPanel Visibility=\"" + item_shown(i) + "\">" +
-                    // L10N(max=16): a stat label in MY EVENTS / PREFABS' stats panel: how many props the layout has
-                    stat(FH2_TR(g_api, g_mod, "hub.stat.props", "PROPS"), props) +
-                    // L10N(max=16): a stat label in the stats panel: how many different props the layout uses
-                    stat(FH2_TR(g_api, g_mod, "hub.stat.kinds", "KINDS OF PROP"), kinds) +
-                    // L10N(max=16): a stat label in the stats panel: the prop the layout has most of (its name stays English)
-                    stat(FH2_TR(g_api, g_mod, "hub.stat.mostused", "MOST USED"), it.most.empty() ? "-" : upper(it.most)) + "</StackPanel>";
-        const std::string tile = "<Button x:Name=\"V" + v + "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key +
-                                 "}\" Template=\"{StaticResource EL_ShowcaseTile}\" Tag=\"" + name_text(view, i, false, it.shown(), true) + "\"" +
-                                 anim_index(4 + static_cast<int>(std::min<size_t>(i, 6))) + "/>";
-        // MY EVENTS' tiles in a Grid of the page's DataContext, which hides it once it's deleted (the tile's own is its item)
-        tiles += view == kViewMyEvents ? "<Grid><Control Style=\"{StaticResource A_Style_Control_Carousel6EmptyItemStyle}\" Focusable=\"False\"" +
-                                             deleted_shown(i) + "/><Grid" + deleted_hidden(i) + ">" + tile + "</Grid></Grid>"
-                                       : tile;
-    }
-    if (items.empty())   // as the game's empty pages (Recommended Designs): nothing to pick, a message in the middle
-        return "<StackPanel Visibility=\"" + shown(view) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">" + view_in(view) + title("EVENTLAB", name) +
-               (view == kViewMyEvents ? events_tabs(1) : std::string()) +
-               "<Grid Height=\"516\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"330\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"330\"/>"
-               "</Grid.ColumnDefinitions>"
-               "<local:FZMaterial Grid.Column=\"0\" Color=\"{StaticResource A_Color_Description_Background}\"" + anim(1) + "/>"
-               "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>"
-               "<local:FZTextBlock Text=\"" + xml(empty) + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\""
-               " TextWrapping=\"Wrap\" TextAlignment=\"Center\" Width=\"760\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Grid>"
-               "<local:FZMaterial Grid.Column=\"2\" Color=\"{StaticResource A_Color_Description_Background}\"" + anim(3) + "/></Grid>"
-               "<StackPanel Orientation=\"Horizontal\" Margin=\"0,6,0,0\" Width=\"1682\" HorizontalAlignment=\"Left\" ClipToBounds=\"True\">" +
-               placeholders(6, 286, 180, "0,0,6,0") + "</StackPanel></StackPanel>";
-    const char* right_title = view == kViewMyEvents
-                                  // L10N(max=22): the heading of MY EVENTS' stats panel
-                                  ? FH2_TR(g_api, g_mod, "hub.myevents.stats", "LAYOUT STATS")
-                                  // L10N(max=22): the heading of PREFABS' stats panel
-                                  : FH2_TR(g_api, g_mod, "hub.prefabs.stats", "PREFAB STATS");
-    return "<StackPanel Visibility=\"" + shown(view) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">" + view_in(view) + title("EVENTLAB", name) +
-               (view == kViewMyEvents ? events_tabs(1) : std::string()) +
-           "<Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"330\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"330\"/></Grid.ColumnDefinitions>"
-           "<DockPanel Grid.Column=\"0\"" + anim(1) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
-           "<local:FZTextBlock Text=\"{local:Loc ScreenTitles.IDS_Description}\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
-           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><Grid Margin=\"30\">" + panels_l + "</Grid></local:FZMaterial></DockPanel>"
-           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>" +
-               panels_m + "</Grid>"
-           "<DockPanel Grid.Column=\"2\"" + anim(3) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
-           "<local:FZTextBlock Text=\"" + xml(right_title) + "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
-           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><Grid>" + panels_r + "</Grid></local:FZMaterial></DockPanel></Grid>"
-           // the row as the game's carousels (Shared_Carousel.xaml, RECOMMENDED DESIGNS): the chosen tile always the
-           // second, the row sliding a tile at each step, faint tiles where there's nothing
-           // (30 px of room above and below: the chosen tile grows over the row, as the game's list gives it)
-           "<Grid Margin=\"0,-24,0,-30\" Width=\"1682\" Height=\"240\" HorizontalAlignment=\"Left\" ClipToBounds=\"True\">"
-           "<local:CommonListBox x:Name=\"V" + v + "_List\" Template=\"{StaticResource EL_Row}\"" + list_attrs(view) +
-           " HorizontalAlignment=\"Left\" Width=\"1682\" Height=\"240\">" + tiles + "</local:CommonListBox></Grid></StackPanel>";
-}
-
 // FIND PREFABS: Vinyl Select's layout.
 std::string find_view(std::string* res) {
     std::string info, tiles;
@@ -785,6 +784,7 @@ std::string comm_kind() { return g_comm_view == kViewCommunity ? "prefab" : "eve
 // The page texts: 0 + i an item's title, 100 + i its line; 200 the status; the chosen one's 201 title, 202 creator,
 // 203 details, 204 description, 205 downloads, 206 marks (FAVORITE, SHARED BY YOU)
 std::string comm_text_name(int code) {
+    if (code >= 400) return "EventLab_CR" + std::to_string(code - 400);   // an item's creator
     if (code >= 300) return "EventLab_CX" + std::to_string(code - 300);
     if (code < 100) return "EventLab_C" + std::to_string(code);
     if (code < 200) return "EventLab_CI" + std::to_string(code - 100);
@@ -793,7 +793,7 @@ std::string comm_text_name(int code) {
 constexpr int kCommPanelLast = 208;   // 208: the share code
 void comm_text(void* user, void*, char* out, size_t size) {
     const int code = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    if (code >= 300) {   // a picture's path: its slot once it's come, the grey none till then
+    if (code >= 300 && code < 400) {   // a picture's path: its slot once it's come, the grey none till then
         std::snprintf(out, size, "%s", community_picture_xaml(code - 300).c_str());
         return;
     }
@@ -801,7 +801,9 @@ void comm_text(void* user, void*, char* out, size_t size) {
     {
         std::scoped_lock lk{g_comm_mu};
         const auto& items = g_comm.items;
-        if (code < 100 && static_cast<size_t>(code) < items.size()) t = items[static_cast<size_t>(code)].title;
+        if (code >= 400) {
+            if (static_cast<size_t>(code - 400) < items.size()) t = items[static_cast<size_t>(code - 400)].creator;
+        } else if (code < 100 && static_cast<size_t>(code) < items.size()) t = items[static_cast<size_t>(code)].title;
         else if (code >= 100 && code < 200 && static_cast<size_t>(code - 100) < items.size()) t = items[static_cast<size_t>(code - 100)].info;
         else if (code == 200) t = g_comm_status;
         else if (code > 200 && g_comm_sel >= 0 && static_cast<size_t>(g_comm_sel) < items.size()) {
@@ -810,7 +812,7 @@ void comm_text(void* user, void*, char* out, size_t size) {
                 case 201: t = text_upper(it.title); break;
                 case 202: t = it.creator; break;
                 case 203: t = it.info; break;
-                case 204: t = it.description; break;
+                case 204: t = it.description.empty() && it.kind == "event" ? "-" : it.description; break;   // (events: "-" under DESCRIPTION)
                 case 205: t = fh2_number(g_api, it.downloads); break;
                 case 207: t = community_location(it.track); break;
                 case 208:
@@ -879,11 +881,16 @@ void comm_refresh() {
     }
     g_api->set_page_slot(g_mod, kPage, kSlotStars, stars);   // (the chosen one's, in the list as it is now)
     if (!g_comm_view) return;
-    for (int i = 0; i < kCommunityItems; ++i) {   // 0 none, 1 there but its picture's coming (a spinner on its tile), 2 all in
+    // 0 none, 1 there but its picture's coming (a spinner on its tile), 2 all in; and 2 + 1 a favorite (a heart on the
+    // events' tile) + 2 shared by the player (the upload icon): 2..5
+    for (int i = 0; i < kCommunityItems; ++i) {
         int v = 0;
         {
             std::scoped_lock lk{g_comm_mu};
-            if (static_cast<size_t>(i) < g_comm.items.size()) v = g_comm.items[static_cast<size_t>(i)].tried ? 2 : 1;
+            if (static_cast<size_t>(i) < g_comm.items.size()) {
+                const CommunityItem& it = g_comm.items[static_cast<size_t>(i)];
+                v = !it.tried ? 1 : 2 + (it.kind == "event" && community_is_favorite(it.id) ? 1 : 0) + (it.mine ? 2 : 0);
+            }
         }
         g_api->set_page_slot(g_mod, kPage, comm_slot(i), v);
     }
@@ -895,6 +902,7 @@ void comm_refresh() {
         g_api->page_text_changed(g_mod, comm_text_name(i).c_str(), nullptr);
         g_api->page_text_changed(g_mod, comm_text_name(100 + i).c_str(), nullptr);
         g_api->page_text_changed(g_mod, comm_text_name(300 + i).c_str(), nullptr);
+        g_api->page_text_changed(g_mod, comm_text_name(400 + i).c_str(), nullptr);
     }
     for (int c = 200; c <= kCommPanelLast; ++c) g_api->page_text_changed(g_mod, comm_text_name(c).c_str(), nullptr);
 }
@@ -955,84 +963,206 @@ std::string community_view(std::string* res) {
            " Height=\"696\">" + tiles + "</local:CommonListBox></Grid></StackPanel></StackPanel>";
 }
 
-// COMMUNITY EVENTS, FAVORITES, HISTORY: MY EVENTS' design (showcase_view), filled as the list comes
+// ---- MY EVENTS and the community events tabs: GridCarMenu's Photo Gallery (its A_PhotoCuration.xaml) ----------
+// The title with the tabs beside it, a glass panel on the left about the chosen event (its picture, name, creator,
+// route and more), and the events as a grid of tiles (EL_Gallery): name, creator, picture, route.
+// GridCarMenu's car tile icons (its heart, in the icons' colour) and an upload one in the same look
+const char* const kIconHeart =
+    "M17.0,13.0 L17.0,12.7 L17.3,11.7 L17.9,10.3 L19.0,8.7 L20.6,7.3 L22.7,6.4 L25.0,6.1 L27.4,6.5 L29.6,7.6 L31.4,9.4 L32.6,11.6 L33.0,14.0 "
+    "L32.6,16.5 L31.4,18.9 L29.6,21.3 L27.4,23.5 L25.0,25.6 L22.7,27.6 L20.6,29.5 L19.0,31.3 L17.9,32.8 L17.3,34.0 L17.0,34.7 L17.0,35.0 L17.0,34.7 "
+    "L16.7,34.0 L16.1,32.8 L15.0,31.3 L13.4,29.5 L11.3,27.6 L9.0,25.6 L6.6,23.5 L4.4,21.3 L2.6,18.9 L1.4,16.5 L1.0,14.0 L1.4,11.6 L2.6,9.4 L4.4,7.6 "
+    "L6.6,6.5 L9.0,6.1 L11.3,6.4 L13.4,7.3 L15.0,8.7 L16.1,10.3 L16.7,11.7 L17.0,12.7 Z";
+const char* const kIconUpload = "M17,1 L28,12 L21,12 L21,23 L13,23 L13,12 L6,12 Z M2,19 L7,19 L7,28 L27,28 L27,19 L32,19 L32,33 L2,33 Z";
+std::string tile_icon(const char* data, const std::string& visibility) {
+    return std::string("<Path Width=\"20\" Height=\"20\" Stretch=\"Uniform\" Fill=\"#dc111111\" Margin=\"4,0,0,0\" Data=\"") + data +
+           "\" Visibility=\"" + visibility + "\"/>";
+}
+std::string gallery_tile_content(const std::string& name, const std::string& creator, const std::string& picture, const std::string& route,
+                                 const std::string& icons = "") {
+    auto line = [](const std::string& text, const char* size, const char* color, const char* margin, int row) {
+        return "<local:FZTextBlock Grid.Row=\"" + std::to_string(row) + "\" Text=\"" + text + "\" Style=\"{StaticResource A_Style_FZTextBlock_Heading_Small}\"" +
+               (size ? std::string(" FontSize=\"") + size + "\"" : std::string()) + " Color=\"{StaticResource " + color +
+               "}\" TextTrimming=\"CharacterEllipsis\" Width=\"265\" TextAlignment=\"Center\" HorizontalAlignment=\"Center\" Margin=\"" + margin + "\"/>";
+    };
+    return "<Grid><Grid.RowDefinitions><RowDefinition Height=\"Auto\"/><RowDefinition Height=\"Auto\"/><RowDefinition Height=\"Auto\"/><RowDefinition Height=\"*\"/>"
+           "<RowDefinition Height=\"22\"/></Grid.RowDefinitions>" +
+           line(name, nullptr, "A_Color_Tile_Text", "12,4,12,0", 0) + line(creator, "21", "EL_Color_SubText", "12,-8,12,0", 1) +
+           line(route, "18", "EL_Color_SubText", "12,-4,12,0", 2) +
+           "<local:FZMaterial Grid.Row=\"3\" ImageSource=\"" + picture +
+           "\" Stretch=\"UniformToFill\" ClipToBounds=\"True\" Width=\"224\" Height=\"126\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"0,2,0,0\"/>" +
+           (icons.empty() ? std::string()
+                          : "<StackPanel Grid.Row=\"4\" Orientation=\"Horizontal\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,6,0\">" +
+                                icons + "</StackPanel>") +
+           "</Grid>";
+}
+// the panel's blocks, as the Photo Gallery's (the designs page's info blocks)
+std::string gallery_info(const char* label, const std::string& value) {
+    return std::string("<ItemsControl Style=\"{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}\">") + "<local:FZTextBlock Text=\"" + xml(label) +
+           "\" Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}\"/><local:FZTextBlock Text=\"" + value +
+           "\" Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}\" TextWrapping=\"Wrap\"/></ItemsControl>";
+}
+// the panel's line between blocks, and DESCRIPTION over the description (the game's own word)
+const char* const kGalleryDivider = "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Panel_Divider}\" Height=\"2\" VerticalAlignment=\"Top\"/>";
+std::string gallery_description(const std::string& text) {
+    return std::string("<StackPanel Margin=\"25,14,25,0\"><local:FZTextBlock Text=\"{local:Loc ScreenTitles.IDS_Description}\""
+                       " Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}\"/></StackPanel>") +
+           "<local:FZTextBlock Text=\"" + text + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\""
+           " TextWrapping=\"Wrap\" Margin=\"25,4,25,0\"/>";
+}
+std::string gallery_header(const std::string& name) {
+    return "<ContentControl Content=\"" + name + "\" Style=\"{StaticResource A_Style_ContentControl_Header}\"/>";
+}
+std::string gallery_body(const std::string& text) {
+    return "<local:FZTextBlock Text=\"" + text + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\""
+           " TextWrapping=\"Wrap\" Margin=\"25,10,25,0\"/>";
+}
+// MODS > EventLab's "Empty tile placeholders" (GridCarMenu's): the game's frosted empty tile in the grid's empty
+// cells, a layer under the tiles sliding with them: the 4 columns before the first (under the glass panel, off the
+// screen) and the cells after the last item to the column after it (at least to the screen's edge, column 3).
+// cell(k) gives cell k's own (empty: it keeps its place), from the first column.
+constexpr int kGalleryHolesBefore = 4;
+std::string gallery_hole(const std::string& attrs = "") {
+    return "<Control Style=\"{StaticResource EL_GalleryEmpty}\"" + attrs + "/>";
+}
+template <class Cell> std::string gallery_holes(int cells, Cell cell) {
+    if (ini_int("Hub", "Placeholders", 0) == 0) return "";
+    std::string out;
+    for (int k = 0; k < kGalleryHolesBefore * kGalleryRows; ++k) out += gallery_hole();
+    for (int k = 0; k < cells; ++k)
+        out += "<Grid Width=\"" + std::to_string(kGalleryCellW) + "\" Height=\"" + std::to_string(kGalleryCellH) + "\">" + cell(k) + "</Grid>";
+    return "<Canvas HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" Margin=\"0,12,0,0\" IsHitTestVisible=\"False\"><WrapPanel Orientation=\"Vertical\""
+           " Height=\"696\" Canvas.Left=\"" + std::to_string(-kGalleryCellW * kGalleryHolesBefore) + "\">" + out + "</WrapPanel></Canvas>";
+}
+
+// the page: the title and tabs, then the panel and the grid
+std::string gallery_page(int view, const std::string& tabs, const std::string& panel, const std::string& tiles, const std::string& holes) {
+    const std::string v = std::to_string(view);
+    // the grid slides (GridCarMenu's 0.267 s) to the column its slot holds
+    std::string slides;
+    for (int c = 0; c <= static_cast<int>(std::max<size_t>(kMaxItems, kCommunityItems)) / kGalleryRows; ++c)
+        slides += "<DataTrigger Binding=\"{Binding FH2Mod_Slot_" + std::to_string(gallery_slot(view)) + "_Is_" + std::to_string(c) +
+                  "}\" Value=\"True\"><DataTrigger.EnterActions><BeginStoryboard HandoffBehavior=\"SnapshotAndReplace\"><Storyboard>"
+                  "<DoubleAnimationUsingKeyFrames Storyboard.TargetProperty=\"(UIElement.RenderTransform).(TranslateTransform.X)\">"
+                  "<EasingDoubleKeyFrame KeyTime=\"0:0:0.267\" Value=\"" + std::to_string(c == 0 ? 0 : -kGalleryNudge - kGalleryCellW * (c - 1)) + "\"><EasingDoubleKeyFrame.EasingFunction>"
+                  "<QuadraticEase EasingMode=\"EaseOut\"/></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame></DoubleAnimationUsingKeyFrames></Storyboard></BeginStoryboard></DataTrigger.EnterActions></DataTrigger>";
+    return "<StackPanel Visibility=\"" + shown(view) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Width=\"1764\">" + view_in(view) +
+           "<Grid Width=\"1764\" HorizontalAlignment=\"Left\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\" MinWidth=\"368\"/><ColumnDefinition Width=\"*\"/>"
+           "</Grid.ColumnDefinitions>" + title("EVENTLAB", events_title()) + "<Grid Grid.Column=\"1\" VerticalAlignment=\"Bottom\">" + tabs + "</Grid></Grid>"
+           "<Grid Height=\"720\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"360\"/><ColumnDefinition Width=\"8\"/><ColumnDefinition/></Grid.ColumnDefinitions>"
+           "<local:FZMaterialGlassCapture Grid.Column=\"0\" Panel.ZIndex=\"5\"/>"
+           "<Grid Panel.ZIndex=\"10\" Grid.Column=\"0\" VerticalAlignment=\"Top\" Margin=\"0,12,0,0\" Height=\"696\"" + anim(1) + ">"
+           "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_GlassPanel_Background}\"/><Grid ClipToBounds=\"True\">" + panel + "</Grid></Grid>"
+           "<Grid Grid.Column=\"2\" KeyboardNavigation.DirectionalNavigation=\"Contained\"><Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>"
+           "<Grid.Style><Style TargetType=\"{x:Type Grid}\"><Style.Triggers>" + slides + "</Style.Triggers></Style></Grid.Style>" + holes +
+           "<local:CommonListBox x:Name=\"V" + v + "_List\" Template=\"{StaticResource EL_Gallery}\"" + list_attrs(view) +
+           " ClipToBounds=\"False\" Width=\"1396\" Height=\"720\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\">" + tiles +
+           "</local:CommonListBox></Grid></Grid></StackPanel>";
+}
+
+// MY EVENTS
+std::string my_events_gallery(const std::vector<Item>& items, const char* empty, std::string* res) {
+    const int view = kViewMyEvents;
+    const std::string v = std::to_string(view);
+    std::string panels, tiles;
+    for (size_t i = 0; i < items.size(); ++i) {
+        const Item& it         = items[i];
+        const std::string key  = "EL_V" + v + "_" + std::to_string(i);
+        const std::string pic  = own_picture(view, it.name, i);
+        const std::string name = name_text(view, i, true, it.shown());
+        *res += data_item(key, it.name, pic);
+        panels += "<StackPanel Visibility=\"" + item_shown(i) + "\">" + gallery_header(name) +
+                  // L10N(max=16): MY EVENTS' panel: who made the event
+                  gallery_info(FH2_TR(g_api, g_mod, "community.stat.creator", "CREATOR"), xml(it.creator.empty() ? "-" : it.creator)) +
+                  // L10N(max=16): the events' panel (MY EVENTS, COMMUNITY EVENTS): the event's details (circuit or sprint, its length, its objects)
+                  gallery_info(FH2_TR(g_api, g_mod, "hub.stat.details", "DETAILS"), xml(it.route.empty() ? "-" : it.route)) +
+                  gallery_description(xml(it.about.empty() ? "-" : it.about)) + "</StackPanel>";
+        const std::string tile = "<Button x:Name=\"V" + v + "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key +
+                                 "}\" Template=\"{StaticResource EL_GalleryTile}\" Tag=\"" + name_text(view, i, false, it.shown(), true) + "\"" +
+                                 anim_index(4 + static_cast<int>(std::min<size_t>(i, 6))) + ">" +
+                                 gallery_tile_content(name_text(view, i, true, it.shown(), true), xml(it.creator), pic, xml(it.route)) + "</Button>";
+        // in a Grid of the page's DataContext, which hides it once it's deleted (its place a faint tile)
+        tiles += "<Grid><Control Style=\"{StaticResource EL_GalleryEmpty}\"" + deleted_shown(i) + "/><Grid" + deleted_hidden(i) + ">" + tile + "</Grid></Grid>";
+    }
+    if (items.empty()) panels = "<local:FZTextBlock Text=\"" + xml(empty) + "\" Style=\"{StaticResource A_Style_FZTextBlock_BodyActive}\" FontSize=\"24\""
+                                " TextWrapping=\"Wrap\" Margin=\"30\" VerticalAlignment=\"Center\" TextAlignment=\"Center\"/>";
+    const int n = static_cast<int>(items.size()), last = std::max((n - 1) / kGalleryRows + 1, kGalleryColumns);   // the last column with holes
+    const std::string holes = gallery_holes((last + 1) * kGalleryRows, [n](int k) { return k < n ? std::string() : gallery_hole(); });
+    return gallery_page(view, events_tabs(1), panels, tiles, holes);
+}
+
+// COMMUNITY EVENTS, FAVORITES, HISTORY: filled as the list comes
 std::string comm_events_view(std::string* res) {
     const std::string v = std::to_string(kViewCommEvents);
-    std::string panels_m, tiles;
+    std::string tiles;
+    // a favorite: a heart (slot 3 or 5); shared by the player: the upload icon (4 or 5)
+    auto icons = [](int i) {
+        const std::string slot = "{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_";
+        // (in the tile: its DataContext is its data item, so from the page, as comm_bind's)
+        auto when = [&](int v) {
+            return slot + std::to_string(v) + ", RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Page}}, Converter={StaticResource FH2Mod_ShowIf}}";
+        };
+        return tile_icon(kIconHeart, when(3)) + tile_icon(kIconHeart, when(5)) + tile_icon(kIconUpload, when(4)) + tile_icon(kIconUpload, when(5));
+    };
     for (int i = 0; i < kCommunityItems; ++i) {
         const std::string key = "EL_CE_" + std::to_string(i);
         *res += data_item(key, "", community_picture_xaml(i));
-        panels_m += "<Grid Visibility=\"" + item_shown(static_cast<size_t>(i)) + "\"><Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) +
-                    "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\"><local:FZMaterial MinWidth=\"1010\" Height=\"516\" ClipToBounds=\"True\" Stretch=\"UniformToFill\" ImageSource=\"" +
-                    comm_bind(300 + i) + "\"/><local:FZTextBlock Text=\"" + comm_bind(201) +
-                    "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"90\" TextWrapping=\"Wrap\" Margin=\"30,8,30,3\"/>"
-                    // the event: its kind, length and objects, on a band at the foot (as the stats column had it)
-                    "<Grid VerticalAlignment=\"Bottom\" HorizontalAlignment=\"Left\"><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" Opacity=\"0.75\"/>"
-                    "<local:FZTextBlock Text=\"" + comm_bind(203) + "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\" FontSize=\"36\" Margin=\"30,8,30,8\"/></Grid></Grid></Grid>";
-        // a spot with no event shows the carousel's empty tile, in the row (so it slides with it, as MY EVENTS' deleted one)
         const std::string has = "{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_0, Converter={StaticResource ";
-        tiles += "<Grid><Control Style=\"{StaticResource A_Style_Control_Carousel6EmptyItemStyle}\" Focusable=\"False\" Visibility=\"" + has +
-                 "FH2Mod_ShowIf}}\"/><Grid Visibility=\"" + has + "FH2Mod_HideIf}}\"><Button x:Name=\"V" + v +
-                 "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key + "}\" Template=\"{StaticResource EL_CommShowcaseTile}\" Tag=\"" + comm_bind(i, true) +
-                 "\" Content=\"" + comm_bind(300 + i, true) + "\"" +
-                 anim_index(4 + std::min(i, 6)) + "/>" + "<ProgressBar IsIndeterminate=\"True\" Style=\"{StaticResource A_Style_ProgressBar_WaitSpinnerDark}\" Height=\"56\" Margin=\"0,0,0,44\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" IsHitTestVisible=\"False\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) + "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"/>" + "</Grid></Grid>";
+        // a spot with no event takes no room (as COMMUNITY PREFABS' grid)
+        tiles += "<Grid Visibility=\"" + has + "FH2Mod_HideIf}}\"><Button x:Name=\"V" + v + "_" + std::to_string(i) + "\" DataContext=\"{StaticResource " + key +
+                 "}\" Template=\"{StaticResource EL_GalleryTile}\" Tag=\"" + comm_bind(i, true) + "\"" + anim_index(4 + std::min(i, 6)) + ">" +
+                 gallery_tile_content(comm_bind(i, true), comm_bind(400 + i, true), comm_bind(300 + i, true), comm_bind(100 + i, true), icons(i)) + "</Button>" +
+                 "<ProgressBar IsIndeterminate=\"True\" Style=\"{StaticResource A_Style_ProgressBar_WaitSpinnerDark}\" Height=\"56\" HorizontalAlignment=\"Center\""
+                 " VerticalAlignment=\"Center\" IsHitTestVisible=\"False\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(i)) +
+                 "_Is_1, Converter={StaticResource FH2Mod_ShowIf}}\"/></Grid>";
     }
-    auto stat = [](const char* label, const std::string& bound) {
-        return std::string("<local:FZTextBlock Text=\"") + xml(label) + "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlockSmallInactive}\" Margin=\"30,8\"/>"
-               "<local:FZTextBlock Text=\"" + bound + "\" Style=\"{StaticResource A_Style_FZTextBlock_AnthemB}\" Color=\"{StaticResource A_Color_Header_Text}\""
-               " FontSize=\"36\" TextWrapping=\"Wrap\" Margin=\"30,-10,30,8\"/><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Panel_HorizontalDivider}\"/>";
-    };
+    std::string stars;
+    for (int s = 0; s <= 5; ++s) {
+        stars += "<StackPanel Orientation=\"Horizontal\" Margin=\"0,8,0,0\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotStars) + "_Is_" +
+                 std::to_string(s) + ", Converter={StaticResource FH2Mod_ShowIf}}\">";
+        for (int k = 0; k < 5; ++k)
+            stars += std::string("<local:FZMaterial ImageSource=\"/ForzaUI;component/Textures/Anthem/A_Star.png\" Stretch=\"Uniform\" Width=\"24\" Height=\"24\""
+                                 " Margin=\"0,0,4,0\" Color=\"{StaticResource ") + (k < s ? "A_Color_Header_Text" : "A_Color_Background_Text") + "}\"/>";
+        stars += "</StackPanel>";
+    }
     auto when_tab = [](int t) {
         return "{Binding FH2Mod_Slot_" + std::to_string(kSlotEvTab) + "_Is_" + std::to_string(t) + ", Converter={StaticResource FH2Mod_ShowIf}}";
     };
-    auto stars = [] {
-        std::string rows;
-        for (int v = 0; v <= 5; ++v) {
-            rows += "<StackPanel Orientation=\"Horizontal\" Margin=\"30,2,30,10\" Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotStars) + "_Is_" +
-                    std::to_string(v) + ", Converter={StaticResource FH2Mod_ShowIf}}\">";
-            for (int k = 0; k < 5; ++k)
-                rows += std::string("<local:FZMaterial ImageSource=\"/ForzaUI;component/Textures/Anthem/A_Star.png\" Stretch=\"Uniform\" Width=\"30\" Height=\"30\""
-                                    " Margin=\"0,0,6,0\" Color=\"{StaticResource ") + (k < v ? "A_Color_Header_Text" : "A_Color_Background_Text") + "}\"/>";
-            rows += "</StackPanel>";
-        }
+    const std::string none = "{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem) + "_Is_0, Converter={StaticResource ";
+    const std::string panel =
+        "<StackPanel Visibility=\"" + none + "FH2Mod_HideIf}}\">" + gallery_header(comm_bind(201)) +
+        gallery_info(FH2_TR(g_api, g_mod, "community.stat.creator", "CREATOR"), comm_bind(202)) +
+        gallery_info(FH2_TR(g_api, g_mod, "hub.stat.details", "DETAILS"), comm_bind(203)) +
+        // L10N(max=16): a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
+        gallery_info(FH2_TR(g_api, g_mod, "community.stat.location", "LOCATION"), comm_bind(207)) +
+        // DOWNLOADS and POPULARITY side by side (the panel's last block: no divider under it)
+        "<Grid Margin=\"25,16,25,0\"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel>"
+        // L10N(max=16): a stat label on the community events tabs: how many times it was downloaded
+        "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stat.downloads", "DOWNLOADS")) +
+        "\" Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}\"/><local:FZTextBlock Text=\"" + comm_bind(205) +
+        "\" Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}\"/></StackPanel>"
+        "<local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_Panel_Divider}\" Width=\"2\" Height=\"Auto\" HorizontalAlignment=\"Right\""
+        " VerticalAlignment=\"Stretch\" Margin=\"0,-16,12,-14\"/><StackPanel Grid.Column=\"1\">"
         // L10N(max=16): a stat label on the community events tabs: how popular the event is (stars from how many players have it in their FAVORITES)
-        return "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stat.popularity", "POPULARITY")) +
-               "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlockSmallInactive}\" Margin=\"30,8\"/>" + rows;
-    };
-    auto body_line = [](const std::string& bound, const char* margin) {
-        return "<local:FZTextBlock Text=\"" + bound + "\" Style=\"{StaticResource A_Style_FZTextBlock_Body_Tight}\" Color=\"{StaticResource A_Color_Header_Text}\" TextWrapping=\"Wrap\" Margin=\"" +
-               margin + "\"/>";
-    };
-    // (the server's notes under the description while there are events; with none, in the middle)
-    const std::string body = body_line(comm_bind(204), "0") + body_line(comm_bind(208), "0,16,0,0") + body_line(comm_bind(206), "0,16,0,0") +
-                             "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem) + "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\">" +
-                             body_line(comm_bind(200), "0,16,0,0") + "</Grid>";
-    return "<StackPanel Visibility=\"" + shown(kViewCommEvents) + "\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">" + view_in(kViewCommEvents) +
-           title("EVENTLAB", events_title()) + "<Grid Visibility=\"" + when_tab(0) + "\">" + events_tabs(0) + "</Grid><Grid Visibility=\"" + when_tab(2) + "\">" +
-           events_tabs(2) + "</Grid><Grid Visibility=\"" + when_tab(3) + "\">" + events_tabs(3) + "</Grid>"
-           "<Grid><Grid.ColumnDefinitions><ColumnDefinition Width=\"330\"/><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"330\"/></Grid.ColumnDefinitions>"
-           "<DockPanel Grid.Column=\"0\"" + anim(1) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
-           "<local:FZTextBlock Text=\"{local:Loc ScreenTitles.IDS_Description}\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
-           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><StackPanel Margin=\"30\">" + body + "</StackPanel></local:FZMaterial></DockPanel>"
-           "<Grid Grid.Column=\"1\" Margin=\"6,0,6,0\" Width=\"1010\" Height=\"516\"" + anim(2) + "><local:FZMaterial Style=\"{StaticResource A_Style_FZMaterial_LargePanel_Background}\"/>" +
-           panels_m + "<local:FZTextBlock Text=\"" + comm_bind(200) + "\" Style=\"{StaticResource A_Style_FZTextBlock_BodyActive}\" FontSize=\"24\" TextWrapping=\"Wrap\""
-           " TextAlignment=\"Center\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" Margin=\"100\" Visibility=\"{Binding FH2Mod_Slot_" +
-           std::to_string(kSlotCommItem) + "_Is_0, Converter={StaticResource FH2Mod_ShowIf}}\"/></Grid>"
-           "<DockPanel Grid.Column=\"2\"" + anim(3) + "><local:FZMaterial Color=\"{StaticResource A_Color_Header_Background}\" DockPanel.Dock=\"Top\">"
-           // L10N(max=22): the heading of the stats panel on the community events tabs
-           "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stats", "EVENT STATS")) +
-           "\" Style=\"{StaticResource A_Style_FZTextBlock_HeaderBlock}\"/></local:FZMaterial>"
-           "<local:FZMaterial Color=\"{StaticResource A_Color_Description_Background}\"><StackPanel Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(kSlotCommItem) +
-           "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\">" +
-           // L10N(max=16): a stat label on the community events tabs: who shared the event
-           stat(FH2_TR(g_api, g_mod, "community.stat.creator", "CREATOR"), comm_bind(202)) +
-           // L10N(max=16): a stat label on the community events tabs: how many times it was downloaded
-           stat(FH2_TR(g_api, g_mod, "community.stat.downloads", "DOWNLOADS"), comm_bind(205)) +
-           // L10N(max=16): a stat label on the community events tabs: the map the event is on (MAINLAND, STORM ISLAND)
-           stat(FH2_TR(g_api, g_mod, "community.stat.location", "LOCATION"), comm_bind(207)) + stars() + "</StackPanel></local:FZMaterial></DockPanel></Grid>"
-           "<Grid Margin=\"0,-24,0,-30\" Width=\"1682\" Height=\"240\" HorizontalAlignment=\"Left\" ClipToBounds=\"True\">"
-           "<local:CommonListBox x:Name=\"V" + v + "_List\" Template=\"{StaticResource EL_Row}\"" + list_attrs(kViewCommEvents) +
-           " HorizontalAlignment=\"Left\" Width=\"1682\" Height=\"240\">" + tiles + "</local:CommonListBox></Grid></StackPanel>";
+        "<local:FZTextBlock Text=\"" + xml(FH2_TR(g_api, g_mod, "community.stat.popularity", "POPULARITY")) +
+        "\" Style=\"{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}\"/>" + stars + "</StackPanel></Grid>" +
+        "<Grid Margin=\"0,14,0,0\">" + kGalleryDivider + "</Grid>" + gallery_description(comm_bind(204)) +
+        gallery_body(comm_bind(200)) + "</StackPanel>"   // (the share code: in the box A opens)
+        // none (loading, or nothing here): the status in the middle
+        "<local:FZTextBlock Text=\"" + comm_bind(200) + "\" Style=\"{StaticResource A_Style_FZTextBlock_BodyActive}\" FontSize=\"24\" TextWrapping=\"Wrap\""
+        " Margin=\"30\" VerticalAlignment=\"Center\" TextAlignment=\"Center\" Visibility=\"" + none + "FH2Mod_ShowIf}}\"/>";
+    const std::string tabs = "<Grid Visibility=\"" + when_tab(0) + "\">" + events_tabs(0) + "</Grid><Grid Visibility=\"" + when_tab(2) + "\">" + events_tabs(2) +
+                             "</Grid><Grid Visibility=\"" + when_tab(3) + "\">" + events_tabs(3) + "</Grid>";
+    // a hole where there's no event, to the column after the last one (a column past 3 only if the one before has one)
+    const std::string holes = gallery_holes(kCommunityItems + kGalleryRows, [](int k) {
+        const int c = k / kGalleryRows;
+        const std::string before = c > kGalleryColumns ? " Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(kGalleryRows * (c - 1))) +
+                                                             "_Is_0, Converter={StaticResource FH2Mod_HideIf}}\""
+                                                       : std::string();
+        if (k >= kCommunityItems) return gallery_hole(before);
+        return "<Grid Visibility=\"{Binding FH2Mod_Slot_" + std::to_string(comm_slot(k)) + "_Is_0, Converter={StaticResource FH2Mod_ShowIfHidden}}\">" +
+               gallery_hole(before) + "</Grid>";
+    });
+    return gallery_page(kViewCommEvents, tabs, panel, tiles, holes);
 }
 
 std::string sort_xaml();
@@ -1049,8 +1179,7 @@ void write_page() {
         if (icon != std::string::npos) res.replace(icon, from.size(), "Icon=\"" + art_path(kArtTileMyEvents, "/ForzaUI;component/Textures/Anthem/PauseMenuTileBackgrounds/StartRaceEvent.png") + "\"/>");
     }
     std::string content = "<Grid>" + hub_view();
-    content += showcase_view(kViewMyEvents, g_events,
-                             events_title(), "Icons/PauseMenu/RoadTripProgress",
+    content += my_events_gallery(g_events,
                              // L10N(max=250): MY EVENTS with no events yet, in the middle of the page; CREATE EVENT is the hub's tile, Blueprint Builder EventLab's editor, EDIT BLUEPRINT a row of the event's page
                              FH2_TR(g_api, g_mod, "hub.myevents.empty3",
                                     "Your events show here. Make one with CREATE EVENT: drive its route, then put its objects in with the Blueprint Builder "
@@ -1084,8 +1213,6 @@ void write_page() {
                                  // L10N(max=20): the community events tabs' help bar: A races the chosen event
                                  " local:ControllerButtonPanel.ADescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.race", "Race")) +
                                      "\" local:ControllerButtonPanel.XDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.report", "Report")) +
-                                     // L10N(max=24): the community events tabs' help bar: Y adds the chosen event to FAVORITES or takes it out
-                                     "\" local:ControllerButtonPanel.YDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.favorite", "Favorite")) +
                                      "\" local:ControllerButtonPanel.BackDescription=\"{local:Loc HelpButtons.IDS_Search}\"" +
                                      // L10N(max=20): the community events tabs' help bar: the Menu button picks the list's order
                                      (menu_button() ? " local:ControllerButtonPanel.StartDescription=\"" + xml(FH2_TR(g_api, g_mod, "community.prompt.sort", "Sort")) + "\"" : std::string()),
@@ -1101,8 +1228,7 @@ void write_page() {
                                  when(kViewCommunity, "FH2Mod_ShowIf"), false) +
                              bar("", g_events.empty() ? std::string()
                                                       // L10N(max=20): the help bar's X prompt on MY EVENTS: delete the chosen layout
-                                                      : " local:ControllerButtonPanel.XDescription=\"" + xml(FH2_TR(g_api, g_mod, "hub.prompt.delete", "Delete")) +
-                                                            "\" local:ControllerButtonPanel.YDescription=\"" + xml(rename_prompt) + "\"",
+                                                      : " local:ControllerButtonPanel.XDescription=\"" + xml(FH2_TR(g_api, g_mod, "hub.prompt.delete", "Delete")) + "\"",
                                  when(kViewMyEvents, "FH2Mod_ShowIf"),
                                  !g_events.empty()) +
                              bar("", (g_prefabs.empty() ? std::string()
@@ -1143,6 +1269,16 @@ std::string event_label(const std::string& title_text, const std::string& file) 
     if (title_text.empty()) return file;
     // L10N(max=60): an event's name with its file's name after it ({title} the event's, {file} the file's)
     return fh2_fill(FH2_TR(g_api, g_mod, "hub.box.eventandfile", "{title} ({file})"), {{"title", title_text}, {"file", file}});
+}
+// MY EVENTS' box: Rename Event (the keyboard, as Y did); the layout loaded for the box goes, as with Back
+const char* rename_event_choice() {
+    // L10N(max=28): a choice in the box over one of the player's events (MY EVENTS): rename it
+    return FH2_TR(g_api, g_mod, "hub.box.renameevent", "Rename Event");
+}
+int press_rename(const char* key, int view);
+void rename_from_box() {
+    world_unload_all();
+    press_rename(kPage, kViewMyEvents);
 }
 const char* enter_event_choice() {
     // L10N(max=20): a choice in the box over an event: race it (the box's message names it too)
@@ -1213,6 +1349,7 @@ void open_view(const char* key, int view, bool tab = false) {
     g_api->set_page_slot(g_mod, key, kSlotView, view);
     g_api->set_page_slot(g_mod, key, list_slot(view), 0);
     g_api->set_page_slot(g_mod, key, kSlotShown, 0);
+    if (gallery_slot(view) >= 0) g_api->set_page_slot(g_mod, key, gallery_slot(view), 0);   // the gallery from its start
     g_api->focus_page_element(g_mod, key, ("V" + std::to_string(view) + "_0").c_str());
 }
 
@@ -1685,8 +1822,12 @@ std::string search_xaml() {
 }
 void comm_open(const char* key, int view);
 // the events page's tab t (0 COMMUNITY EVENTS, 1 MY EVENTS, 2 FAVORITES, 3 HISTORY)
+// LB on the first tab, RB on the last: the tabs stop there (held, they don't go round), with the menus' "can't do that"
+int tab_end() {
+    if (g_api->play_ui_sound) g_api->play_ui_sound(g_mod, FH2_SOUND_ERROR);
+    return FH2_PAGE_HANDLED;
+}
 void events_tab(const char* key, int t) {
-    t = (t + kEvTabs) % kEvTabs;
     if (t == 1) {
         g_comm_view = 0;
         open_view(key, kViewMyEvents, true);
@@ -1805,11 +1946,13 @@ int comm_button(const char* key, int view, int button) {
 
 
     if (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB) {
-        if (view == kViewCommunity) {   // COMMUNITY PREFABS <-> MY PREFABS
+        const int to = view == kViewCommunity ? (button == FH2_BUTTON_RB ? 1 : -1) : g_ev_tab + (button == FH2_BUTTON_RB ? 1 : -1);
+        if (to < 0 || to >= (view == kViewCommunity ? 2 : kEvTabs)) return tab_end();
+        if (view == kViewCommunity) {   // COMMUNITY PREFABS -> MY PREFABS
             g_comm_view = 0;
             open_view(key, kViewFind, true);
             show_search(key);   // (the search there, as it is now)
-        } else events_tab(key, g_ev_tab + (button == FH2_BUTTON_RB ? 1 : -1));
+        } else events_tab(key, to);
         return FH2_PAGE_HANDLED_SELECT;
     }
     if (button == FH2_BUTTON_MENU && view == kViewCommEvents) {   // Sort: SORT SELECTION, on the order there is
@@ -1851,21 +1994,34 @@ int comm_button(const char* key, int view, int button) {
     if (button == FH2_BUTTON_A) {   // an event: raced (its box: ENTER EVENT; the player's own can be taken off the server)
         community_fetch(it);
         g_enter = it;
-        static const char* choices[2];
+        static const char* choices[3];
         choices[0] = enter_event_choice();
+        choices[1] = community_is_favorite(it.id)
+                         // L10N(max=28): a choice in the box over a community event that's in the player's FAVORITES: take it out
+                         ? FH2_TR(g_api, g_mod, "community.box.unfavorite", "Remove from Favorites")
+                         // L10N(max=28): a choice in the box over a community event: put it in the player's FAVORITES
+                         : FH2_TR(g_api, g_mod, "community.box.favorite", "Add to Favorites");
         // L10N(max=24): a choice in the box over one of the player's own community events: take it off the server
-        choices[1] = FH2_TR(g_api, g_mod, "community.box.removemine", "Remove from Community");
+        choices[2] = FH2_TR(g_api, g_mod, "community.box.removemine", "Remove from Community");
         static std::string text;
         text = it.title + (it.creator.empty() ? std::string() : " (" + it.creator + ")") + "\n" + it.info;
+        if (const std::string c = community_code_text(it.code); !c.empty())
+            text += "\n" + fh2_fill(FH2_TR(g_api, g_mod, "community.panel.code", "SHARE CODE {code}"), {{"code", c}});
         FH2MessageBox box{};
         box.size         = sizeof box;
         box.key          = "CommEnter";
         box.title        = FH2_TR(g_api, g_mod, "community.title", "COMMUNITY");
         box.message      = text.c_str();
         box.choices      = choices;
-        box.choice_count = it.mine ? 2 : 1;
+        box.choice_count = it.mine ? 3 : 2;
         box.on_choose    = +[](void*, const char*, uint32_t choice) {
-            if (choice == 1) {
+            if (choice == 1) {   // FAVORITES: in or out (the tile's heart shows it)
+                community_toggle_favorite(g_enter);
+                if (g_ev_tab == 2) comm_load();   // FAVORITES shown: it goes from the list
+                else comm_refresh();
+                return refocus_box_tile();
+            }
+            if (choice == 2) {
                 community_remove(g_enter.id);
                 return refocus_box_tile();
             }
@@ -1889,20 +2045,6 @@ int comm_button(const char* key, int view, int button) {
         // L10N(max=200): the box over Report on the community tabs; {name} is the event's or prefab's title
         comm_ask("CommReport", fh2_fill(FH2_TR(g_api, g_mod, "community.box.report", "Report {name} to the moderators as offensive or broken?"), {{"name", it.title}}),
                  community_report, it.id);
-        return FH2_PAGE_HANDLED_SELECT;
-    }
-    if (button == FH2_BUTTON_Y && view == kViewCommEvents) {   // FAVORITES: in or out
-        const bool now = community_toggle_favorite(it);
-        {
-            std::scoped_lock lk{g_comm_mu};
-            g_comm_status = now
-                                // L10N(max=90): after Y on a community event: it's in FAVORITES now; {name} is its title
-                                ? fh2_fill(FH2_TR(g_api, g_mod, "community.note.favorited", "{name} is in your FAVORITES."), {{"name", it.title}})
-                                // L10N(max=90): after Y on a community event that was a favorite; {name} is its title
-                                : fh2_fill(FH2_TR(g_api, g_mod, "community.note.unfavorited", "{name} is out of your FAVORITES."), {{"name", it.title}});
-        }
-        if (g_ev_tab == 2) comm_load();   // FAVORITES shown: it goes from the list
-        else comm_refresh();
         return FH2_PAGE_HANDLED_SELECT;
     }
     if (button == FH2_BUTTON_Y && view == kViewCommunity && it.mine) {
@@ -2063,6 +2205,7 @@ int on_button(void*, const char* key, int button) {
         return FH2_PAGE_HANDLED_SELECT;
     }
     if (view == kViewFind && (button == FH2_BUTTON_LB || button == FH2_BUTTON_RB)) {   // COMMUNITY PREFABS
+        if (button == FH2_BUTTON_RB) return tab_end();   // MY PREFABS is the last tab
         open_view(key, kViewCommunity, true);
         comm_open(key, kViewCommunity);
         return FH2_PAGE_HANDLED_SELECT;
@@ -2075,7 +2218,7 @@ int on_button(void*, const char* key, int button) {
         search_open(key, true);
         return FH2_PAGE_HANDLED_SELECT;
     }
-    if (button == FH2_BUTTON_Y && (view == kViewMyEvents || view == kViewFind)) return press_rename(key, view);
+    if (button == FH2_BUTTON_Y && view == kViewFind) return press_rename(key, view);   // (MY EVENTS: its box's Rename Event)
     clear_delete_hint(key);   // "Layout deleted" goes with the next press
     if (button == FH2_BUTTON_X || button == FH2_BUTTON_Y) return FH2_PAGE_HANDLED;
     if (view == kViewHub) {
@@ -2187,10 +2330,11 @@ int on_button(void*, const char* key, int button) {
                 message(my_events_title(), fh2_fill(FH2_TR(g_api, g_mod, "hub.box.inworld", "{name} is in the world now."), {{"name", g_events[i].name}}));
                 return FH2_PAGE_HANDLED_SELECT;
             }
-            static const char* no_route[2];
+            static const char* no_route[3];
             no_route[0] = edit_event_choice();
+            no_route[1] = rename_event_choice();
             // L10N(max=20): a choice in the box over an event with no route: leave its objects in the world
-            no_route[1] = FH2_TR(g_api, g_mod, "hub.box.keepinworld", "Keep in the World");
+            no_route[2] = FH2_TR(g_api, g_mod, "hub.box.keepinworld", "Keep in the World");
             static std::string text;
             // the box over an event with no route yet
             // L10N(max=200): {event} is the event's name; Edit Event and Keep in the World are the box's choices (hub.box.editevent, hub.box.keepinworld); CREATE/CHOOSE ROUTE is a button on the event page
@@ -2204,9 +2348,10 @@ int on_button(void*, const char* key, int button) {
             box.title        = my_events_title();
             box.message      = text.c_str();
             box.choices      = no_route;
-            box.choice_count = 2;
+            box.choice_count = 3;
             box.on_choose    = +[](void*, const char*, uint32_t choice) {
                 if (choice == FH2_BOX_BACK) return refocus_box_tile(), world_unload_all();
+                if (choice == 1) return rename_from_box();
                 if (choice == 0) {
                     gamerace_request(false);
                     route_event_when_driving();
@@ -2223,17 +2368,18 @@ int on_button(void*, const char* key, int button) {
                 message(my_events_title(), screens_off());
                 return FH2_PAGE_HANDLED_SELECT;
             }
-            static const char* race_only[1];
-            race_only[0] = enter_event_choice();
+            static const char* race_only[2];
+            race_only[0] = enter_event_choice(), race_only[1] = rename_event_choice();
             FH2MessageBox box{};
             box.size         = sizeof box;
             box.key          = "RaceIt";
             box.title        = my_events_title();
             box.message      = edit_off();
             box.choices      = race_only;
-            box.choice_count = 1;
+            box.choice_count = 2;
             box.on_choose    = +[](void*, const char*, uint32_t choice) {
                 if (choice == FH2_BOX_BACK) return refocus_box_tile(), world_unload_all();
+                if (choice == 1) return rename_from_box();
                 world_unload_after_race(true);
                 gamerace_request(true);
                 gamerace_start_when_driving();
@@ -2242,9 +2388,10 @@ int on_button(void*, const char* key, int button) {
             g_api->show_message_box(g_mod, &box);
             return FH2_PAGE_HANDLED_SELECT;
         }
-        static const char* with_race[2];
-        static const char* page_only[1];
-        with_race[0] = enter_event_choice(), with_race[1] = edit_event_choice(), page_only[0] = edit_event_choice();
+        static const char* with_race[3];
+        static const char* page_only[2];
+        with_race[0] = enter_event_choice(), with_race[1] = edit_event_choice(), with_race[2] = rename_event_choice();
+        page_only[0] = edit_event_choice(), page_only[1] = rename_event_choice();
         static std::string text;
         // the box's message: whole sentences, one after another
         const std::string label = event_label(r.title, g_events[i].name);
@@ -2275,10 +2422,11 @@ int on_button(void*, const char* key, int button) {
         box.title        = my_events_title();
         box.message      = text.c_str();
         box.choices      = full ? with_race : page_only;
-        box.choice_count = full ? 2 : 1;
+        box.choice_count = full ? 3 : 2;
         box.on_choose    = +[](void*, const char*, uint32_t choice) {
             const bool full = gamerace_available();
             if (choice == FH2_BOX_BACK) return refocus_box_tile(), world_unload_all();   // not raced: nothing's left in the world
+            if (choice == (full ? 2u : 1u)) return rename_from_box();
             if (full && choice == 0) {   // the game's race on this route; the layout goes after it
                 world_unload_after_race(true);
                 gamerace_request(true);
@@ -2301,7 +2449,7 @@ int on_button(void*, const char* key, int button) {
 void on_slot(void*, const char* key, int slot, int value) {
     sync_names();
     const int view = g_api->get_page_slot(g_mod, key, kSlotView);
-    if (view > kViewHub && slot == list_slot(view) && value >= 0) g_api->set_page_slot(g_mod, key, kSlotShown, value);
+    if (view > kViewHub && slot == list_slot(view) && value >= 0) g_api->set_page_slot(g_mod, key, kSlotShown, value), gallery_follow(key, view, value);
     if ((view == kViewCommunity || view == kViewCommEvents) && slot == list_slot(view) && value >= 0) comm_selected(value);
     if (slot == list_slot(view) && value >= 0 && std::find(deleted_now.begin(), deleted_now.end(), value) == deleted_now.end() &&
         value != g_focus_next)
@@ -2327,6 +2475,7 @@ void on_open(void*, const char* key) {
         g_api->set_page_slot(g_mod, key, kSlotView, g_reopen.view);
         g_api->set_page_slot(g_mod, key, kSlotShown, g_reopen.item);
         g_api->set_page_slot(g_mod, key, list_slot(g_reopen.view), g_reopen.item);
+        gallery_follow(key, g_reopen.view, g_reopen.item);
         g_api->focus_page_element(g_mod, key, ("V" + std::to_string(g_reopen.view) + "_" + std::to_string(g_reopen.item)).c_str());   // at the next press
         g_reopen = Reopen{};
     }
@@ -2351,7 +2500,8 @@ void hub_register() {
         for (int c = 0; c < kCommunityItems && ok; ++c)
             ok = g_api->add_page_text(g_mod, comm_text_name(c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(c))) != 0 &&
                  g_api->add_page_text(g_mod, comm_text_name(100 + c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(100 + c))) != 0 &&
-                 g_api->add_page_text(g_mod, comm_text_name(300 + c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(300 + c))) != 0;
+                 g_api->add_page_text(g_mod, comm_text_name(300 + c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(300 + c))) != 0 &&
+                 g_api->add_page_text(g_mod, comm_text_name(400 + c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(400 + c))) != 0;
         for (int c = 200; c <= kCommPanelLast && ok; ++c) ok = g_api->add_page_text(g_mod, comm_text_name(c).c_str(), comm_text, reinterpret_cast<void*>(static_cast<intptr_t>(c))) != 0;
         g_texts = ok;
         if (!ok) logf("hub: the page texts couldn't all be added: names show as the page opens");

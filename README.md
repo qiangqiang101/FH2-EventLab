@@ -167,6 +167,7 @@ Besides sharing in game (above), a prefab can be shared as its `.json` file (Dis
 |---|---|---|
 | `[Snap] Spacing` | `1.0` | Attachment nodes' spacing, times the prop's size |
 | `[Props] ResetRadius` | `80` | A knocked-over prop goes back to its place once you're this far away (metres) |
+| `[Props] DrawDistance` | `250` | How far away an event's objects are shown (metres, 130 to 1000). Lower it if the game slows down with large events |
 | `[Props] Wake` | `0` | 1: props fall and settle as they're made (thin ones may topple) |
 | `[Editor] FovAxis` | `v` | `h` if the selection's markers sit beside the props |
 | `[Race] Drivatars` | `5` | How many Drivatars join a race (0: a time trial on your own) |
