@@ -620,6 +620,11 @@ void keep_layout(uint8_t* mgr) {
     const DWORD now = GetTickCount();
     float cam[3]        = {};
     const bool have_cam = editor_camera(cam);
+    // During an EventLab race, its finish line counts as the car does: as the race ends the camera stays there with the
+    // results while the car drives on (the game's AI at the wheel), and the props by the finish, measured from the car
+    // alone, went in and out as it got 250 m away.
+    float fin[3]        = {};
+    const bool have_fin = !have_cam && gamerace_finish_point(fin);
     float need_on       = 0;   // how far from the car a kept copy's middle is (d_world_update keeps it on)
     // the layout's props, then the flags marking its route's gates
     for (size_t k = 0; k < g_layout.size() + g_gate_props.size(); ++k) {
@@ -652,6 +657,7 @@ void keep_layout(uint8_t* mgr) {
             const float d    = std::sqrt(d2);
             float edge       = std::max(0.f, d - rad);
             if (have_cam) edge = std::min(edge, std::max(0.f, std::hypot(p.pos[0] - cam[0], p.pos[2] - cam[2]) - rad));
+            if (have_fin) edge = std::min(edge, std::max(0.f, std::hypot(p.pos[0] - fin[0], p.pos[2] - fin[2]) - rad));
             if (edge < g_spawn_radius) {
                 if (p.obj && alive(mgr, p) && rd > 100.f) {
                     const float s = (rd - 100.f) / rd;
@@ -666,8 +672,10 @@ void keep_layout(uint8_t* mgr) {
         } else if (k < g_layout.size()) {
             // an ordinary prop, kept on the same way within the draw distance: its fade point 100 m from the player
             // toward it, and the switch-off distance taking it in (left to the game, it went at 60 to 150 m)
-            const float d = std::sqrt(d2);
-            if (d < g_spawn_radius) {
+            const float d  = std::sqrt(d2);
+            const float dn = have_fin ? std::min(d, std::hypot(p.pos[0] - fin[0], p.pos[2] - fin[2])) : d;   // (or from the finish)
+            d2             = dn * dn;
+            if (dn < g_spawn_radius) {
                 if (p.obj && alive(mgr, p) && rd > 100.f) {
                     const float s = (rd - 100.f) / rd;
                     const float bx = p.pos[0] - rx * s, bz = p.pos[2] - rz * s;

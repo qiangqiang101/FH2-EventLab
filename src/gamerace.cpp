@@ -252,6 +252,8 @@ std::vector<size_t> checkpoint_order(const Route& r, bool log) {
 
 // The grid's slots as written (make_nt), for putting the car back on one (gamerace_world_frame)
 std::array<std::array<float, 3>, kGridSlots> g_slots{};
+std::mutex g_finish_mu;
+float g_finish_pt[3] = {};   // the race's finish line (gamerace_finish_point)
 
 std::string make_nt(const Route& r) {
     std::string x = "\t<TrackLocators>\r\n";
@@ -868,6 +870,15 @@ void lap_point(const LapLine& L, float s, float pos[3], float dir[3]) {
     dir[0] = dx, dir[1] = 0.f, dir[2] = dz;
 }
 
+// On one of the grid's slots (where the game puts each car as the race starts or restarts): within 3 m of it
+bool on_grid_slot(const float q[3]) {
+    for (const auto& g : g_slots) {
+        const float dx = q[0] - g[0], dz = q[2] - g[2];
+        if ((g[0] != 0.f || g[2] != 0.f) && dx * dx + dz * dz < 9.f && std::fabs(q[1] - g[1]) < 4.f) return true;
+    }
+    return false;
+}
+
 // The game's reset of a car (rolled over, or off its route) finds the nearest road in the map's road graph, not the
 // race's line: on RAK74's NICE GARDEN WALK, mostly off any road, it put the player outside the course, far from the
 // next checkpoint, or facing back the way it came. A car the game put somewhere (10 m and more in one update) more
@@ -929,7 +940,21 @@ float d_car_route(uint8_t* car, void* trackable) {
     if (g_lap_at.count(car)) {
         const float step = std::sqrt((q[0] - tr.at[0]) * (q[0] - tr.at[0]) + (q[1] - tr.at[1]) * (q[1] - tr.at[1]) + (q[2] - tr.at[2]) * (q[2] - tr.at[2]));
         if (step < 10.f) tr.since += step;   // driven; more in one update is the game putting the car somewhere (the grid, a reset)
-        else if (lap_reset_fix(L, body - 0x3A0, g_lap_at[car], q, fwd)) tr.since = 0.f;
+        else if (on_grid_slot(q)) {
+            // the race restarted: the car's on its grid slot. Its place starts again, as at the race's start. (Taken for a
+            // reset, it was put back on the line where it had been: restarted, cars started all round the lap, the
+            // player too, a Drivatar well past the start line, the user's map showed.)
+            g_lap_at.erase(car);
+            tr = LapTravel{};
+            static uint32_t told = 0;
+            if (told++ < 30) tracef("gamerace: a car put on its grid slot at (%.1f, %.1f): the race restarted, its place taken again", q[0], q[2]);
+        } else if (std::fabs(q[0]) + std::fabs(q[2]) < 1.f) {
+            // the world's origin: where a restart puts every car for a moment before the grid (not a reset)
+        } else if (car == trace_player_car() && lap_reset_fix(L, body - 0x3A0, g_lap_at[car], q, fwd)) {
+            // the player's car only: a Drivatar put back on the line where it was landed on whatever was there (the
+            // player's car, most often), and the two went through each other for the rest of the race
+            tr.since = 0.f;
+        }
     }
     std::memcpy(tr.at, q, sizeof tr.at);
     auto it = g_lap_at.find(car);
@@ -1675,6 +1700,11 @@ void gamerace_world_frame(const float player[3]) {
          pts.size() / 3, static_cast<double>(pts.size() / 3) * kSpacing / 1000.0, r.gates.size(), a ? "written" : "NOT written",
          b ? "written" : "NOT written");
     g_event_race = r.type == kRouteCircuit ? kCircuitEvent : kSprintEvent;
+    {   // the finish line (a circuit's start, a sprint's last gate): where the camera stays as the race ends (gamerace_finish_point)
+        std::scoped_lock lk{g_finish_mu};
+        const Gate& f = r.type == kRouteCircuit ? r.gates.front() : r.gates.back();
+        std::memcpy(g_finish_pt, f.pos, sizeof g_finish_pt);
+    }
     if (a && b) g_armed = true;
     // EVENT SETTINGS: the race's EVENT OPTIONS set to the event's and locked (evoptions.cpp); free ones left to the racer
     {
@@ -1760,5 +1790,11 @@ void gamerace_install() {
 
 bool gamerace_available() { return g_extra_options; }
 bool gamerace_armed() { return g_armed.load(); }
+bool gamerace_finish_point(float out[3]) {
+    if (!g_armed.load()) return false;
+    std::scoped_lock lk{g_finish_mu};
+    std::memcpy(out, g_finish_pt, sizeof g_finish_pt);
+    return true;
+}
 
 } // namespace el

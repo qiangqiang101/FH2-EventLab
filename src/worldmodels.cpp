@@ -774,14 +774,51 @@ const CatalogModel* catalog_of(int track, int model) {
     return it == g_catalog.end() ? nullptr : &it->second;
 }
 
+// A barrier (the library's WALLS & FENCES: crowd fences, railings, steel barriers, gates) collides as one solid block:
+// its shape is its drawn mesh, hundreds to thousands of thin tubes, feet and banner edges facing every way, which a
+// car touched dozens of at once: it bounced up and down on the feet, and slipped between the one-sided slivers (out
+// the other side, or under the map). A block of its size, at least 30 cm thick (railings are 4 cm: a car went
+// through in one step), as the game's own barriers are: 12 triangles. Only barrier-sized ones (under 3.5 m tall, one
+// side under 1.5 m); walls and gates that are buildings keep their shapes.
+std::shared_ptr<const Shape> barrier_block(std::shared_ptr<const Shape> sh, const std::string& tab) {
+    if (!sh || sh->solid || tab != "WALLS & FENCES" || sh->v.empty() || sh->tri.size() / 4 <= 12) return sh;
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    for (size_t i = 0; i < sh->v.size(); i += 3)
+        for (int a = 0; a < 3; ++a) lo[a] = std::min(lo[a], sh->v[i + a]), hi[a] = std::max(hi[a], sh->v[i + a]);
+    const float dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+    if (dy < 0.3f || dy > 3.5f || std::min(dx, dz) > 1.5f || std::max(dx, dz) < 0.5f) return sh;
+    for (int a : {0, 2})   // thin side: 30 cm at least, about its middle
+        if (hi[a] - lo[a] < 0.3f) {
+            const float m = (hi[a] + lo[a]) * 0.5f;
+            lo[a] = m - 0.15f, hi[a] = m + 0.15f;
+        }
+    auto b         = std::make_shared<Shape>(*sh);
+    const uint32_t surf = sh->tri[3];
+    b->v = {lo[0], lo[1], lo[2], hi[0], lo[1], lo[2], hi[0], lo[1], hi[2], lo[0], lo[1], hi[2],
+            lo[0], hi[1], lo[2], hi[0], hi[1], lo[2], hi[0], hi[1], hi[2], lo[0], hi[1], hi[2]};
+    // faces turning so (b-a) x (c-a) points out (as read_shape's slab)
+    static const uint32_t f[12][3] = {{4, 7, 6}, {4, 6, 5}, {0, 1, 2}, {0, 2, 3}, {0, 4, 5}, {0, 5, 1},
+                                      {2, 6, 7}, {2, 7, 3}, {3, 7, 4}, {3, 4, 0}, {1, 5, 6}, {1, 6, 2}};
+    b->tri.clear();
+    for (const auto& t : f) b->tri.insert(b->tri.end(), {t[0], t[1], t[2], surf});
+    b->solid = true;
+    tracef("wm: model %d (a barrier, %zu triangles) collides as a block %.2f x %.2f x %.2f m", sh->model, sh->tri.size() / 4, hi[0] - lo[0], dy, hi[2] - lo[2]);
+    return b;
+}
+
 std::shared_ptr<const Shape> shape_of(int track, int model) {
+    const CatalogModel* cm = catalog_of(track, model);   // (its tab; before the shapes' lock)
+    const std::string tab  = cm ? cm->tab : std::string();
     std::scoped_lock lk{g_shapes_mu};
     load_shapes();
     auto it = g_shapes.find({track, model});
-    if (it != g_shapes.end()) return it->second;
+    if (it != g_shapes.end()) {
+        if (it->second && !it->second->solid && !tab.empty()) it->second = barrier_block(it->second, tab);   // (a copied one, read with the rest)
+        return it->second;
+    }
     // a catalog model's, read now (and kept, found or not); an add-on piece's from its pack
     const PackPiece* pp = track == 542 ? packs_piece(model) : nullptr;
-    auto sh = read_shape(pp ? pp->shape : eventlab_folder("worldmodels") + "\\" + std::to_string(track) + "-" + std::to_string(model) + ".json");
+    auto sh = barrier_block(read_shape(pp ? pp->shape : eventlab_folder("worldmodels") + "\\" + std::to_string(track) + "-" + std::to_string(model) + ".json"), tab);
     g_shapes[{track, model}] = sh;
     return sh;
 }
@@ -877,6 +914,36 @@ void rot_rows(const float rot[3], float m[16]) {
     for (int i = 0; i < 3; ++i) m[i * 4] = r[i][0], m[i * 4 + 1] = r[i][1], m[i * 4 + 2] = r[i][2], m[i * 4 + 3] = 0;
 }
 
+// A copy's render instance (TrackRenderModelInstance11, vtable 0x2EC2150; tp+0xF630 by the placement index: the
+// render placements, the dynamic ones, then the bound objects' slots) has a bounding sphere the frame's visibility
+// pass tests (CTrackPresentation 0x1389830: centre vf16 +0x170, z stored negated, radius vf15 +0x180, sphere against
+// the view 0x12515C0). Made from the mesh (a crowd fence's: its middle, 3.83 m), it drops the copy once the camera's
+// beside that middle though the rest is in view: the fence by the car went from the picture's corner, its shadow
+// stayed (tested: 50 m brought it back). So a copy's sphere is made at least twice its reach and 15 m.
+void widen_spheres(uint8_t* tp, const std::vector<Prop>& copies) {
+    uint8_t* inst = peek_or<uint8_t*>(tp, 0xF630, nullptr);
+    if (!inst) return;
+    const size_t base = table(tp, 0xFB78).count + table(tp, 0xFBC0).count;
+    for (const Prop& p : copies) {
+        if (!p.obj || p.slot < 0 || p.slot >= 0x1000) continue;
+        int track = 0, model = -1;
+        if (!parse_name(p.name, &track, &model)) continue;
+        uint8_t* pl = peek_or<uint8_t*>(tp, 0x38 + p.slot * 8, nullptr);
+        if (!pl || static_cast<int>(peek_or<uint32_t>(pl, 0x10, 0xFFFFFFFF)) != model) continue;   // not this copy's
+        uint8_t* in = peek_or<uint8_t*>(inst, static_cast<std::ptrdiff_t>((base + static_cast<size_t>(p.slot)) * 8), nullptr);
+        if (!in || peek_or<uintptr_t>(in, 0, 0) != g_base + 0x2EC2150) continue;
+        const float reach = worldmodels_reach(p.name);
+        const float want  = std::max(2.f * reach, 15.f);
+        const float r     = peek_or<float>(in, 0x180, -1.f);
+        if (!(r > 0.f) || r >= want) continue;
+        float c[3];
+        if (!peek(in, 0x170, &c)) continue;
+        const float dx = c[0] - p.pos[0], dy = c[1] - p.pos[1], dz = -c[2] - p.pos[2];
+        if (dx * dx + dy * dy + dz * dz > (reach + 1.f) * (reach + 1.f)) continue;   // its centre isn't by this copy
+        poke<float>(in, 0x180, want);
+    }
+}
+
 // Rebuilt when the layout's copies change (the world update; a new one replaces the old for the queries).
 void rebuild_if_changed() {
     std::vector<Prop> copies;
@@ -891,6 +958,7 @@ void rebuild_if_changed() {
                 sig += b;
             }
     }
+    if (uint8_t* tp = g_tp.load()) widen_spheres(tp, copies);
     if (uint8_t* tp = g_tp.load())
         for (const Prop& p : copies) {   // their models kept loaded: once they're loaded here, or loaded from their original's zone
             const int model = worldmodels_model_of(p.name);
@@ -1476,6 +1544,16 @@ bool worldmodels_extent(const std::string& name, float half[3], float centre[3])
     return true;
 }
 
+// How far a copy reaches from its own origin (where it's placed): its box's farthest corner
+float worldmodels_reach(const std::string& name) {
+    int track = 0, model = -1;
+    if (!parse_name(name, &track, &model)) return 0;
+    auto sh = shape_of(track, model);
+    if (!sh) return 0;
+    const float* c = sh->box.centre;
+    const float* h = sh->box.half;
+    return std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) + std::sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+}
 float worldmodels_radius(const std::string& name) {
     int track = 0, model = -1;
     if (!parse_name(name, &track, &model)) return 0;

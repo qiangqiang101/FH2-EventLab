@@ -21,6 +21,7 @@ std::vector<std::pair<std::string, std::string>> worldmodels_catalog(); // the l
 std::string worldmodels_display(const std::string& name);
 std::string worldmodels_tab(const std::string& name);                  // a catalog model's library tab, or ""              // a catalog model's name, or ""          // a copy's model number on this map, or -1
 float worldmodels_radius(const std::string& name);          // a copy's size across (half), for snapping; 0 if not one
+float worldmodels_reach(const std::string& name);    // how far a copy reaches from where it's placed (its box's farthest corner)
 bool worldmodels_ready(const std::string& name);
 bool worldmodels_model_ready(int model, const float around[3], bool pin = true); // any model's loaded (kept so); asks for it if not
 bool worldmodels_extent(const std::string& name, float half[3], float centre[3]); // its box in its own space (x right, z ahead)            // a copy can be made now (its model's loaded); asks for it if not

@@ -9,6 +9,7 @@ void gamerace_init();                             // from fh2mod_init: the pool 
 void gamerace_install();                          // hooks; after wait_for_code
 bool gamerace_available();
 bool gamerace_armed();                           // a race on an EventLab route is being set up or run                        // the full (solo) race can be offered
+bool gamerace_finish_point(float out[3]);         // while a race is armed: its finish line (the camera stays there as it ends)
 void gamerace_request(bool on);
 void gamerace_start_when_driving();
 void gamerace_test_drive();                       // the event page's TEST DRIVE: the race alone (no Drivatars), then the page               // then the race started for the player, once back on the road

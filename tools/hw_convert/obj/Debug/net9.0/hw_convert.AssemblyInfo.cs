@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("hw_convert")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3ed156d51f62757f99d25b97922b5e6116f83392")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3e590b7e56dedca3711813a1f40a7b76797350c9")]
 [assembly: System.Reflection.AssemblyProductAttribute("hw_convert")]
 [assembly: System.Reflection.AssemblyTitleAttribute("hw_convert")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
